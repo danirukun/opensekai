@@ -61,6 +61,7 @@ fn main() {
             "take_blueprint_link",
             "take_join_link",
             "relay_call",
+            "pose",
             "finish_blueprint_link",
             "open_help",
         ]),

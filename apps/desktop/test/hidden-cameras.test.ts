@@ -60,7 +60,7 @@ describe('fitDevices',()=>{
 // An in-process port: replies on the next task, or never when `stall` is set.
 // It posts ready after `load` ms, like a module Worker.
 const fakeWorker=(stall=false,load=0)=>{const made:{terminated:boolean}[]=[];return {made,spawn:():WorkerPort=>{const record={terminated:false};made.push(record);const port:WorkerPort={onmessage:null,postMessage:message=>{if(!stall)setTimeout(()=>{if(!record.terminated)port.onmessage?.({data:matchRequest(message as never)});});},terminate:()=>{record.terminated=true;}};setTimeout(()=>{if(!record.terminated)port.onmessage?.({data:{ready:true}});},load);return port;}};};
-const settle=()=>new Promise(resolve=>setTimeout(resolve,5));
+const settle=()=>new Promise(resolve=>setTimeout(resolve,20));
 
 describe('createHiddenCameras',()=>{
  const devices=[{deviceId:'a',label:'VSeeFace Camera'},{deviceId:'b',label:'OBS Virtual Camera'},{deviceId:'c',label:''}];

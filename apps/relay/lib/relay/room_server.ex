@@ -80,8 +80,16 @@ defmodule Relay.RoomServer do
     call(room_id, {:fanout_preview, host_secret, from_id, bytes})
   end
 
-  def put_avatar(room_id, secret, bytes, ttl_ms) when is_binary(bytes) and is_integer(ttl_ms) do
-    call(room_id, {:put_avatar, secret, bytes, ttl_ms})
+  def put_avatar(room_id, secret, bytes) when is_binary(bytes) do
+    call(room_id, {:put_avatar, secret, bytes})
+  end
+
+  def wait(room_id, participant_id, wait_secret) do
+    call(room_id, {:wait, participant_id, wait_secret})
+  end
+
+  def put_wrap(room_id, host_secret, participant_id, wrapped) when is_binary(wrapped) do
+    call(room_id, {:put_wrap, host_secret, participant_id, wrapped})
   end
 
   def get_avatar(room_id, host_secret) do
@@ -96,7 +104,9 @@ defmodule Relay.RoomServer do
       name: Keyword.fetch!(opts, :host_name),
       role: :host,
       status: :approved,
-      secret: Keyword.fetch!(opts, :host_participant_secret)
+      secret: Keyword.fetch!(opts, :host_participant_secret),
+      wait_secret: nil,
+      wrapped_key: nil
     }
 
     {:ok,
@@ -126,7 +136,9 @@ defmodule Relay.RoomServer do
         status: :pending,
         secret: nil,
         knocked_at: System.system_time(:millisecond),
-        public_key: public_key
+        public_key: public_key,
+        wait_secret: random_id(),
+        wrapped_key: nil
       }
 
       state = put_in(state, [:participants, id], participant)
@@ -134,7 +146,8 @@ defmodule Relay.RoomServer do
       reply = %{
         "participantId" => id,
         "status" => "pending",
-        "hostPublicKey" => encode_key(state.host_public_key)
+        "hostPublicKey" => encode_key(state.host_public_key),
+        "waitSecret" => participant.wait_secret
       }
 
       {:reply, {:ok, reply}, state}
@@ -214,11 +227,56 @@ defmodule Relay.RoomServer do
     end
   end
 
-  def handle_call({:put_avatar, secret, bytes, ttl_ms}, _from, state) do
+  def handle_call({:wait, participant_id, wait_secret}, _from, state) do
+    case state.participants do
+      %{^participant_id => %{wait_secret: ^wait_secret} = participant} ->
+        cond do
+          participant.status == :approved and is_binary(participant.secret) ->
+            {:reply,
+             {:ok,
+              %{
+                "status" => "approved",
+                "participantSecret" => participant.secret,
+                "wrappedKey" => participant.wrapped_key
+              }}, state}
+
+          expired_knock?(participant) ->
+            {:reply, {:error, :knock_expired}, state}
+
+          true ->
+            {:reply, {:ok, %{"status" => "pending"}}, state}
+        end
+
+      _ ->
+        {:reply, {:error, :forbidden}, state}
+    end
+  end
+
+  def handle_call({:put_wrap, host_secret, participant_id, wrapped}, _from, state) do
+    cond do
+      host_secret != state.host_secret ->
+        {:reply, {:error, :forbidden}, state}
+
+      not Map.has_key?(state.participants, participant_id) ->
+        {:reply, {:error, :not_found}, state}
+
+      byte_size(wrapped) > 4096 ->
+        {:reply, {:error, :bad_wrap}, state}
+
+      true ->
+        state =
+          update_in(state, [:participants, participant_id], fn participant ->
+            %{participant | wrapped_key: wrapped}
+          end)
+
+        {:reply, {:ok, %{"stored" => true}}, state}
+    end
+  end
+
+  def handle_call({:put_avatar, secret, bytes}, _from, state) do
     case find_by_secret(state, secret) do
       {_id, %{status: :approved}} ->
-        avatar = Relay.Collab.put_avatar(state.avatar, bytes, System.system_time(:millisecond), ttl_ms)
-        {:reply, {:ok, %{"stored" => true}}, %{state | avatar: avatar}}
+        {:reply, {:ok, %{"stored" => true}}, %{state | avatar: Relay.Collab.put_avatar(bytes)}}
 
       _ ->
         {:reply, {:error, :not_approved}, state}
@@ -226,17 +284,14 @@ defmodule Relay.RoomServer do
   end
 
   def handle_call({:get_avatar, host_secret}, _from, state) do
-    now = System.system_time(:millisecond)
-    avatar = Relay.Collab.sweep(state.avatar, now)
-
     cond do
       host_secret != state.host_secret ->
-        {:reply, {:error, :forbidden}, %{state | avatar: avatar}}
+        {:reply, {:error, :forbidden}, state}
 
       true ->
-        case Relay.Collab.avatar_bytes(avatar, now) do
+        case Relay.Collab.avatar_bytes(state.avatar) do
           nil -> {:reply, {:error, :not_found}, %{state | avatar: nil}}
-          bytes -> {:reply, {:ok, %{"bytes" => Base.encode64(bytes)}}, %{state | avatar: avatar}}
+          bytes -> {:reply, {:ok, %{"bytes" => Base.encode64(bytes)}}, state}
         end
     end
   end

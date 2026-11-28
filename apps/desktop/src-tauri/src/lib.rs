@@ -1,7 +1,7 @@
-#[cfg(feature = "transport-spike")]
 pub mod collab {
     pub use opensekai_transport_spike::run;
 }
+mod pose;
 pub mod assets;
 pub mod blueprint_file;
 mod bootstrap;
@@ -584,6 +584,15 @@ fn take_join_link(
     }))
 }
 #[tauri::command]
+async fn pose(
+    window: tauri::WebviewWindow,
+    action: String,
+    payload: serde_json::Value,
+) -> Result<serde_json::Value, AppError> {
+    require_window_label(window.label(), "main")?;
+    pose::pose(&action, &payload).await
+}
+#[tauri::command]
 async fn relay_call(
     window: tauri::WebviewWindow,
     url: String,
@@ -908,6 +917,7 @@ pub fn run() {
             take_blueprint_link,
             take_join_link,
             relay_call,
+            pose,
             finish_blueprint_link,
             open_help
         ])
@@ -978,6 +988,7 @@ mod command_boundary_tests {
             "allow-import-scene",
             "allow-import-image",
             "allow-import-video",
+            "allow-import-hdr",
             "allow-capture-source-list",
             "allow-capture-source-allow",
             "allow-open-capture-settings",
@@ -997,6 +1008,7 @@ mod command_boundary_tests {
             "allow-take-blueprint-link",
             "allow-take-join-link",
             "allow-relay-call",
+            "allow-pose",
             "allow-finish-blueprint-link",
             "allow-open-help",
             "core:event:allow-listen",

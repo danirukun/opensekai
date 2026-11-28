@@ -78,6 +78,35 @@ defmodule RelayWeb.RoomControllerTest do
     assert result.status == 503
   end
 
+  test "an avatar stays until the room is gone and a guest can wait for approval" do
+    conn = build_conn()
+    created = post_json(conn, "/api/rooms", %{"name" => "host"})
+    knocked = post_json(conn, "/api/rooms/#{created["roomId"]}/knock", %{"name" => "guest"})
+    waiting = post_json(conn, "/api/rooms/#{created["roomId"]}/wait", %{
+      "participantId" => knocked["participantId"],
+      "waitSecret" => knocked["waitSecret"]
+    })
+    assert waiting["status"] == "pending"
+
+    approved = post_json(conn, "/api/rooms/#{created["roomId"]}/approve", %{
+      "hostSecret" => created["hostSecret"],
+      "participantId" => knocked["participantId"]
+    })
+    ready = post_json(conn, "/api/rooms/#{created["roomId"]}/wait", %{
+      "participantId" => knocked["participantId"],
+      "waitSecret" => knocked["waitSecret"]
+    })
+    assert ready["participantSecret"] == approved["participantSecret"]
+
+    stored = post_json(conn, "/api/rooms/#{created["roomId"]}/avatar", %{
+      "participantSecret" => approved["participantSecret"],
+      "bytes" => Base.encode64("cipher")
+    })
+    assert stored["stored"] == true
+    read = post_json(conn, "/api/rooms/#{created["roomId"]}/avatar/read", %{"hostSecret" => created["hostSecret"]})
+    assert Base.decode64!(read["bytes"]) == "cipher"
+  end
+
   defp post_json(conn, path, body) do
     conn =
       conn

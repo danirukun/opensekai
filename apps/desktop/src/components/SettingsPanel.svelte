@@ -9,7 +9,8 @@
  import HelpButton from './HelpButton.svelte';
  import {joinLink} from '@opensekai/contracts';
  import {approveKnock,createRoomBody,emptyGuestRoom,hostRoom,knockBody,knocksFromRelay,pastedJoin,relayRoot,setDelay,setRate,type GuestRoom} from '../editor/guest-room';
- let {api,youtube,relayUrl,joinTarget=null,license=null,disabled=false,onchange}:{api:AppApi|null;youtube?:YouTubeStatus;relayUrl?:string;joinTarget?:{roomId:string;secret:string}|null;license?:string|null;disabled?:boolean;onchange?:(status:YouTubeStatus)=>void}=$props();
+ import {setPoseSending} from '../editor/pose-link';
+ let {api,youtube,relayUrl,joinTarget=null,license=null,disabled=false,onchange,onRemotePose}:{api:AppApi|null;youtube?:YouTubeStatus;relayUrl?:string;joinTarget?:{roomId:string;secret:string}|null;license?:string|null;disabled?:boolean;onchange?:(status:YouTubeStatus)=>void;onRemotePose?:(frame:{participantId:string})=>void}=$props();
  const stored=$derived(youtube?.link??'');
  const themeOptions=[{value:'system',label:'System'},{value:'light',label:'Light'},{value:'dark',label:'Dark'},{value:'dark-navy',label:'Dark Navy'}];
  let draft=$state(''),focused=$state(false),rejected=$state<string|null>(null),busy=$state(false);
@@ -23,32 +24,31 @@
   const reply=await api.integrationsSet({youtube:{link:stored},relay:{url:relayDraft.trim()||null}});
   if(reply.ok)room={...room,relayUrl:relayDraft.trim()};else rejected=reply.error.message;
  }
- async function publicKey():Promise<{raw:Uint8Array;text:string}>{
-  const pair=await crypto.subtle.generateKey({name:'X25519'} as Algorithm,true,['deriveBits']);
-  if(!('publicKey' in pair))throw new Error('X25519');
-  const raw=new Uint8Array(await crypto.subtle.exportKey('raw',pair.publicKey));
-  let text='';for(const byte of raw)text+=String.fromCharCode(byte);
-  return {raw,text:btoa(text)};
- }
+ function keyBytes(text:string){const raw=atob(text);return Uint8Array.from(raw,char=>char.charCodeAt(0));}
  async function postRoom(url:string,body:unknown){
-  const reply=await invoke<{status:number;body:Record<string,unknown>}>('relay_call',{url,body});
-  return reply;
+  return invoke<{status:number;body:Record<string,unknown>}>('relay_call',{url,body});
  }
  async function openRoom(){
   roomError=null;
-  const key=await publicKey();
-  hostKey=key.raw;
+  const prepared=await invoke<{publicKey:string}>('pose',{action:'prepare',payload:{role:'host'}});
+  hostKey=keyBytes(prepared.publicKey);
   const codeBytes=crypto.getRandomValues(new Uint8Array(4));
-  const response=await postRoom(relayRoot(relayDraft.trim()),createRoomBody('host',codeBytes,key.text));
+  const response=await postRoom(relayRoot(relayDraft.trim()),createRoomBody('host',codeBytes,prepared.publicKey));
   if(response.status!==200){roomError='Room';return;}
-  const created=response.body as {roomId:string;hostSecret:string;linkSecret:string;roomCode:string|null};
+  const created=response.body as {roomId:string;hostSecret:string;participantSecret:string;linkSecret:string;roomCode:string|null};
   room=hostRoom({...room,relayUrl:relayDraft.trim()},created,codeBytes);
+  await invoke('pose',{action:'connect',payload:{relayUrl:room.relayUrl,roomId:created.roomId,participantSecret:created.participantSecret}});
  }
  async function refreshKnocks(){
   if(!room.roomId||!room.hostSecret||!hostKey)return;
   const response=await postRoom(`${relayRoot(room.relayUrl)}/${room.roomId}/knocks`,{hostSecret:room.hostSecret});
   if(response.status!==200){roomError='Knocks';return;}
   const body=response.body as {knocks:{participantId:string;name:string;knockedAt:number;publicKey:string|null}[]};
+  for(const knock of body.knocks){
+   if(!knock.publicKey)continue;
+   const wrapped=await invoke<{wrappedKey:string}>('pose',{action:'wrap',payload:{publicKey:knock.publicKey}});
+   await postRoom(`${relayRoot(room.relayUrl)}/${room.roomId}/wrap`,{hostSecret:room.hostSecret,participantId:knock.participantId,wrappedKey:wrapped.wrappedKey});
+  }
   room={...room,knocks:knocksFromRelay(body.knocks,hostKey,Date.now())};
  }
  async function approve(id:string){
@@ -57,14 +57,37 @@
   if(response.status!==200){roomError='Approve';return;}
   room=approveKnock(room,id);
  }
+ async function pollWait(roomId:string,participantId:string,waitSecret:string){
+  const response=await postRoom(`${relayRoot(relayDraft.trim())}/${roomId}/wait`,{participantId,waitSecret});
+  const body=response.body as {status?:string;participantSecret?:string;wrappedKey?:string|null};
+  if(response.status===410){roomError='Expired';return;}
+  if(body.status==='approved'&&body.participantSecret){
+   if(body.wrappedKey)await invoke('pose',{action:'unwrap',payload:{wrappedKey:body.wrappedKey}});
+   await invoke('pose',{action:'connect',payload:{relayUrl:relayDraft.trim(),roomId,participantSecret:body.participantSecret}});
+   setPoseSending({sending:true,participantId});
+   roomError=null;
+   return;
+  }
+  setTimeout(()=>{void pollWait(roomId,participantId,waitSecret);},1000);
+ }
  async function knock(){
   const join=pastedJoin(joinDraft);if(!join){roomError='Link';return;}
-  const key=await publicKey();
-  const response=await postRoom(`${relayRoot(relayDraft.trim())}/${join.roomId}/knock`,knockBody(guestName.trim()||'guest',key.text));
+  const prepared=await invoke<{publicKey:string}>('pose',{action:'prepare',payload:{role:'guest'}});
+  const response=await postRoom(`${relayRoot(relayDraft.trim())}/${join.roomId}/knock`,knockBody(guestName.trim()||'guest',prepared.publicKey));
   if(response.status!==200){roomError='Knock';return;}
-  const body=response.body as {hostPublicKey:string|null};
-  roomError=body.hostPublicKey?null:'Waiting';
+  const body=response.body as {participantId?:string;waitSecret?:string};
+  if(!body.participantId||!body.waitSecret){roomError='Knock';return;}
+  roomError='Waiting';
+  void pollWait(join.roomId,body.participantId,body.waitSecret);
  }
+ async function takeFrames(){
+  if(!onRemotePose)return;
+  try{
+   const reply=await invoke<{frames:{participantId:string}[]}>('pose',{action:'take',payload:{}});
+   for(const frame of reply.frames)onRemotePose(frame);
+  }catch{/* The channel is closed until a room is open. */}
+ }
+ $effect(()=>{const timer=setInterval(()=>{void takeFrames();},200);return()=>clearInterval(timer);});
  // The field follows changes of the stored link (an MCP client can change it) while the operator is not typing. A rejected text stays.
  $effect(()=>{const link=stored;untrack(()=>{if(!focused&&!busy)draft=link;});});
  async function commit(){
@@ -86,7 +109,7 @@
    <Input label="Relay URL" bind:value={relayDraft} onchange={()=>{void commitRelay();}}/>
   </fieldset>
  </form>
- <h3>Guest room</h3>
+ <h3>Guest room · Beta</h3>
  <fieldset disabled={disabled}>
   <button type="button" onclick={()=>{void openRoom();}}>Open room</button>
   <button type="button" onclick={()=>{void refreshKnocks();}}>Knocks</button>

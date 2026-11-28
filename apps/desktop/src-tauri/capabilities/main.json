@@ -36,6 +36,7 @@
     "allow-take-blueprint-link",
     "allow-take-join-link",
     "allow-relay-call",
+    "allow-pose",
     "allow-finish-blueprint-link",
     "allow-open-help",
     "core:event:allow-listen",

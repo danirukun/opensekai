@@ -1,6 +1,7 @@
 import { connectPublisher } from "@opensekai/browser-client";
 import { AssetRecordSchema, ConnectionDescriptorSchema, type AssetRecord, SceneViewSchema, TrackingUpdateSchema, type TrackingUpdate, type ConnectionDescriptor, type PublisherClient, type Reply, type SceneView } from "@opensekai/contracts";
 import { createSession } from "./session";
+import type { RemotePoseFrame } from "./remote-playout";
 import { isSessionMethod, sessionApi } from "./session-api";
 export interface WorkerPorts {
     connect(descriptor: ConnectionDescriptor): Promise<PublisherClient>;
@@ -12,12 +13,13 @@ export type SessionWorkerMessage = {
     assets?: AssetRecord[];
 } | {kind:"assets";records:AssetRecord[]} | {
     kind: "stop";
-} | {kind:"tracking";update:TrackingUpdate};
+} | {kind:"tracking";update:TrackingUpdate} | {kind:"remote";sourceId:string;frame:unknown};
 export function createWorkerHost(ports: WorkerPorts) {
     let generation = 0;
     let active = false;
     let cleanup: (() => void) | undefined;
     let ingestLocal:((update:TrackingUpdate)=>void)|undefined;
+    let ingestRemote:((sourceId:string,frame:RemotePoseFrame)=>void)|undefined;
     let records:AssetRecord[]=[];
     let storeRecords:((records:AssetRecord[])=>void)|undefined;
     const parseRecords=(list:unknown):AssetRecord[]=>Array.isArray(list)?list.flatMap(item=>{const parsed=AssetRecordSchema.safeParse(item);return parsed.success?[parsed.data]:[];}):[];
@@ -29,12 +31,17 @@ export function createWorkerHost(ports: WorkerPorts) {
                 cleanup?.();
                 cleanup = undefined;
                 ingestLocal=undefined;
+                ingestRemote=undefined;
                 storeRecords=undefined;
                 return;
             }
             if("kind" in message&&message.kind==="assets"){
                 records=parseRecords(message.records);
                 storeRecords?.(records);
+                return;
+            }
+            if("kind" in message&&message.kind==="remote"){
+                if(active&&typeof message.sourceId==="string"&&message.frame&&typeof message.frame==="object")ingestRemote?.(message.sourceId,message.frame as RemotePoseFrame);
                 return;
             }
             if("kind" in message&&message.kind==="tracking"){
@@ -60,6 +67,7 @@ export function createWorkerHost(ports: WorkerPorts) {
                 if (generation === current){
                     active = false;
                     ingestLocal=undefined;
+                    ingestRemote=undefined;
                 }
                 throw error;
             }
@@ -80,6 +88,7 @@ export function createWorkerHost(ports: WorkerPorts) {
                     return {samples:update.samples.filter(accepts),statuses:update.statuses.filter(accepts)};
                 };
                 ingestLocal=update=>session.ingestTracking(filterTracking(update,true));
+                ingestRemote=(sourceId,frame)=>session.ingestRemotePose(sourceId,frame);
                 const calls = sessionApi(session);
                 remove = client.onCall(async (call) => isSessionMethod(call.method)
                     ? (calls[call.method] as (params: unknown) => Promise<Reply<unknown>>)(call.params)
@@ -105,6 +114,7 @@ export function createWorkerHost(ports: WorkerPorts) {
                 if (generation === current){
                     active = false;
                     ingestLocal=undefined;
+                    ingestRemote=undefined;
                 }
                 throw error;
             }

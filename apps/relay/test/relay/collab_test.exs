@@ -24,9 +24,8 @@ defmodule Relay.CollabTest do
     hash = Relay.Collab.hash_secret("secret")
     assert hash == :crypto.hash(:sha256, "secret")
     assert hash != "secret"
-    blob = Relay.Collab.put_avatar(nil, "cipher", 10, 50)
-    assert Relay.Collab.avatar_bytes(blob, 59) == "cipher"
-    assert Relay.Collab.avatar_bytes(blob, 60) == nil
-    assert Relay.Collab.sweep(blob, 60) == nil
+    blob = Relay.Collab.put_avatar("cipher")
+    assert Relay.Collab.avatar_bytes(blob) == "cipher"
+    assert Relay.Collab.avatar_bytes(nil) == nil
   end
 end

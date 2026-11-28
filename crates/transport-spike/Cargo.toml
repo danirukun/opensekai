@@ -14,6 +14,9 @@ livekit = ["dep:livekit"]
 
 [dependencies]
 aes-gcm = "=0.10.3"
+openssl = "=0.10.82"
+sha2 = { workspace = true }
+x25519-dalek = { version = "=2.0.1", default-features = false, features = ["static_secrets"] }
 livekit = { version = "=0.12.1", optional = true }
 reqwest = { workspace = true, features = ["json"] }
 serde_json = { workspace = true }

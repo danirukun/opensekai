@@ -10,7 +10,6 @@ export const OFFSET_MIN_MS = 0
 export const OFFSET_MAX_MS = 2000
 export const OFFSET_STEP_MS = 100
 export const OFFSET_DEFAULT_MS = 0
-export const AVATAR_TTL_MS = 24 * 60 * 60 * 1000
 
 const ROOM_ID = /^[A-Za-z0-9_-]{8,64}$/
 const SECRET = /^[0-9a-f]{32}$/
