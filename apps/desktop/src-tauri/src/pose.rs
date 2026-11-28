@@ -37,6 +37,101 @@ fn lock() -> std::sync::MutexGuard<'static, Option<Link>> {
     LINK.lock().unwrap_or_else(|err| err.into_inner())
 }
 
+fn num3(value: &Value) -> Option<[f64; 3]> {
+    let list = value.as_array()?;
+    if list.len() != 3 {
+        return None;
+    }
+    Some([list[0].as_f64()?, list[1].as_f64()?, list[2].as_f64()?])
+}
+fn num4(value: &Value) -> Option<[f64; 4]> {
+    let list = value.as_array()?;
+    if list.len() != 4 {
+        return None;
+    }
+    Some([
+        list[0].as_f64()?,
+        list[1].as_f64()?,
+        list[2].as_f64()?,
+        list[3].as_f64()?,
+    ])
+}
+fn guest_frame(frame: &Value) -> Result<crate::tracking::osc_out::GuestPoseFrame, AppError> {
+    use opensekai_contracts::{VmcTransform, HUMANOID_BONES};
+    let participant_id = frame
+        .get("participantId")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let sequence = frame.get("seq").and_then(Value::as_u64).unwrap_or(0);
+    let send_at_ms = frame
+        .get("sendAtMs")
+        .and_then(Value::as_u64)
+        .or_else(|| frame.get("sendAtMs").and_then(Value::as_f64).map(|n| n as u64))
+        .unwrap_or(0);
+    let root = frame.get("root").cloned().unwrap_or(Value::Null);
+    let root = VmcTransform {
+        position: root.get("position").and_then(num3).unwrap_or([0., 0., 0.]),
+        rotation: root
+            .get("rotation")
+            .and_then(num4)
+            .unwrap_or([0., 0., 0., 1.]),
+    };
+    let mut bones = std::collections::BTreeMap::new();
+    if let Some(map) = frame.get("bones").and_then(Value::as_object) {
+        for name in HUMANOID_BONES {
+            let Some(bone) = map.get(name) else { continue };
+            let Some(rotation) = bone.get("rotation").and_then(num4) else { continue };
+            bones.insert(
+                name.to_string(),
+                VmcTransform {
+                    position: bone.get("position").and_then(num3).unwrap_or([0., 0., 0.]),
+                    rotation,
+                },
+            );
+        }
+    }
+    let mut blends = std::collections::BTreeMap::new();
+    if let Some(map) = frame.get("expressions").and_then(Value::as_object) {
+        for (name, value) in map {
+            let Some(weight) = value.as_f64() else { continue };
+            if blends.len() == 64 {
+                break;
+            }
+            blends.insert(name.clone(), weight);
+        }
+    }
+    Ok(crate::tracking::osc_out::GuestPoseFrame {
+        sequence: u32::try_from(sequence).unwrap_or(u32::MAX),
+        send_at_ms,
+        participant_id,
+        root,
+        bones,
+        blends,
+    })
+}
+fn frame_json(frame: &crate::tracking::osc_out::GuestPoseFrame, arrived_at_ms: u64) -> Value {
+    let bone = |t: &opensekai_contracts::VmcTransform| {
+        json!({ "rotation": t.rotation, "position": t.position })
+    };
+    let mut bones = serde_json::Map::new();
+    for (name, transform) in &frame.bones {
+        bones.insert(name.clone(), bone(transform));
+    }
+    let mut expressions = serde_json::Map::new();
+    for (name, weight) in &frame.blends {
+        expressions.insert(name.clone(), json!(weight));
+    }
+    json!({
+        "participantId": frame.participant_id,
+        "seq": frame.sequence,
+        "sendAtMs": frame.send_at_ms,
+        "arrivedAtMs": arrived_at_ms,
+        "bones": bones,
+        "expressions": expressions,
+        "root": bone(&frame.root),
+    })
+}
 fn decode32(value: &str) -> Result<[u8; 32], AppError> {
     let bytes = STANDARD.decode(value).map_err(|_| invalid("Invalid key"))?;
     <[u8; 32]>::try_from(bytes.as_slice()).map_err(|_| invalid("Invalid key"))
@@ -92,7 +187,8 @@ pub async fn pose(action: &str, payload: &Value) -> Result<Value, AppError> {
             Ok(json!({ "open": true }))
         }
         "send" => {
-            let plain = serde_json::to_vec(payload.get("frame").unwrap_or(&Value::Null)).map_err(|_| invalid("Invalid pose"))?;
+            let frame = guest_frame(payload.get("frame").unwrap_or(&Value::Null))?;
+            let plain = crate::tracking::osc_out::encode_guest_pose(&frame)?;
             if plain.len() > 64 * 1024 {
                 return Err(invalid("Pose is too large"));
             }
@@ -107,11 +203,16 @@ pub async fn pose(action: &str, payload: &Value) -> Result<Value, AppError> {
             let mut link = lock();
             let link = link.as_mut().ok_or_else(|| unavailable("Pose channel is closed"))?;
             let group = link.group.ok_or_else(|| unavailable("No room key"))?;
+            let arrived = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
             let frames = link.session.as_mut().map(Session::drain_inbound).unwrap_or_default();
             let frames = frames
                 .into_iter()
                 .filter_map(|(bytes, _at)| open_pose(&group, &bytes))
-                .filter_map(|plain| serde_json::from_slice::<Value>(&plain).ok())
+                .filter_map(|plain| crate::tracking::osc_out::decode_guest_pose(&plain).ok())
+                .map(|frame| frame_json(&frame, arrived))
                 .collect::<Vec<_>>();
             Ok(json!({ "frames": frames }))
         }

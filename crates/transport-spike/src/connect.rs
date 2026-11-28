@@ -44,7 +44,7 @@ pub async fn connect_pose(base: &str, room_id: &str, secret: &str, routed: bool)
     Ok(session)
 }
 
-pub async fn exchange_one_pose(base: &str) -> Result<(), String> {
+pub async fn exchange_one_pose(base: &str, plain: &[u8]) -> Result<(), String> {
     let host_id = Identity::generate();
     let guest_id = Identity::generate();
     let group = random_room_key();
@@ -89,14 +89,13 @@ pub async fn exchange_one_pose(base: &str) -> Result<(), String> {
     let routed = relay_is_routed(base);
     let mut host = connect_pose(base, &room.room_id, &room.participant_secret, routed).await?;
     let mut guest = connect_pose(base, &room.room_id, &secret, routed).await?;
-    let plain = br#"{"participantId":"guest","seq":1,"sendAtMs":0,"arrivedAtMs":0,"bones":{"hips":{"rotation":[0,0,0,1]}},"expressions":{}}"#;
     guest.send(&seal_pose(&group, plain))?;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
     while std::time::Instant::now() < deadline {
         host.poll_once()?;
         guest.poll_once()?;
         for (bytes, _) in host.drain_inbound() {
-            if open_pose(&group, &bytes).as_deref() == Some(plain.as_slice()) {
+            if open_pose(&group, &bytes).as_deref() == Some(plain) {
                 return Ok(());
             }
         }
@@ -124,6 +123,6 @@ mod tests {
         let Ok(base) = std::env::var("RELAY_URL") else {
             return;
         };
-        exchange_one_pose(&base).await.expect("pose exchange");
+        exchange_one_pose(&base, b"pose-body").await.expect("pose exchange");
     }
 }

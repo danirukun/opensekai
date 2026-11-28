@@ -29,7 +29,7 @@ The blob stays in the room process memory until the room stops. There is no TTL.
 
 ## Pose path
 
-The desktop build links the `str0m` client. A guest sends a pose after approval. The host plays it through `ingestRemotePose`. The pose key is an X25519 wrap of a room key. The relay stores the wrap and the ciphertext. It does not store the room key.
+The desktop build links the `str0m` client. A guest sends one VMC/OSC bundle after approval. A 4-byte sequence and an 8-byte sender timestamp sit in front of the bundle, then the participant id. AES-256-GCM seals that body. The host plays the decoded pose through `ingestRemotePose`. The `sekai-pose/1` binary layout is deferred. The pose key is an X25519 wrap of a room key. The relay stores the wrap and the ciphertext. It does not store the room key.
 
 ## This change
 
