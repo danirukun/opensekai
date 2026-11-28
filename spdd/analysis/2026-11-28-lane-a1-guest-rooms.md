@@ -12,23 +12,23 @@ A host starts a room. A guest joins. The guest shares a loaded avatar. The guest
 | --- | --- |
 | Room size | 4: 1 host + 3 guests |
 | Pose rate | 60 Hz default. The host can switch to 30 Hz. An automatic drop is in this slice only when it is easy |
-| Offset default | 0 ms. Delay only. The whole pose waits together |
+| Offset default | 0 ms. Delay only. The whole pose waits together. The slider is 0 to 2000 ms in steps of 100 ms |
 | Jitter buffer | Adaptive, 30–100 ms, then interpolate, then at most 100 ms of damped bone extrapolation. Expressions hold. Then hold. Then the stale path after 1 s from the due time |
 | Transport | `ex_webrtc` and `str0m` with the OpenSSL backend. LiveKit stays behind its feature flag |
 | Link secret | 128 bits, URL fragment, server stores a hash |
 | Approval | Every join, including a rejoin, needs one host approval |
+| Knock lifetime | 5 minutes |
+| Safety words | 3 words from `packages/contracts/src/safety-words.ts` |
+| Join link | `https://opensekai.oshi-connect.net/j/<room>#<secret>`. The host is the constant `JOIN_LINK_HOST` |
+| Room code | 4 characters. The alphabet is `ROOM_CODE_ALPHABET`: `A-Z` and `0-9` |
+| Landing page | A later pull request |
 
-## Questions that block the rest of the slice
+## Open
 
-These items are named and have no value. This slice does not pick a value for them.
+The avatar ciphertext TTL is not decided. The client sends `AVATAR_TTL_MS` (24 hours) with each blob. The relay stores the blob in memory, deletes it when the room process stops, and drops it when the caller TTL ends. Change the constant when the duration is set.
 
-1. **Delay slider range.** The offset default is 0. The ADR says the slider range belongs in the slice contract. Issue #366 does not give the minimum, the maximum, or the step.
-2. **Host approval timeout.** The issue requires a timeout path. It does not give the duration.
-3. **Safety words.** The issue requires matching words from both X25519 keys. It does not give the word count or the word list.
-4. **Join-link domain.** The epic says the domain is still open. The ADR example `opensekai.app` is not a decision.
-5. **Room code.** The issue says a code is short and always knocks. It does not give the length or the character set.
-6. **Landing page.** The acceptance text requires an `https://` handoff. The page needs the domain in question 4.
+The pose sockets stay in the transport spike. The default desktop binary does not link them. The session plays a pose after `ingestRemotePose`.
 
 ## This change
 
-`packages/session/src/remote-playout.ts` plays a remote pose with the buffer and the offset. It does not add a control, a room screen, or a link. Those wait on the questions above.
+The session plays a remote pose. A `remote` tracking source carries the delay. Settings stores the relay URL and holds the room controls: open, knock, approve, consent, and the delay slider. The https page is not in this change.

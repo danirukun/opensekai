@@ -8,8 +8,8 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | --- | --- | --- |
 | D1 | `ex_webrtc` and `str0m` with OpenSSL stay the pose path. LiveKit stays behind the `livekit` feature | Switch the primary path |
 | D2 | The playout function lives in the session package. Renderers keep reading evaluated state | Play the pose in a renderer |
-| D3 | The offset is a non-negative number of milliseconds. The default call uses 0. There is no slider in this change | Invent a slider range |
-| D4 | Visemes, spectators, accounts, and a landing page are out of this change | Build them while the domain and the words are open |
+| D3 | The offset slider is 0 to 2000 ms, step 100 ms. The default is 0 | Invent a different range |
+| D4 | Visemes, spectators, accounts, and the https landing page are out of this change | Build the landing page in this pull request |
 | D5 | A missing sequence does not hold a later pose. Playout uses send time | Wait for the next sequence number |
 
 ## Constants
@@ -21,6 +21,13 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | `EXTRAPOLATE_MS` | 100 | Bone extrapolation limit. Expressions hold |
 | `STALE_AFTER_MS` | 1000 | Time after the due instant before the stale phase |
 | `ROOM_CAP` | 4 | Already in the relay. Unchanged |
+| `JOIN_LINK_HOST` | `opensekai.oshi-connect.net` | The only join-link host |
+| `ROOM_CODE_ALPHABET` | `A-Z` and `0-9` | 4 character room codes |
+| `KNOCK_TTL_MS` | 300000 | Knock lifetime |
+| `OFFSET_MIN_MS` | 0 | Slider minimum and default |
+| `OFFSET_MAX_MS` | 2000 | Slider maximum |
+| `OFFSET_STEP_MS` | 100 | Slider step |
+| `SAFETY_WORD_COUNT` | 3 | Words from `packages/contracts/src/safety-words.ts` |
 
 ## R — Requirements
 
@@ -40,6 +47,22 @@ R7. The stale phase starts 1000 ms after the newest pose's due time. The due tim
 
 R8. A negative or non-finite offset throws. The function does not clamp it to 0.
 
+R9. `joinLink` uses `JOIN_LINK_HOST` only. `parseJoinLink` rejects every other host.
+
+R10. `roomCode` reads `ROOM_CODE_ALPHABET` only. A code is 4 characters.
+
+R11. A knock is open for `KNOCK_TTL_MS` and then the relay refuses approval.
+
+R12. `safetyWords` returns 3 distinct words from the review file. The two key orders return the same words.
+
+R13. A `remote` tracking source does not open a UDP socket. Its `offsetMs` is the playout offset.
+
+R14. `ingestRemotePose` feeds `playRemote`. The session shows the pose after the buffer and the offset.
+
+R15. The relay stores avatar ciphertext in memory. Room exit deletes it. The caller supplies the TTL.
+
+R16. The settings file can store a relay URL. A YouTube save does not delete that URL.
+
 ## E — Entities
 
 - `packages/session/src/remote-playout.ts`: buffer delay and playout.
@@ -47,7 +70,7 @@ R8. A negative or non-finite offset throws. The function does not clamp it to 0.
 
 ## A — Approach
 
-Write this contract first. Implement only the playout function. Leave the host screen, the guest screen, the link, the code, and the slider until the open questions in the analysis have answers.
+Write the playout function first. Then add the room controls, the link, the code, the remote source, and the relay URL. The https page stays out. The avatar TTL stays an open duration.
 
 ## S — Structure
 
@@ -71,7 +94,8 @@ Write this contract first. Implement only the playout function. Leave the host s
 
 ## S — Safeguards
 
-- Do not add a slider range, a timeout, a word list, a code shape, or a join domain in this change.
+- Keep `JOIN_LINK_HOST` and `ROOM_CODE_ALPHABET` as the only copies of those values.
+- Do not treat `AVATAR_TTL_MS` as a decided product duration.
 - Do not send audio.
 - Do not add a spectator role.
 - Do not mark ADR 0001 Accepted.

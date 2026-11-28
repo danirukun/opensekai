@@ -34,6 +34,8 @@
     "allow-import-blueprint-file",
     "allow-export-blueprint-file",
     "allow-take-blueprint-link",
+    "allow-take-join-link",
+    "allow-relay-call",
     "allow-finish-blueprint-link",
     "allow-open-help",
     "core:event:allow-listen",

@@ -5,7 +5,7 @@ import {OVERLAY_POSE_IDS,type OverlayPoseId} from './pose-catalog';
 export const HUMANOID_BONES=['hips','spine','chest','upperChest','neck','head','leftEye','rightEye','jaw','leftUpperLeg','leftLowerLeg','leftFoot','leftToes','rightUpperLeg','rightLowerLeg','rightFoot','rightToes','leftShoulder','leftUpperArm','leftLowerArm','leftHand','rightShoulder','rightUpperArm','rightLowerArm','rightHand',...(['left','right'] as const).flatMap(side=>['ThumbMetacarpal','ThumbProximal','ThumbDistal','IndexProximal','IndexIntermediate','IndexDistal','MiddleProximal','MiddleIntermediate','MiddleDistal','RingProximal','RingIntermediate','RingDistal','LittleProximal','LittleIntermediate','LittleDistal'].map(finger=>side+finger))] as [string,...string[]];
 // Which VMC bone positions the composer keeps. A missing rule means 'all'.
 export type VmcPositionRule='all'|'rotationsOnly'|'hipsOnly';
-export type TrackingConfig={kind:'vmc';enabled:boolean;bindAddress:string;port:number;senderAddress:string|null;positions?:VmcPositionRule}|{kind:'ifacialmocap';enabled:boolean;bindAddress:string;port:number;phoneAddress:string|null}|{kind:'openseeface';enabled:boolean;bindAddress:string;port:number;senderAddress:string|null}|{kind:'mediapipe';enabled:boolean;deviceId:string;face:boolean;upperBody:boolean;hands:boolean;mirror:boolean}|{kind:'facekit';enabled:boolean;deviceId:string};
+export type TrackingConfig={kind:'vmc';enabled:boolean;bindAddress:string;port:number;senderAddress:string|null;positions?:VmcPositionRule}|{kind:'ifacialmocap';enabled:boolean;bindAddress:string;port:number;phoneAddress:string|null}|{kind:'openseeface';enabled:boolean;bindAddress:string;port:number;senderAddress:string|null}|{kind:'mediapipe';enabled:boolean;deviceId:string;face:boolean;upperBody:boolean;hands:boolean;mirror:boolean}|{kind:'facekit';enabled:boolean;deviceId:string}|{kind:'remote';enabled:boolean;participantId:string;offsetMs:number};
 export interface TrackingSmoothing {enabled:boolean;minCutoff:number;beta:number;derivativeCutoff:number}
 export const DEFAULT_TRACKING_SMOOTHING:Readonly<TrackingSmoothing>=Object.freeze({enabled:true,minCutoff:5,beta:.5,derivativeCutoff:1});
 export type AvatarIdle = {kind:'builtin';enabled:boolean;pose?:OverlayPoseId} | {kind:'clip';enabled:boolean;assetId:Id}
@@ -60,7 +60,8 @@ export const TrackingConfigSchema=z.discriminatedUnion('kind',[
  z.strictObject({kind:z.literal('ifacialmocap'),enabled:z.boolean(),bindAddress:ip,port:n.int().min(1).max(65535),phoneAddress:ip.nullable()}),
  z.strictObject({kind:z.literal('openseeface'),enabled:z.boolean(),bindAddress:ip,port:n.int().min(1).max(65535),senderAddress:ip.nullable()}),
  z.strictObject({kind:z.literal('mediapipe'),enabled:z.boolean(),deviceId:z.string().max(512),face:z.boolean(),upperBody:z.boolean(),hands:z.boolean(),mirror:z.boolean()}).refine(c=>!c.enabled||c.face||c.upperBody||c.hands),
- z.strictObject({kind:z.literal('facekit'),enabled:z.boolean(),deviceId:z.string().max(512)})
+ z.strictObject({kind:z.literal('facekit'),enabled:z.boolean(),deviceId:z.string().max(512)}),
+ z.strictObject({kind:z.literal('remote'),enabled:z.boolean(),participantId:z.string().max(64),offsetMs:z.number().int().min(0).max(2000).multipleOf(100)})
 ]);
 export const AvatarIdleSchema=z.discriminatedUnion('kind',[
  z.strictObject({kind:z.literal('builtin'),enabled:z.boolean(),pose:z.enum(OVERLAY_POSE_IDS).optional()}),
@@ -93,5 +94,6 @@ export function defaultTrackingConfig(kind:TrackingConfig['kind']):TrackingConfi
  if(kind==='ifacialmocap')return {kind,enabled:false,bindAddress:'0.0.0.0',port:49983,phoneAddress:null};
  if(kind==='openseeface')return {kind,enabled:false,bindAddress:'127.0.0.1',port:11573,senderAddress:null};
  if(kind==='facekit')return {kind,enabled:false,deviceId:''};
+ if(kind==='remote')return {kind,enabled:false,participantId:'',offsetMs:0};
  return {kind,enabled:false,deviceId:'',face:true,upperBody:true,hands:false,mirror:false};
 }

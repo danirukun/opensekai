@@ -21,6 +21,7 @@ const mappingValues=(mapping=DEFAULT_TRACKING_MAPPING)=>({headIntensity:mapping.
 function configValues(config:Extract<SceneEntity,{kind:'tracking'}>['config']):Record<string,unknown> {
  if(config.kind==='mediapipe')return {face:config.face,upperBody:config.upperBody,hands:config.hands,mirror:config.mirror};
  if(config.kind==='facekit')return {};
+ if(config.kind==='remote')return {offsetMs:config.offsetMs};
  return {bindAddress:config.bindAddress,port:config.port,address:config.kind==='ifacialmocap'?config.phoneAddress:config.senderAddress};
 }
 // The current value of each field as the Inspector shows it: a missing optional field takes its fallback (R2).
@@ -72,7 +73,7 @@ export function resetFieldIds(entity:SceneEntity):string[] {
  if(entity.kind==='environment')return [...base,'reflectionsIntensity','allowLightsToAffectCharacters'];
  if(entity.kind==='screen')return [...base,'content',...(entity.content.kind==='video'?['video','autoPlay','loop','volume']:entity.content.kind==='web'?['url','width','height','onTop']:entity.content.kind==='capture'?['cursor']:['image'])];
  if(entity.kind==='avatar')return [...base,'idleAnimation',...LIGHTING_FIELD_IDS,'bodyMovementIntensity','trackedParts'];
- if(entity.kind==='tracking')return [...(entity.config.kind==='mediapipe'?['face','upperBody','hands','mirror']:entity.config.kind==='facekit'?[]:['bindAddress','port','address']),'smoothing','minCutoff','beta','derivativeCutoff','headIntensity','headOffsetX','headOffsetY','headOffsetZ','eyeIntensity','blendShapeSensitivity','linkedBlink'];
+ if(entity.kind==='tracking')return [...(entity.config.kind==='mediapipe'?['face','upperBody','hands','mirror']:entity.config.kind==='remote'?['offsetMs']:entity.config.kind==='facekit'?[]:['bindAddress','port','address']),'smoothing','minCutoff','beta','derivativeCutoff','headIntensity','headOffsetX','headOffsetY','headOffsetZ','eyeIntensity','blendShapeSensitivity','linkedBlink'];
  return base;
 }
 const COLOR=/^#[0-9a-f]{6}$/i;

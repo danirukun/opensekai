@@ -10,10 +10,13 @@ defmodule RelayWeb.Router do
 
     post "/rooms", RoomController, :create
     post "/rooms/:id/knock", RoomController, :knock
+    post "/rooms/:id/knocks", RoomController, :knocks
     post "/rooms/:id/approve", RoomController, :approve
     post "/rooms/:id/signal", RoomController, :signal
     post "/rooms/:id/livekit", RoomController, :livekit
     post "/rooms/:id/fanout", RoomController, :fanout
+    post "/rooms/:id/avatar", RoomController, :avatar_put
+    post "/rooms/:id/avatar/read", RoomController, :avatar_get
     get "/runtime", RoomController, :runtime
   end
 end
