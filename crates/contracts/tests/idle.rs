@@ -5,6 +5,9 @@ fn idle_patch_accepts_builtin_and_clip_settings() {
     let mut v = json!({"sceneId":"s","expectedRevision":0,"operations":[{"kind":"setAvatarIdle","entityId":"avatar","idleAnimation":{"kind":"builtin","enabled":true}}]});
     assert!(validate_value::<ScenePatch>(&v).is_ok());
     v["operations"][0]["idleAnimation"] =
+        json!({"kind":"builtin","enabled":true,"pose":"sitNormalFemale"});
+    assert!(validate_value::<ScenePatch>(&v).is_ok());
+    v["operations"][0]["idleAnimation"] =
         json!({"kind":"clip","enabled":true,"assetId":"animation_abc"});
     assert!(validate_value::<ScenePatch>(&v).is_ok());
     v["operations"][0]["idleAnimation"]["kind"] = json!("mixamo");

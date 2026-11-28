@@ -1,13 +1,14 @@
 import {z} from 'zod';
 import type {Id,Quat,Vec3} from './types';
 import {ARKIT_NAMES,type ArkitName} from './expressions';
+import {OVERLAY_POSE_IDS,type OverlayPoseId} from './pose-catalog';
 export const HUMANOID_BONES=['hips','spine','chest','upperChest','neck','head','leftEye','rightEye','jaw','leftUpperLeg','leftLowerLeg','leftFoot','leftToes','rightUpperLeg','rightLowerLeg','rightFoot','rightToes','leftShoulder','leftUpperArm','leftLowerArm','leftHand','rightShoulder','rightUpperArm','rightLowerArm','rightHand',...(['left','right'] as const).flatMap(side=>['ThumbMetacarpal','ThumbProximal','ThumbDistal','IndexProximal','IndexIntermediate','IndexDistal','MiddleProximal','MiddleIntermediate','MiddleDistal','RingProximal','RingIntermediate','RingDistal','LittleProximal','LittleIntermediate','LittleDistal'].map(finger=>side+finger))] as [string,...string[]];
 // Which VMC bone positions the composer keeps. A missing rule means 'all'.
 export type VmcPositionRule='all'|'rotationsOnly'|'hipsOnly';
 export type TrackingConfig={kind:'vmc';enabled:boolean;bindAddress:string;port:number;senderAddress:string|null;positions?:VmcPositionRule}|{kind:'ifacialmocap';enabled:boolean;bindAddress:string;port:number;phoneAddress:string|null}|{kind:'openseeface';enabled:boolean;bindAddress:string;port:number;senderAddress:string|null}|{kind:'mediapipe';enabled:boolean;deviceId:string;face:boolean;upperBody:boolean;hands:boolean;mirror:boolean}|{kind:'facekit';enabled:boolean;deviceId:string};
 export interface TrackingSmoothing {enabled:boolean;minCutoff:number;beta:number;derivativeCutoff:number}
 export const DEFAULT_TRACKING_SMOOTHING:Readonly<TrackingSmoothing>=Object.freeze({enabled:true,minCutoff:5,beta:.5,derivativeCutoff:1});
-export type AvatarIdle = {kind:'builtin';enabled:boolean} | {kind:'clip';enabled:boolean;assetId:Id}
+export type AvatarIdle = {kind:'builtin';enabled:boolean;pose?:OverlayPoseId} | {kind:'clip';enabled:boolean;assetId:Id}
 export interface IdleBone {rotation:Quat;space:'normalized';position?:Vec3}
 // The parts of a character that tracking can drive (TRK-05 slice 2). The order is the stored order of `trackedParts`.
 export const BODY_PARTS=['head','body','leftArm','rightArm','leftFingers','rightFingers','leftLeg','rightLeg'] as const;
@@ -62,7 +63,7 @@ export const TrackingConfigSchema=z.discriminatedUnion('kind',[
  z.strictObject({kind:z.literal('facekit'),enabled:z.boolean(),deviceId:z.string().max(512)})
 ]);
 export const AvatarIdleSchema=z.discriminatedUnion('kind',[
- z.strictObject({kind:z.literal('builtin'),enabled:z.boolean()}),
+ z.strictObject({kind:z.literal('builtin'),enabled:z.boolean(),pose:z.enum(OVERLAY_POSE_IDS).optional()}),
  z.strictObject({kind:z.literal('clip'),enabled:z.boolean(),assetId:id}),
 ]);
 export const AvatarBodyTrackingSchema=z.strictObject({movementIntensity:n.min(0).max(2),trackedParts:z.array(z.enum(BODY_PARTS)).max(BODY_PARTS.length).refine(v=>new Set(v).size===v.length)});

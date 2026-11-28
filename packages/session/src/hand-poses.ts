@@ -7,28 +7,39 @@ export type HandBone = {rotation: Quat; space: 'normalized'};
 type FingerCurl = readonly [proximal: number, intermediate: number, distal: number];
 type FingerEuler = readonly [proximal: Vec3, intermediate: Vec3, distal: Vec3];
 type ThumbEuler = readonly [metacarpal: Vec3, proximal: Vec3, distal: Vec3];
+type FingerSpec = FingerCurl | FingerEuler;
 type HandShape = {
   thumb: ThumbEuler;
-  index: FingerCurl | FingerEuler;
-  middle: FingerCurl;
-  ring: FingerCurl;
-  little: FingerCurl;
+  index: FingerSpec;
+  middle: FingerSpec;
+  ring: FingerSpec;
+  little: FingerSpec;
 };
 
-// Degrees applied to each finger joint (proximal / intermediate / distal), not a chain total.
-// Rem probe: Z curl of ~80° per joint closes the fist; a chain-total of 88° looks almost open.
+// Degrees applied per finger joint (proximal / intermediate / distal) in the right-hand frame.
+// Right hand: +Z curls toward palm, +Y adducts toward thumb (+Z), -Y abducts toward pinky (-Z).
 const joints = (amount: number): FingerCurl => [amount * 0.85, amount, amount * 0.75];
 
-// Thumb euler is [x, y, z] in degrees in the right-hand frame.
-// X folds across the palm; Y opposes toward the index; Z curls the tip.
-// Left mirrors YXZ across the sagittal plane as [x, -y, -z] (keep fold X).
-const thumbShape = (fold: number, oppose: number, curl: number): ThumbEuler => [
-  [fold, oppose, curl * 0.25],
-  [fold * 0.55, oppose * 0.7, curl],
-  [fold * 0.2, oppose * 0.25, curl * 0.75],
+const spread = (amount: number, splayY: number): FingerEuler => [
+  [0, splayY, amount * 0.85],
+  [0, 0, amount],
+  [0, 0, amount * 0.75],
 ];
 
-// Tip pinch index: light per-joint curl + Y adduction toward the thumb.
+const claw = (prox: number, mid: number, dist: number, splayY: number): FingerEuler => [
+  [0, splayY, prox],
+  [0, 0, mid],
+  [0, 0, dist],
+];
+
+// Right thumb: +X folds across palm, +Y abducts outward (+Z), -Y opposes inward (-Z), +Z curls tip down.
+// Left mirrors YXZ across the sagittal plane as [x, -y, -z].
+const thumbShape = (fold: number, abduct: number, curl: number): ThumbEuler => [
+  [fold, abduct, curl * 0.25],
+  [fold * 0.55, abduct * 0.7, curl],
+  [fold * 0.2, abduct * 0.25, curl * 0.75],
+];
+
 const pinchIndex = (curl: number, adduct: number): FingerEuler => [
   [0, adduct, curl * 0.7],
   [0, adduct * 0.45, curl],
@@ -37,41 +48,39 @@ const pinchIndex = (curl: number, adduct: number): FingerEuler => [
 
 const SHAPES: Record<HandPoseId, HandShape> = {
   open: {
-    thumb: thumbShape(6, 10, 6),
-    index: joints(8),
-    middle: joints(8),
-    ring: joints(10),
-    little: joints(12),
+    thumb: [[2, 12, 0], [0, 4, 2], [0, 0, 2]],
+    index: spread(5, 4),
+    middle: spread(6, 1),
+    ring: spread(8, -2),
+    little: spread(10, -5),
   },
   idle: {
-    thumb: thumbShape(10, 14, 12),
-    index: joints(18),
-    middle: joints(20),
-    ring: joints(22),
-    little: joints(24),
+    thumb: thumbShape(24, -4, 12),
+    index: spread(20, 3),
+    middle: spread(26, 0),
+    ring: spread(32, -2),
+    little: spread(38, -4),
   },
   fist: {
-    // Fold (X) across the knuckles; lighter oppose so the thumb does not stick out sideways.
-    thumb: thumbShape(70, 28, 42),
+    thumb: thumbShape(70, 22, 42),
     index: joints(95),
     middle: joints(98),
     ring: joints(100),
     little: joints(102),
   },
   grab: {
-    thumb: thumbShape(26, 34, 42),
-    index: joints(58),
-    middle: joints(62),
-    ring: joints(66),
-    little: joints(68),
+    thumb: thumbShape(34, 4, 28),
+    index: spread(54, 4),
+    middle: spread(58, 1),
+    ring: spread(62, -2),
+    little: spread(66, -4),
   },
   pinch1: {
-    // Rem/Catboy tip sweep: light fold + oppose; index curls to meet the tip (~1.5–2 cm).
     thumb: thumbShape(16, -16, 8),
     index: pinchIndex(55, -8),
-    middle: joints(78),
-    ring: joints(82),
-    little: joints(84),
+    middle: joints(58),
+    ring: joints(64),
+    little: joints(68),
   },
   pinch2: {
     thumb: thumbShape(20, -20, 10),
@@ -81,102 +90,102 @@ const SHAPES: Record<HandPoseId, HandShape> = {
     little: joints(88),
   },
   hold1: {
-    thumb: thumbShape(22, 28, 32),
-    index: joints(48),
-    middle: joints(50),
-    ring: joints(52),
-    little: joints(54),
-  },
-  hold2: {
-    thumb: thumbShape(24, 30, 36),
-    index: joints(52),
-    middle: joints(56),
-    ring: joints(58),
-    little: joints(60),
-  },
-  okayDokey: {
-    thumb: thumbShape(22, -18, 12),
-    index: pinchIndex(58, -10),
-    middle: joints(12),
-    ring: joints(14),
-    little: joints(16),
-  },
-  peace: {
-    thumb: thumbShape(20, 28, 40),
-    index: joints(8),
-    middle: joints(8),
-    ring: joints(78),
-    little: joints(82),
-  },
-  point1: {
-    thumb: thumbShape(18, 24, 30),
-    index: joints(6),
-    middle: joints(78),
-    ring: joints(82),
-    little: joints(84),
-  },
-  point2: {
-    thumb: thumbShape(18, 24, 30),
-    index: joints(4),
-    middle: joints(80),
-    ring: joints(84),
-    little: joints(86),
-  },
-  hangLoose: {
-    thumb: thumbShape(6, 8, 10),
-    index: joints(78),
-    middle: joints(82),
-    ring: joints(84),
-    little: joints(8),
-  },
-  rockOn: {
-    thumb: thumbShape(14, 18, 24),
-    index: joints(8),
-    middle: joints(80),
-    ring: joints(84),
-    little: joints(8),
-  },
-  pistolGrip: {
-    thumb: thumbShape(14, 18, 16),
-    index: joints(10),
+    thumb: thumbShape(46, -6, 26),
+    index: joints(66),
     middle: joints(70),
     ring: joints(74),
     little: joints(76),
   },
+  hold2: {
+    thumb: thumbShape(28, 6, 18),
+    index: spread(42, 3),
+    middle: spread(46, 0),
+    ring: spread(50, -2),
+    little: spread(54, -4),
+  },
+  okayDokey: {
+    thumb: thumbShape(22, -18, 12),
+    index: pinchIndex(58, -10),
+    middle: spread(10, 6),
+    ring: spread(14, -1),
+    little: spread(18, -8),
+  },
+  peace: {
+    thumb: thumbShape(58, -10, 36),
+    index: spread(4, 12),
+    middle: spread(4, -10),
+    ring: joints(86),
+    little: joints(90),
+  },
+  point1: {
+    thumb: thumbShape(56, -8, 34),
+    index: spread(3, 2),
+    middle: joints(86),
+    ring: joints(90),
+    little: joints(92),
+  },
+  point2: {
+    thumb: thumbShape(58, -10, 36),
+    index: spread(3, -2),
+    middle: spread(3, 2),
+    ring: joints(88),
+    little: joints(92),
+  },
+  hangLoose: {
+    thumb: [[-2, 22, -2], [0, 8, -2], [0, 0, -2]],
+    index: joints(86),
+    middle: joints(90),
+    ring: joints(92),
+    little: spread(4, -12),
+  },
+  rockOn: {
+    thumb: thumbShape(56, -10, 34),
+    index: spread(4, 8),
+    middle: joints(88),
+    ring: joints(90),
+    little: spread(4, -10),
+  },
+  pistolGrip: {
+    thumb: [[-4, 24, -4], [0, 8, -2], [0, 0, -2]],
+    index: spread(4, 2),
+    middle: joints(84),
+    ring: joints(88),
+    little: joints(90),
+  },
   scoop: {
-    thumb: thumbShape(14, 18, 20),
-    index: joints(34),
-    middle: joints(36),
-    ring: joints(38),
-    little: joints(40),
+    thumb: thumbShape(22, -14, 14),
+    index: claw(30, 38, 28, -3),
+    middle: claw(32, 40, 30, -1),
+    ring: claw(34, 42, 32, 2),
+    little: claw(36, 44, 34, 5),
   },
   scratch: {
-    thumb: thumbShape(12, 16, 16),
-    index: joints(28),
-    middle: joints(30),
-    ring: joints(32),
-    little: joints(34),
+    thumb: thumbShape(24, -4, 34),
+    index: claw(14, 74, 68, 8),
+    middle: claw(16, 78, 72, 2),
+    ring: claw(18, 78, 72, -4),
+    little: claw(20, 74, 68, -10),
   },
   screwYou: {
-    thumb: thumbShape(18, 24, 32),
-    index: joints(80),
-    middle: joints(8),
-    ring: joints(82),
-    little: joints(84),
+    thumb: thumbShape(56, -6, 34),
+    index: joints(88),
+    middle: spread(3, 0),
+    ring: joints(90),
+    little: joints(92),
   },
   splayedOut: {
-    thumb: thumbShape(4, 6, 4),
-    index: joints(2),
-    middle: joints(2),
-    ring: joints(2),
-    little: joints(2),
+    thumb: [[-4, 24, -4], [0, 8, -4], [0, 0, -4]],
+    index: spread(0, 16),
+    middle: spread(0, 5),
+    ring: spread(0, -7),
+    little: spread(0, -18),
   },
   thumbsUp: {
-    thumb: [[-8, -8, -12], [-10, -12, -18], [-4, -4, -10]],
-    index: joints(78),
-    middle: joints(82),
-    ring: joints(84),
-    little: joints(86),
+    thumb: [[-4, 22, -4], [0, 8, -4], [0, 0, -4]],
+    index: joints(90),
+    middle: joints(94),
+    ring: joints(96),
+    little: joints(98),
   },
 };
 

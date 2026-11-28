@@ -58,7 +58,12 @@ pub enum VmcPositionRule {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum AvatarIdle {
-    Builtin { enabled: bool },
+    #[serde(rename_all = "camelCase")]
+    Builtin {
+        enabled: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pose: Option<OverlayPoseId>,
+    },
     #[serde(rename_all = "camelCase")]
     Clip { enabled: bool, asset_id: Id },
 }

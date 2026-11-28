@@ -13,6 +13,7 @@ import {evaluateHandPose} from './hand-poses';
 import {stepHandPin, type HandPinRuntime} from './hand-pin';
 import {evaluateAvatarClipIdle} from './idle';
 import {evaluateOneShotBones, type OneShotEntry, type OneShotStates} from './one-shot-overlays';
+import {lerpVec3, ZERO_VEC} from './poses/helpers';
 import {blendOverlayBones, evaluateOverlayPose, maskOverlayBones, type OverlayBone} from './overlay-poses';
 import type {AssetRecordLookup} from './tracking';
 
@@ -64,7 +65,15 @@ function applyOverlayList(
     const next: Record<string, OverlayBone> = {...bones};
     for (const [name, bone] of Object.entries(evaluated)) {
       const base = bones[name]?.rotation ?? IDENTITY;
-      next[name] = {space: 'normalized', rotation: slerpQuat(base, bone.rotation, entry.weight)};
+      const basePos = bones[name]?.position;
+      const position = basePos || bone.position
+        ? lerpVec3(basePos ?? ZERO_VEC, bone.position ?? ZERO_VEC, entry.weight)
+        : undefined;
+      next[name] = {
+        space: 'normalized',
+        rotation: slerpQuat(base, bone.rotation, entry.weight),
+        ...(position ? {position} : {}),
+      };
     }
     bones = next;
   }
@@ -172,6 +181,7 @@ export function composeAvatarAnimation(
       bones[name] = {
         rotation: bone.rotation,
         space: 'normalized',
+        ...(bone.position ? {position: bone.position} : existing?.position ? {position: existing.position} : {}),
         ...(existing?.weight !== undefined ? {weight: existing.weight} : {}),
       };
     }
