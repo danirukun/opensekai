@@ -1,7 +1,7 @@
 import { inlineInputType, type BlueprintGraph, type BlueprintOp } from '@opensekai/contracts';
-import { graphPatch } from './graph-patch';
+import { deepEqual, graphPatch } from './graph-patch';
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const same = deepEqual;
 // Operations that turn `from` into `to` for one graph's nodes, wires, and variables.
 export function diffOps(from: BlueprintGraph, to: BlueprintGraph): BlueprintOp[] {
  const graphId = to.id, patch = graphPatch(from, to);

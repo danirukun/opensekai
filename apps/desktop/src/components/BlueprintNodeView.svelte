@@ -22,8 +22,16 @@
   if (match && data.data?.type === 'flow.switch') return `= ${data.data.settings.cases[Number(match[1])]}`;
   return name.replace(/(\d+)$/, ' $1');
  };
- const socket = (side: 'input' | 'output', key: string, payload: unknown) => (element: HTMLElement) =>
-  emit({ type: 'render', data: { type: 'socket', side, key, nodeId: data.id, element, payload } });
+ const socketInits = new Map<string, { payload: unknown; init: (element: HTMLElement) => void }>();
+ const socket = (side: 'input' | 'output', key: string, payload: unknown) => {
+  const id = `${side}\0${key}`;
+  const cached = socketInits.get(id);
+  if (cached && cached.payload === payload) return cached.init;
+  const init = (element: HTMLElement) =>
+   emit({ type: 'render', data: { type: 'socket', side, key, nodeId: data.id, element, payload } });
+  socketInits.set(id, { payload, init });
+  return init;
+ };
  const unmount = (element: HTMLElement) => emit({ type: 'unmount', data: { element } });
  // A scalar data input without a wire gets an inline editor; list inputs and wired inputs show only their label.
  const inline = (key: string): { type: ScalarType; value: ScalarValue } | null => {

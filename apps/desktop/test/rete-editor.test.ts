@@ -142,3 +142,37 @@ it('keeps a node still for a press in its color picker, and still places it for 
  await area.translate('wait', { x: 5, y: 6 });
  expect(ops).toEqual([[{ kind: 'moveNode', graphId: graph!.id, nodeId: 'wait', position: { x: 5, y: 6 } }]]);
 });
+
+it('batches live pointer drag moves and commits once on nodedragged', async () => {
+ const ops: BlueprintOp[][] = [];
+ let area!: {
+  emit(context: unknown): Promise<unknown>;
+  translate(id: string, position: { x: number; y: number }): Promise<unknown>;
+  nodeViews: Map<string, { position: { x: number; y: number } }>;
+ };
+ const editor = await mountReteBlueprint(element() as unknown as HTMLElement, graph!, { onSelect() {}, onOps: next => { ops.push(next); } }, { render: false, inspect: value => { area = value as never; } });
+
+ // Click without moving emits nothing.
+ await area.emit({ type: 'nodepicked', data: { id: 'wait' } });
+ await area.emit({ type: 'nodedragged', data: { id: 'wait' } });
+ expect(ops).toEqual([]);
+
+ // Multi-step drag across two nodes emits zero ops mid-drag and one combined batch on drop.
+ await area.emit({ type: 'nodepicked', data: { id: 'wait' } });
+ await area.translate('wait', { x: 10, y: 20 });
+ await area.translate('show', { x: 30, y: 40 });
+ await area.translate('wait', { x: 55, y: 66 });
+ expect(ops).toEqual([]);
+
+ // A concurrent graph update during the drag does not snap the dragged node back.
+ const remote = applyBlueprintOps([graph!], [{ kind: 'moveNode', graphId: graph!.id, nodeId: 'wait', position: { x: 999, y: 999 } }]);
+ if (!remote.ok) throw new Error();
+ await editor.show(remote.data[0]!);
+ expect(area.nodeViews.get('wait')!.position).toEqual({ x: 55, y: 66 });
+
+ await area.emit({ type: 'nodedragged', data: { id: 'wait' } });
+ expect(ops).toEqual([[
+  { kind: 'moveNode', graphId: graph!.id, nodeId: 'wait', position: { x: 55, y: 66 } },
+  { kind: 'moveNode', graphId: graph!.id, nodeId: 'show', position: { x: 30, y: 40 } },
+ ]]);
+});
