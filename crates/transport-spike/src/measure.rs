@@ -17,7 +17,7 @@ pub async fn run(base: &str, hz: u32, seconds: u64) -> Value {
         Ok(value) => value,
         Err(err) => json!({
             "place": place(),
-            "adapter": "ex_webrtc",
+            "adapter": adapter(),
             "hz": hz,
             "iceSuccess": false,
             "setupMs": null,
@@ -71,6 +71,11 @@ async fn session(http: &Http, hz: u32, seconds: u64) -> Result<Value, String> {
         peers.push(((index as u32) + 1, secret));
     }
     let key = [9u8; 32];
+    // The LiveKit-only pass never calls str0m. On macOS the libwebrtc BoringSSL
+    // symbols replace OpenSSL in the linked binary, and str0m DTLS init fails.
+    if adapter() == "livekit" {
+        return Ok(super::livekit::compare(http, &room.room_id, &peers, hz, seconds, &key).await);
+    }
     let mut opened = 0u32;
     let mut setup_ms = Vec::new();
     let mut sessions = Vec::new();
@@ -234,6 +239,13 @@ async fn session(http: &Http, hz: u32, seconds: u64) -> Result<Value, String> {
         "opened": opened,
         "livekit": livekit_report
     }))
+}
+
+fn adapter() -> &'static str {
+    match std::env::var("SPIKE_ADAPTER").as_deref() {
+        Ok("livekit") => "livekit",
+        _ => "ex_webrtc",
+    }
 }
 
 fn place() -> &'static str {

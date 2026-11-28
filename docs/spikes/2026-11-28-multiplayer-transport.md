@@ -16,6 +16,19 @@ export PATH="/opt/otp-27/bin:/opt/elixir/bin:$PATH"
 bash scripts/transport-spike.sh
 ```
 
+The Nix flake dev shell supplies `livekit-server` 1.13.11. Run it through `direnv exec .`.
+
+On macOS, run the LiveKit pass in its own process with `SPIKE_ADAPTER=livekit`. That mode makes the room through the relay and does not call `str0m` (see "LiveKit on macOS"). The relay must have the same `LIVEKIT_*` variables, because it mints the token.
+
+```bash
+export LIVEKIT_API_KEY=devkey LIVEKIT_API_SECRET=secret LIVEKIT_URL=ws://127.0.0.1:7890
+direnv exec . livekit-server --dev --bind 127.0.0.1 \
+  --config-body $'port: 7890\nrtc:\n  tcp_port: 7891\n  udp_port: 7892' &
+(cd apps/relay && PORT=4100 RELAY_LOOPBACK=1 mix run --no-halt) &
+SPIKE_ADAPTER=livekit RELAY_URL=http://127.0.0.1:4100 SPIKE_HZ=60 \
+  direnv exec . cargo run -p opensekai-transport-spike --features livekit --bin transport-spike
+```
+
 The script starts the relay on `RELAY_PORT` (default 4000). It stops when another process already answers on that port, and it stops when its relay exits. On the macOS run host, Cursor forwards ports 4000 and 7880, so that run used `RELAY_PORT=4100`.
 
 On macOS with Homebrew, do this one time after `mix deps.get`. The precompiled `libsrtp` in Bundlex loads `@rpath/libcrypto.3.dylib` and looks only in `/opt/homebrew/lib`. Homebrew links `openssl@4` there and keeps `openssl@3` keg-only. Without this step, `signal` returns 500 and the relay log shows `Bundlex cannot load nif :srtp`. Do not run `brew link openssl@3` instead: the `ex_dtls` NIF links `openssl@4`.
@@ -149,9 +162,25 @@ ICMP from this Mac to `172.86.148.32` right after the runs, 100 pings: minimum 2
 
 The relay logged `Requested ICE agent to move to the failed state but keepalives are not empty` 19 times. Each came after a run ended, when the client exited without a close. No other warning or error came during the runs.
 
-### LiveKit on macOS
+### LiveKit on macOS, loopback, 4 participants, 2 seconds
 
-`livekit-server` 1.13.11 installed. The `livekit` feature builds on macOS. The binary then fails before LiveKit starts: `str0m` panics with `DTLS to init without problem: CryptoError(OpenSsl(ErrorStack([])))`. The prebuilt libwebrtc has BoringSSL in it. In the linked binary, `_SSL_CTX_new` and the other OpenSSL names are local BoringSSL symbols, and there is no undefined `_SSL_CTX_new` for `libssl.4.dylib`. So the `openssl` calls of `str0m` go to BoringSSL. The harness runs the LiveKit pass after the `ex_webrtc` pass in the same process, so the LiveKit pass did not run. The LiveKit macOS cells are null.
+`livekit-server` 1.13.11 from the Nix flake, `--dev`, on `127.0.0.1:7890` (Cursor holds 7880). Key `devkey`. No TURN. The relay mints the token after host approval. The client is the cargo dev profile with `--features livekit` and `SPIKE_ADAPTER=livekit`.
+
+| Field | LiveKit 60 Hz | LiveKit 30 Hz |
+| --- | --- | --- |
+| iceSuccess | true, true, true | true, true, true |
+| setupMs | 3302, 579, 747 | 746, 771, 739 |
+| lossPct | 0, 0, 0 | 0, 0.28, 0 |
+| jitterMs | 0.18, 0.43, 0.70 | 0.66, 1.86, 1.18 |
+| p95Ms | 1.51, 2.24, 3.24 | 4.15, 9.30, 3.60 |
+| lostPacketHeldNext | false, false, false | false, false, false |
+
+The first `setupMs` (3302) was the first connection after the server started. The 0.28% loss is about 1 packet of 357. `relayErlangRuntimePct` was about 0.07%: in this mode the relay only mints tokens. The LiveKit server CPU was not measured.
+
+Two macOS link problems had to be solved:
+
+1. libwebrtc keeps Objective-C categories in a static library. Without `-ObjC`, the macOS linker drops them, and `Room::connect` stops the process with `+[NSString stringForStdString:]: unrecognized selector`. `crates/transport-spike/build.rs` adds `-ObjC` to the spike binary only when the `livekit` feature is on and the target is macOS.
+2. The prebuilt libwebrtc has BoringSSL in it. In the linked binary, `_SSL_CTX_new` and the other OpenSSL names are local BoringSSL symbols, and there is no undefined `_SSL_CTX_new` for `libssl.4.dylib`. So the `openssl` calls of `str0m` go to BoringSSL. Before the `-ObjC` change, `str0m` panicked with `DTLS to init without problem: CryptoError(OpenSsl(ErrorStack([])))`. After it, the same run stops with SIGSEGV (exit 139). Thus one macOS process cannot run both passes. The `ex_webrtc` macOS rows come from the default build. The LiveKit rows come from `SPIKE_ADAPTER=livekit`.
 
 ## Not measured
 
@@ -162,7 +191,6 @@ The relay logged `Requested ICE agent to move to the failed state but keepalives
 | Windows | null. Not attempted in the macOS run. The Windows 11 ARM QA VM was suspended, its Rust toolchain was not checked, and `str0m` with `openssl` needs OpenSSL libraries on Windows. |
 | NA and JP home paths | null. The EU path is the Vienna run above. |
 | CPU per 100 rooms | null. |
-| LiveKit on macOS | null. See "LiveKit on macOS". |
 | LiveKit on Fly | null. This pass is `ex_webrtc` only. |
 
 The primary stays `ex_webrtc`. The Fly path connects from Linux and from a macOS client behind a home NAT. The Windows run is still absent, so the ADR stays Proposed.
@@ -171,4 +199,4 @@ The primary stays `ex_webrtc`. The Fly path connects from Linux and from a macOS
 
 1. A Windows client run.
 2. Home paths in North America and in Japan. CPU for 100 rooms.
-3. A LiveKit pass on macOS. The harness must run that pass in a process without `str0m`, or the BoringSSL symbol clash must be removed.
+3. One macOS process with both `str0m` and LiveKit. The BoringSSL symbol clash stops it. A desktop build that links both stacks must solve this first.

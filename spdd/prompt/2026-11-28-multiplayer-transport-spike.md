@@ -60,7 +60,7 @@ R13. The harness report labels a loopback run `loopback`. Fields that this run d
 ### LiveKit adapter
 
 R14. A LiveKit token is minted only for an approved participant. The token payload has no TURN URL. The URL comes from `LIVEKIT_URL`. Unset configuration returns `livekit_unconfigured` and does not invent a cloud host.
-R15. The Rust LiveKit sender uses lossy packets (`reliable: false`) when that crate is linked. The report uses the same fields as the `ex_webrtc` run.
+R15. The Rust LiveKit sender uses lossy packets (`reliable: false`) when that crate is linked. The report uses the same fields as the `ex_webrtc` run. `SPIKE_ADAPTER=livekit` runs only the LiveKit pass and does not call `str0m`. On macOS the libwebrtc BoringSSL symbols replace OpenSSL in the linked binary, so the two passes run in separate processes there.
 
 ### Fly and triggers
 
