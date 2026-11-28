@@ -1,18 +1,18 @@
 import type {AssetAnimation,IdleBone,Quat} from '@opensekai/contracts';
 const radians = Math.PI / 180;
-/** Degrees from T-pose toward the sides so hands hang near the thighs. */
-const armDropDeg = 76;
-/** Slight forward hang so hands clear a flared skirt. */
-const armForwardDeg = 10;
-/** Soft elbow flex on local X. */
+/** Degrees from T-pose toward the sides so hands hang naturally near the thighs. */
+const armDropDeg = 74;
+/** Slight forward swing (local Y) so arms clear the hips and skirt. */
+const armForwardDeg = 8;
+/** Soft anatomical elbow flexion on local Y (-Y left, +Y right). */
 const elbowFlexDeg = 14;
 function phase(elapsedMs:number,periodMs:number):number {
     return elapsedMs % periodMs / periodMs * 2 * Math.PI;
 }
-function axisAngle(axis:'x'|'z',halfAngle:number,sign=1):Quat {
+function axisAngle(axis:'x'|'y'|'z',halfAngle:number,sign=1):Quat {
     const s = Math.sin(halfAngle) * sign;
     const c = Math.cos(halfAngle);
-    return axis === 'x' ? [s, 0, 0, c] : [0, 0, s, c];
+    return axis === 'x' ? [s, 0, 0, c] : axis === 'y' ? [0, s, 0, c] : [0, 0, s, c];
 }
 function mul(a:Quat,b:Quat):Quat {
     const [ax,ay,az,aw] = a,[bx,by,bz,bw] = b;
@@ -24,8 +24,9 @@ function mul(a:Quat,b:Quat):Quat {
     ];
 }
 function upperArm(side:'left'|'right'):Quat {
-    const drop = axisAngle('z', armDropDeg * radians / 2, side === 'left' ? -1 : 1);
-    const forward = axisAngle('x', armForwardDeg * radians / 2);
+    const sign = side === 'left' ? -1 : 1;
+    const drop = axisAngle('z', armDropDeg * radians / 2, sign);
+    const forward = axisAngle('y', armForwardDeg * radians / 2, sign);
     return mul(drop, forward);
 }
 export function evaluateAvatarIdle(elapsedMs:number):Record<string,IdleBone> {
@@ -41,12 +42,11 @@ export function evaluateAvatarIdle(elapsedMs:number):Record<string,IdleBone> {
         Math.cos(pitchHalf) * Math.sin(rollHalf),
         Math.cos(pitchHalf) * Math.cos(rollHalf),
     ];
-    const elbow = axisAngle('x', elbowFlexDeg * radians / 2);
     return {
         leftUpperArm: {space:'normalized',rotation:upperArm('left')},
         rightUpperArm: {space:'normalized',rotation:upperArm('right')},
-        leftLowerArm: {space:'normalized',rotation:elbow},
-        rightLowerArm: {space:'normalized',rotation:elbow},
+        leftLowerArm: {space:'normalized',rotation:axisAngle('y', elbowFlexDeg * radians / 2, -1)},
+        rightLowerArm: {space:'normalized',rotation:axisAngle('y', elbowFlexDeg * radians / 2, 1)},
         chest: {space:'normalized',rotation:chest},
     };
 }

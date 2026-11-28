@@ -2,12 +2,13 @@ import {TrackingUpdateSchema,canonicalArkitName,type ArkitName,type AssetRecord,
 import {applyCalibration} from './tracking-calibration';
 import {applyMapping,scaleRotation} from './tracking-mapping';
 import {evaluateAvatarClipIdle,evaluateAvatarIdle} from './idle';
+import {evaluateOverlayPose} from './overlay-poses';
 import {createTrackingSampleFilter} from './tracking-filter';
 export type AssetRecordLookup=(assetId:Id)=>AssetRecord|undefined;
 function idleBaseline(entity:Extract<SceneEntity,{kind:'avatar'}>,elapsedMs:number,record:AssetRecordLookup|undefined){
  const idle=entity.idleAnimation;
  if(!idle?.enabled)return undefined;
- if(idle.kind==='builtin')return evaluateAvatarIdle(elapsedMs);
+ if(idle.kind==='builtin')return idle.pose?evaluateOverlayPose(idle.pose,elapsedMs,1):evaluateAvatarIdle(elapsedMs);
  const animation=record?.(idle.assetId)?.animation;
  return animation?evaluateAvatarClipIdle(animation,elapsedMs):undefined;
 }

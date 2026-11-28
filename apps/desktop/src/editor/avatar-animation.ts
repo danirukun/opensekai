@@ -1,5 +1,7 @@
 import {
   BODY_PARTS,
+  builtinPoseLabel,
+  builtinPoseMeta,
   DEFAULT_AVATAR_ANIMATION,
   DEFAULT_OVERLAY_MASK,
   HAND_POSE_IDS,
@@ -17,9 +19,15 @@ import {
   type OverlayPosePresetEntry,
 } from '@opensekai/contracts';
 
-export const overlayPoseOptions = OVERLAY_POSE_IDS.map(value => ({value, label: value[0]!.toUpperCase() + value.slice(1)}));
+export const overlayPoseOptions = OVERLAY_POSE_IDS.map(value => ({value, label: builtinPoseLabel(value)}));
 export const handPoseOptions = HAND_POSE_IDS.map(value => ({value, label: value}));
 export const handSideLabels = {left: 'Left Hand', right: 'Right Hand'} as const;
+
+export const isAnimatedOverlayEntry = (entry: OverlayPoseEntry): boolean =>
+  isOverlayClipEntry(entry) || builtinPoseMeta(entry.pose).animated;
+
+const sameMask = (a: readonly BodyPart[], b: readonly BodyPart[]): boolean =>
+  a.length === b.length && a.every((part, i) => part === b[i]);
 
 // Plain copies: entity.animation can be a Svelte state proxy, which structuredClone rejects.
 const plainHand = (hand: HandOverride): HandOverride => ({enabled: hand.enabled, pose: hand.pose, weight: hand.weight, highPriority: hand.highPriority});
@@ -74,11 +82,15 @@ export const withOverlayPose = (animation: AvatarAnimation, entryId: string, pos
   ...animation,
   overlayingPoses: animation.overlayingPoses.map(entry => {
     if (entry.id !== entryId) return entry;
+    const prevDefault = isOverlayClipEntry(entry) ? DEFAULT_OVERLAY_MASK : builtinPoseMeta(entry.pose).defaultMask;
+    const nextMask = sameMask(entry.maskedBodyParts, prevDefault)
+      ? [...builtinPoseMeta(pose).defaultMask]
+      : [...entry.maskedBodyParts];
     const next: OverlayPosePresetEntry = {
       id: entry.id,
       pose,
       weight: entry.weight,
-      maskedBodyParts: [...entry.maskedBodyParts],
+      maskedBodyParts: nextMask,
       ...(entry.speed !== undefined ? {speed: entry.speed} : {}),
     };
     return next;

@@ -1,8 +1,17 @@
 import {z} from 'zod';
 import {BODY_PARTS} from './tracking';
+import {OVERLAY_POSE_IDS, type OverlayPoseId} from './pose-catalog';
 
-export const OVERLAY_POSE_IDS = ['rest', 'selfie', 'wave', 'mic', 'controller'] as const;
-export type OverlayPoseId = (typeof OVERLAY_POSE_IDS)[number];
+export {
+  BUILTIN_POSE_CATALOG,
+  BUILTIN_POSE_CATEGORY_LABELS,
+  OVERLAY_POSE_IDS,
+  builtinPoseLabel,
+  builtinPoseMeta,
+  type BuiltinPoseCategory,
+  type BuiltinPoseMeta,
+  type OverlayPoseId,
+} from './pose-catalog';
 
 export const HAND_POSE_IDS = [
   'open', 'fist', 'grab', 'hangLoose', 'hold1', 'hold2', 'idle', 'okayDokey', 'peace',
