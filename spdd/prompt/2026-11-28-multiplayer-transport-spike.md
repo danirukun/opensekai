@@ -95,7 +95,7 @@ Write this contract first. Then the relay and the host feature. Unit tests cover
 1. Land the analysis and this contract.
 2. Land the relay, the host feature, the Fly file, and the runbook.
 3. Run `mix test` in `apps/relay`.
-4. Run `cargo test -p opensekai-desktop --features transport-spike --lib collab`.
+4. Run `cargo test -p opensekai-transport-spike`. Run `cargo test -p opensekai-desktop --features transport-spike --lib` to check that the feature compiles. The desktop crate only re-exports `run`; the unit tests are in the spike crate.
 5. Run `scripts/transport-spike.sh` on loopback. Record the JSON. Leave every cell this host cannot measure as null.
 
 ## N — Norms

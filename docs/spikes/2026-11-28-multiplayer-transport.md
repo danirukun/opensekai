@@ -16,6 +16,19 @@ export PATH="/opt/otp-27/bin:/opt/elixir/bin:$PATH"
 bash scripts/transport-spike.sh
 ```
 
+The script starts the relay on `RELAY_PORT` (default 4000). It stops when another process already answers on that port, and it stops when its relay exits. On the macOS run host, Cursor forwards ports 4000 and 7880, so that run used `RELAY_PORT=4100`.
+
+On macOS with Homebrew, do this one time after `mix deps.get`. The precompiled `libsrtp` in Bundlex loads `@rpath/libcrypto.3.dylib` and looks only in `/opt/homebrew/lib`. Homebrew links `openssl@4` there and keeps `openssl@3` keg-only. Without this step, `signal` returns 500 and the relay log shows `Bundlex cannot load nif :srtp`. Do not run `brew link openssl@3` instead: the `ex_dtls` NIF links `openssl@4`.
+
+```bash
+lib=$(ls -d apps/relay/deps/bundlex/priv/shared/precompiled/*srtp_macos_arm*/lib)
+install_name_tool -change @rpath/libcrypto.3.dylib \
+  /opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib "$lib/libsrtp2.1.dylib"
+codesign -f -s - "$lib/libsrtp2.1.dylib"
+```
+
+The relay BEAM then loads OpenSSL 3 (for SRTP) and OpenSSL 4 (for DTLS) in one process. The runs below worked with that setup.
+
 `tc qdisc` is present and returns `Operation not permitted` on this host. Netem was not applied.
 
 Fly `ams` from this Linux VM:
@@ -98,19 +111,64 @@ The redeploy used the same image. The machine came back in `ams`. The dedicated 
 
 CPU per 100 rooms was not measured. One room used about 18% of one core at 60 Hz and about 16% at 30 Hz (`:erlang.statistics(:runtime)` over the harness wall clock).
 
+## macOS client, 2026-11-28
+
+Host: Apple silicon Mac, Darwin 27.2.0, in Vienna on T-Mobile Austria cable over 802.11ax Wi-Fi. Elixir 1.20.5 on OTP 29 (the runbook asks for 1.17 on OTP 27; the relay compiled and `mix test` passed, 12 tests). Client commit `cacecf8d` plus the script and `runtime.exs` change in this commit, cargo dev profile. Each cell is three runs of 2 seconds, in run order. `clientCpuPct` is null on macOS: the harness reads `/proc/self/stat`, and macOS has no `/proc`.
+
+### macOS loopback, 4 participants, 2 seconds
+
+Relay `MIX_ENV=dev` on `127.0.0.1:4100`. The Mac also ran other work during the runs (load average about 4 to 8).
+
+| Field | ex_webrtc 60 Hz | ex_webrtc 30 Hz |
+| --- | --- | --- |
+| iceSuccess | true, true, true | true, true, true |
+| setupMs | 76, 61, 81 | 61, 61, 81 |
+| lossPct | 0, 0, 0 | 0, 0, 0 |
+| jitterMs | 1.45, 0.96, 0.64 | 0.80, 0.75, 0.83 |
+| p95Ms | 4.4, 10.3, 15.0 | 3.8, 4.8, 15.8 |
+| lostPacketHeldNext | false, false, false | false, false, false |
+| relayErlangRuntimePct | 11.9, 8.2, 9.1 | 6.9, 8.5, 9.3 |
+
+The non-blocking poll removed the 11 ms jitter of the old Linux loopback row. The p95 spread (4 to 16 ms) follows the load on this Mac. It is not a relay figure.
+
+### macOS to Fly `ams`, 4 participants, 2 seconds
+
+Same Fly machine and image as the Linux table. `SPIKE_PLACE=fly`, `SPIKE_BIND=route`. All four participants ran on this Mac, behind the home NAT. This is the first run with a client behind a consumer NAT. ICE succeeded in all six runs with no TURN. `p95Ms` is Vienna to `ams` and back on one clock. It is not a one-way figure.
+
+| Field | ex_webrtc 60 Hz | ex_webrtc 30 Hz |
+| --- | --- | --- |
+| iceSuccess | true, true, true | true, true, true |
+| setupMs | 331, 346, 306 | 328, 244, 328 |
+| lossPct | 0, 0, 0 | 0, 0, 0 |
+| jitterMs | 12.2, 2.45, 3.93 | 7.46, 7.45, 7.46 |
+| p95Ms | 111.7, 114.3, 118.7 | 112.4, 113.7, 113.4 |
+| lostPacketHeldNext | false, false, false | false, false, false |
+| relayErlangRuntimePct | 24.5, 23.9, 18.9 | 23.5, 22.8, 25.6 |
+
+ICMP from this Mac to `172.86.148.32` right after the runs, 100 pings: minimum 27.5 ms, p50 29.9 ms, p95 102.5 ms, maximum 120.2 ms. The router alone was about 4.8 ms. The pose p95 is near the ICMP p95 of this path, so most of the tail is the home Wi-Fi and the path, not the relay. The harness does not report p50.
+
+The relay logged `Requested ICE agent to move to the failed state but keepalives are not empty` 19 times. Each came after a run ended, when the client exited without a close. No other warning or error came during the runs.
+
+### LiveKit on macOS
+
+`livekit-server` 1.13.11 installed. The `livekit` feature builds on macOS. The binary then fails before LiveKit starts: `str0m` panics with `DTLS to init without problem: CryptoError(OpenSsl(ErrorStack([])))`. The prebuilt libwebrtc has BoringSSL in it. In the linked binary, `_SSL_CTX_new` and the other OpenSSL names are local BoringSSL symbols, and there is no undefined `_SSL_CTX_new` for `libssl.4.dylib`. So the `openssl` calls of `str0m` go to BoringSSL. The harness runs the LiveKit pass after the `ex_webrtc` pass in the same process, so the LiveKit pass did not run. The LiveKit macOS cells are null.
+
 ## Not measured
 
 | Item | Result |
 | --- | --- |
 | Netem | `tc` is installed. `RTNETLINK answers: Operation not permitted`. |
-| macOS and Windows | null. This host is Linux. |
-| EU, NA, and JP home paths | null. These numbers are this VM to `ams` and back. |
+| macOS netem | null. `dnctl` and `pfctl` need `sudo`, and `sudo` asks for a password on the macOS host. |
+| Windows | null. Not attempted in the macOS run. The Windows 11 ARM QA VM was suspended, its Rust toolchain was not checked, and `str0m` with `openssl` needs OpenSSL libraries on Windows. |
+| NA and JP home paths | null. The EU path is the Vienna run above. |
 | CPU per 100 rooms | null. |
+| LiveKit on macOS | null. See "LiveKit on macOS". |
 | LiveKit on Fly | null. This pass is `ex_webrtc` only. |
 
-The primary stays `ex_webrtc`. The Fly path connects. The desktop runs are still absent, so the ADR stays Proposed.
+The primary stays `ex_webrtc`. The Fly path connects from Linux and from a macOS client behind a home NAT. The Windows run is still absent, so the ADR stays Proposed.
 
 ## Still blocked
 
-1. A Mac and a Windows machine for the client runs.
-2. Home paths in the EU, in North America, and in Japan. CPU for 100 rooms.
+1. A Windows client run.
+2. Home paths in North America and in Japan. CPU for 100 rooms.
+3. A LiveKit pass on macOS. The harness must run that pass in a process without `str0m`, or the BoringSSL symbol clash must be removed.
