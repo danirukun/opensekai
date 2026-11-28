@@ -1,0 +1,723 @@
+app = "opensekai-relay"
+primary_region = "ams"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "2s"
+    method = "GET"
+    path = "/api/runtime"
+
+# UDP pose ports. A declared port range on this app accepted the
+# config and bound the socket, and packets to those ports did not arrive.
+# Each port is its own service. Fly does not rewrite the UDP port, so the
+# internal port and the external port are the same. This file does not
+# allocate the dedicated IPv4.
+[[services]]
+  protocol = "udp"
+  internal_port = 50000
+
+  [[services.ports]]
+    port = 50000
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50001
+
+  [[services.ports]]
+    port = 50001
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50002
+
+  [[services.ports]]
+    port = 50002
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50003
+
+  [[services.ports]]
+    port = 50003
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50004
+
+  [[services.ports]]
+    port = 50004
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50005
+
+  [[services.ports]]
+    port = 50005
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50006
+
+  [[services.ports]]
+    port = 50006
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50007
+
+  [[services.ports]]
+    port = 50007
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50008
+
+  [[services.ports]]
+    port = 50008
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50009
+
+  [[services.ports]]
+    port = 50009
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50010
+
+  [[services.ports]]
+    port = 50010
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50011
+
+  [[services.ports]]
+    port = 50011
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50012
+
+  [[services.ports]]
+    port = 50012
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50013
+
+  [[services.ports]]
+    port = 50013
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50014
+
+  [[services.ports]]
+    port = 50014
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50015
+
+  [[services.ports]]
+    port = 50015
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50016
+
+  [[services.ports]]
+    port = 50016
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50017
+
+  [[services.ports]]
+    port = 50017
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50018
+
+  [[services.ports]]
+    port = 50018
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50019
+
+  [[services.ports]]
+    port = 50019
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50020
+
+  [[services.ports]]
+    port = 50020
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50021
+
+  [[services.ports]]
+    port = 50021
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50022
+
+  [[services.ports]]
+    port = 50022
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50023
+
+  [[services.ports]]
+    port = 50023
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50024
+
+  [[services.ports]]
+    port = 50024
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50025
+
+  [[services.ports]]
+    port = 50025
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50026
+
+  [[services.ports]]
+    port = 50026
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50027
+
+  [[services.ports]]
+    port = 50027
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50028
+
+  [[services.ports]]
+    port = 50028
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50029
+
+  [[services.ports]]
+    port = 50029
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50030
+
+  [[services.ports]]
+    port = 50030
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50031
+
+  [[services.ports]]
+    port = 50031
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50032
+
+  [[services.ports]]
+    port = 50032
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50033
+
+  [[services.ports]]
+    port = 50033
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50034
+
+  [[services.ports]]
+    port = 50034
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50035
+
+  [[services.ports]]
+    port = 50035
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50036
+
+  [[services.ports]]
+    port = 50036
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50037
+
+  [[services.ports]]
+    port = 50037
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50038
+
+  [[services.ports]]
+    port = 50038
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50039
+
+  [[services.ports]]
+    port = 50039
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50040
+
+  [[services.ports]]
+    port = 50040
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50041
+
+  [[services.ports]]
+    port = 50041
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50042
+
+  [[services.ports]]
+    port = 50042
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50043
+
+  [[services.ports]]
+    port = 50043
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50044
+
+  [[services.ports]]
+    port = 50044
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50045
+
+  [[services.ports]]
+    port = 50045
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50046
+
+  [[services.ports]]
+    port = 50046
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50047
+
+  [[services.ports]]
+    port = 50047
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50048
+
+  [[services.ports]]
+    port = 50048
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50049
+
+  [[services.ports]]
+    port = 50049
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50050
+
+  [[services.ports]]
+    port = 50050
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50051
+
+  [[services.ports]]
+    port = 50051
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50052
+
+  [[services.ports]]
+    port = 50052
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50053
+
+  [[services.ports]]
+    port = 50053
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50054
+
+  [[services.ports]]
+    port = 50054
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50055
+
+  [[services.ports]]
+    port = 50055
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50056
+
+  [[services.ports]]
+    port = 50056
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50057
+
+  [[services.ports]]
+    port = 50057
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50058
+
+  [[services.ports]]
+    port = 50058
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50059
+
+  [[services.ports]]
+    port = 50059
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50060
+
+  [[services.ports]]
+    port = 50060
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50061
+
+  [[services.ports]]
+    port = 50061
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50062
+
+  [[services.ports]]
+    port = 50062
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50063
+
+  [[services.ports]]
+    port = 50063
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50064
+
+  [[services.ports]]
+    port = 50064
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50065
+
+  [[services.ports]]
+    port = 50065
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50066
+
+  [[services.ports]]
+    port = 50066
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50067
+
+  [[services.ports]]
+    port = 50067
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50068
+
+  [[services.ports]]
+    port = 50068
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50069
+
+  [[services.ports]]
+    port = 50069
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50070
+
+  [[services.ports]]
+    port = 50070
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50071
+
+  [[services.ports]]
+    port = 50071
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50072
+
+  [[services.ports]]
+    port = 50072
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50073
+
+  [[services.ports]]
+    port = 50073
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50074
+
+  [[services.ports]]
+    port = 50074
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50075
+
+  [[services.ports]]
+    port = 50075
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50076
+
+  [[services.ports]]
+    port = 50076
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50077
+
+  [[services.ports]]
+    port = 50077
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50078
+
+  [[services.ports]]
+    port = 50078
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50079
+
+  [[services.ports]]
+    port = 50079
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50080
+
+  [[services.ports]]
+    port = 50080
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50081
+
+  [[services.ports]]
+    port = 50081
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50082
+
+  [[services.ports]]
+    port = 50082
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50083
+
+  [[services.ports]]
+    port = 50083
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50084
+
+  [[services.ports]]
+    port = 50084
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50085
+
+  [[services.ports]]
+    port = 50085
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50086
+
+  [[services.ports]]
+    port = 50086
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50087
+
+  [[services.ports]]
+    port = 50087
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50088
+
+  [[services.ports]]
+    port = 50088
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50089
+
+  [[services.ports]]
+    port = 50089
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50090
+
+  [[services.ports]]
+    port = 50090
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50091
+
+  [[services.ports]]
+    port = 50091
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50092
+
+  [[services.ports]]
+    port = 50092
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50093
+
+  [[services.ports]]
+    port = 50093
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50094
+
+  [[services.ports]]
+    port = 50094
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50095
+
+  [[services.ports]]
+    port = 50095
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50096
+
+  [[services.ports]]
+    port = 50096
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50097
+
+  [[services.ports]]
+    port = 50097
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50098
+
+  [[services.ports]]
+    port = 50098
+
+[[services]]
+  protocol = "udp"
+  internal_port = 50099
+
+  [[services.ports]]
+    port = 50099
