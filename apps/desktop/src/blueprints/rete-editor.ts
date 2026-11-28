@@ -144,6 +144,7 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
  if (options.render !== false) { area.use(render); area.use(connections); }
  const signals = options.render !== false ? createSignalLayer(container, area.area.content.holder, () => area.area.transform) : null;
  if (signals) {
+  signals.setEnabled(initial.enabled);
   render.addPipe(context => {
    if (context.type === 'connectionpath') {
     const payload = context.data.payload as ClassicPreset.Connection<ClassicPreset.Node, ClassicPreset.Node> & { isPseudo?: boolean; isLoop?: boolean };
@@ -377,6 +378,7 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
  };
  const apply = async (graph: BlueprintGraph) => {
   if (destroyed) return;
+  signals?.setEnabled(graph.enabled);
   if (!dirty && graph === shown) return;
   const patch = graphPatch(shown, graph);
   const oldTypes = new Map(shown.nodes.map(node => [node.id, node.type] as const));

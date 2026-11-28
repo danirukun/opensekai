@@ -1,6 +1,6 @@
 <script lang="ts">
  import { Button, Dropdown, Input } from '@oshi-connect/ui';
- import { CopyPlus, Eye, EyeOff, FileInput, FileOutput, LayoutTemplate, Plus, Trash2 } from '@lucide/svelte';
+ import { CopyPlus, FileInput, FileOutput, LayoutTemplate, Pause, Play, Plus, Trash2 } from '@lucide/svelte';
  import type { BlueprintGraph, BlueprintOp } from '@opensekai/contracts';
  import { MAX_GRAPHS } from '../blueprints/templates';
 
@@ -39,7 +39,7 @@
  <button type="button" class="blueprint-icon-button row-action" title="Duplicate blueprint" aria-label="Duplicate blueprint" disabled={disabled || graphs.length >= MAX_GRAPHS} onclick={() => onduplicate(graph.id)}><CopyPlus size={14} /></button>
     <button type="button" class="blueprint-icon-button row-action" title="Export blueprint" aria-label="Export blueprint" {disabled} onclick={() => onexport(graph.id)}><FileOutput size={14} /></button>
     <button type="button" class="blueprint-icon-button row-action" title="Delete blueprint" aria-label="Delete blueprint" {disabled} onclick={() => onops([{ kind: 'removeGraph', graphId: graph.id }])}><Trash2 size={14} /></button>
-    <button type="button" class="blueprint-icon-button" title={graph.enabled ? 'Disable' : 'Enable'} aria-label="Enabled" aria-pressed={graph.enabled} {disabled} onclick={() => onops([{ kind: 'updateGraph', graphId: graph.id, enabled: !graph.enabled }])}>{#if graph.enabled}<Eye size={14} />{:else}<EyeOff size={14} />{/if}</button>
+    <button type="button" class="blueprint-icon-button blueprint-toggle" class:on={graph.enabled} title={graph.enabled ? 'Disable' : 'Enable'} aria-label="Enabled" aria-pressed={graph.enabled} {disabled} onclick={() => onops([{ kind: 'updateGraph', graphId: graph.id, enabled: !graph.enabled }])}>{#if graph.enabled}<Play size={14} fill="currentColor" />{:else}<Pause size={14} />{/if}</button>
    </li>
   {/each}
  </ul>

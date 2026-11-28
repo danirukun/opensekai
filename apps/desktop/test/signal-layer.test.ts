@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
  computeSignalOffsets,
+ createSignalLayer,
  DATA_SIGNAL_SPACING,
  DATA_SIGNAL_SPEED,
  FLOW_SIGNAL_SPACING,
@@ -69,5 +70,68 @@ describe('signal-layer geometry and phase math', () => {
   expect(wireIntersectsViewport(curve, { x: -500, y: 0, k: 1 }, { width: 800, height: 600 })).toBe(false);
   expect(wireIntersectsViewport(curve, { x: 0, y: 0, k: 0.5 }, { width: 100, height: 100 })).toBe(true);
   expect(wireIntersectsViewport(curve, { x: 0, y: 0, k: 1 }, { width: 0, height: 0 })).toBe(false);
+ });
+
+ it('does not animate and clears the canvas when disabled, then resumes when enabled', () => {
+  const clearRect = vi.fn();
+  const ctx = {
+   setTransform: vi.fn(),
+   clearRect,
+   beginPath: vi.fn(),
+   moveTo: vi.fn(),
+   lineTo: vi.fn(),
+   stroke: vi.fn(),
+   arc: vi.fn(),
+   fill: vi.fn(),
+   lineCap: 'round',
+   strokeStyle: '',
+   fillStyle: '',
+   lineWidth: 1,
+   globalAlpha: 1,
+  };
+  let nextId = 1;
+  const scheduled = new Map<number, FrameRequestCallback>();
+  const cancelAnimationFrame = vi.fn((id: number) => { scheduled.delete(id); });
+  const requestAnimationFrame = vi.fn((cb: FrameRequestCallback) => {
+   const id = nextId++;
+   scheduled.set(id, cb);
+   return id;
+  });
+  const canvas = {
+   className: '',
+   width: 0,
+   height: 0,
+   style: {} as Record<string, string>,
+   setAttribute: vi.fn(),
+   getContext: vi.fn(() => ctx),
+   remove: vi.fn(),
+  };
+  const doc = {
+   hidden: false,
+   documentElement: { dataset: { theme: 'dark' } },
+   defaultView: { devicePixelRatio: 1, requestAnimationFrame, cancelAnimationFrame },
+   createElement: vi.fn(() => canvas),
+   addEventListener: vi.fn(),
+   removeEventListener: vi.fn(),
+  };
+  const container = { clientWidth: 800, clientHeight: 600 } as unknown as HTMLElement;
+  const holder = { ownerDocument: doc, appendChild: vi.fn() } as unknown as HTMLElement;
+
+  const layer = createSignalLayer(container, holder, () => ({ x: 0, y: 0, k: 1 }));
+  layer.setEnabled(false);
+  layer.setWire({ id: 'w1', source: 'a', target: 'b', kind: 'flow', start: { x: 0, y: 0 }, end: { x: 200, y: 0 } });
+  expect(requestAnimationFrame).not.toHaveBeenCalled();
+
+  layer.setEnabled(true);
+  expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
+  expect(scheduled.size).toBe(1);
+
+  clearRect.mockClear();
+  layer.setEnabled(false);
+  expect(cancelAnimationFrame).toHaveBeenCalledTimes(1);
+  expect(scheduled.size).toBe(0);
+  expect(clearRect).toHaveBeenCalledTimes(1);
+
+  layer.destroy();
  });
 });
