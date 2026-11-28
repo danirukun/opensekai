@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
 import fixture from '../../../fixtures/protocol/blueprint-set.json';
+import faceOnlyFile from '../../../packages/contracts/src/blueprint-templates/face-only-body-motion.json';
+import upperBodyFile from '../../../packages/contracts/src/blueprint-templates/upper-body-rotation.json';
 import { applyBlueprintOps, BlueprintSetSchema, type BlueprintConnection, type BlueprintNode } from '@opensekai/contracts';
 import { DEFAULT_NODE_SIZE, formatLayout, formatOps } from '../src/blueprints/layout';
+import { sampleWireCurve } from '../src/blueprints/signal-layer';
 
 const flash = () => BlueprintSetSchema.parse(fixture.blueprints)[1]!;
 const at = (x: number, y: number) => ({ x, y });
@@ -62,4 +65,68 @@ it('sends one moveNode per moved node, which applies as one batch and is stable 
  if (!r.ok) throw new Error(r.error.message);
  const again = r.data[0]!;
  expect(formatOps(again.id, again.nodes, formatLayout(again.nodes, again.connections))).toEqual([]);
+});
+
+it('stacks long sequential flow chains vertically into compact columns with minimal wire-node overlap', () => {
+ const g = faceOnlyFile.graph as unknown as { id: string; nodes: BlueprintNode[]; connections: BlueprintConnection[] };
+ const out = formatLayout(g.nodes, g.connections);
+ const uniqueCols = new Set([...out.values()].map(point => point.x));
+ // Stacks the 25-step flow chain vertically instead of stretching into a 28-column horizontal ribbon.
+ expect(uniqueCols.size).toBeLessThanOrEqual(7);
+ // Zero node-node overlaps.
+ const ids = [...out.keys()];
+ for (let i = 0; i < ids.length; i++) {
+  for (let j = i + 1; j < ids.length; j++) {
+   const a = out.get(ids[i]!)!, b = out.get(ids[j]!)!;
+   const overlaps = Math.abs(a.x - b.x) < DEFAULT_NODE_SIZE.width && Math.abs(a.y - b.y) < DEFAULT_NODE_SIZE.height;
+   expect(overlaps).toBe(false);
+  }
+ }
+ // Count interior wire samples passing through unrelated node boxes.
+ let wireNodeHits = 0;
+ for (const wire of g.connections) {
+  const a = out.get(wire.sourceNodeId)!, b = out.get(wire.targetNodeId)!;
+  const curve = sampleWireCurve({ x: a.x + DEFAULT_NODE_SIZE.width, y: a.y + 40 }, { x: b.x, y: b.y + 40 }, false, 16);
+  for (const id of ids) {
+   if (id === wire.sourceNodeId || id === wire.targetNodeId) continue;
+   const box = out.get(id)!;
+   if (curve.points.some(pt => pt.x > box.x + 2 && pt.x < box.x + DEFAULT_NODE_SIZE.width - 2 && pt.y > box.y + 2 && pt.y < box.y + DEFAULT_NODE_SIZE.height - 2)) {
+    wireNodeHits++;
+   }
+  }
+ }
+ expect(wireNodeHits).toBeLessThanOrEqual(4);
+ // Stable on a second format pass.
+ const moved = g.nodes.map(node => ({ ...node, position: out.get(node.id)! }));
+ expect(formatOps(g.id, moved, formatLayout(moved, g.connections))).toEqual([]);
+});
+
+it('keeps sibling data consumers in the same column and is stable on upper-body-rotation', () => {
+ const nodes: BlueprintNode[] = [
+  { id: 'head', version: 1, type: 'tracking.getHeadPose', settings: { entityId: 'a' }, position: at(40, 360) } as BlueprintNode,
+  { id: 'brk', version: 1, type: 'vector3.break', settings: {}, position: at(620, 20) } as BlueprintNode,
+  { id: 'damp', version: 1, type: 'math.smoothDamp', settings: {}, position: at(280, 40) } as BlueprintNode,
+ ];
+ const wires: BlueprintConnection[] = [
+  { id: 'w1', sourceNodeId: 'head', sourcePort: 'rotation', targetNodeId: 'brk', targetPort: 'value' },
+  { id: 'w2', sourceNodeId: 'head', sourcePort: 'tracked', targetNodeId: 'damp', targetPort: 'target' },
+ ];
+ const out = formatLayout(nodes, wires);
+ expect(column(out, 'brk')).toBe(column(out, 'damp'));
+ expect(column(out, 'brk')).toBeGreaterThan(column(out, 'head'));
+
+ const ub = upperBodyFile.graph as unknown as { id: string; nodes: BlueprintNode[]; connections: BlueprintConnection[] };
+ const ubOut = formatLayout(ub.nodes, ub.connections);
+ const ubMoved = ub.nodes.map(node => ({ ...node, position: ubOut.get(node.id)! }));
+ expect(formatOps(ub.id, ubMoved, formatLayout(ubMoved, ub.connections))).toEqual([]);
+});
+
+it('wraps long pure-flow chains into balanced vertical columns', () => {
+ const nodes: BlueprintNode[] = [manual('n0', 0, 0), ...Array.from({ length: 17 }, (_, i) => delay(`n${i + 1}`, (i + 1) * 50, 0))];
+ const wires: BlueprintConnection[] = nodes.slice(1).map((node, i) => flow(`f${i}`, nodes[i]!.id, node.id, i === 0 ? 'flow' : 'exit'));
+ const out = formatLayout(nodes, wires);
+ const cols = new Set([...out.values()].map(point => point.x));
+ expect(cols.size).toBe(3);
+ const moved = nodes.map(node => ({ ...node, position: out.get(node.id)! }));
+ expect(formatOps('pure', moved, formatLayout(moved, wires))).toEqual([]);
 });
