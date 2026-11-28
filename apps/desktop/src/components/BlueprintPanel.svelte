@@ -2,7 +2,7 @@
  import { onMount, tick, untrack } from 'svelte';
  import { invoke } from '@tauri-apps/api/core';
  import { Button, Textarea } from '@oshi-connect/ui';
- import { Maximize2, Minus, Play, Plus, Search, SquareTerminal, Trash2, Variable, Workflow } from '@lucide/svelte';
+ import { Focus, Minus, Play, Plus, Search, SquareTerminal, Trash2, Variable, Workflow } from '@lucide/svelte';
  import { BLUEPRINT_LABELS, blueprintPorts, exportBlueprint, importBlueprint, serializeBlueprintFile, nodeDefinition, defaultBlueprintSettings, keystrokeAccelerator, type AppApi, type AppStatus, type BlueprintGraph, type BlueprintNode, type BlueprintOp, type BlueprintStatus, type DefaultRefs, type SceneView, type AssetRecord, triggerableExpressions } from '@opensekai/contracts';
  import { issueText, type BlueprintSync, type SyncIssue } from '../blueprints/blueprint-sync';
  import { currentPlatform, defaultKeystroke } from '../blueprints/keystroke-format';
@@ -416,7 +416,7 @@
     <div class="blueprint-canvas-controls" role="toolbar" aria-label="Canvas controls">
      <Button variant="ghost" size="sm" tooltip="Zoom out" tooltipPlacement="top" onclick={() => void editor?.zoomOut()}><Minus size={14} /></Button>
      <Button variant="ghost" size="sm" tooltip="Zoom in" tooltipPlacement="top" onclick={() => void editor?.zoomIn()}><Plus size={14} /></Button>
-     <Button variant="ghost" size="sm" tooltip="Center view" tooltipPlacement="top" onclick={() => void editor?.zoomToFit()}><Maximize2 size={14} /></Button>
+     <Button variant="ghost" size="sm" tooltip="Center view" tooltipPlacement="top" onclick={() => void editor?.zoomToFit()}><Focus size={14} /></Button>
      <span class="blueprint-controls-sep" aria-hidden="true"></span>
      <Button variant="ghost" size="sm" tooltip="Organize node tree" tooltipPlacement="top" disabled={disabled || graph.nodes.length < 2} onclick={() => format(editor?.selected() ?? [])}><Workflow size={14} /></Button>
     </div>
