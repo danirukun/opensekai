@@ -182,21 +182,54 @@ Two macOS link problems had to be solved:
 1. libwebrtc keeps Objective-C categories in a static library. Without `-ObjC`, the macOS linker drops them, and `Room::connect` stops the process with `+[NSString stringForStdString:]: unrecognized selector`. `crates/transport-spike/build.rs` adds `-ObjC` to the spike binary only when the `livekit` feature is on and the target is macOS.
 2. The prebuilt libwebrtc has BoringSSL in it. In the linked binary, `_SSL_CTX_new` and the other OpenSSL names are local BoringSSL symbols, and there is no undefined `_SSL_CTX_new` for `libssl.4.dylib`. So the `openssl` calls of `str0m` go to BoringSSL. Before the `-ObjC` change, `str0m` panicked with `DTLS to init without problem: CryptoError(OpenSsl(ErrorStack([])))`. After it, the same run stops with SIGSEGV (exit 139). Thus one macOS process cannot run both passes. The `ex_webrtc` macOS rows come from the default build. The LiveKit rows come from `SPIKE_ADAPTER=livekit`.
 
+## Windows client to Fly `ams`, 4 participants, 2 seconds
+
+Host: Windows 11 24H2 (build 26100) ARM64 in a VMPal VM on the same Mac, 4 vCPU, 8 GB. The VM has a bridged network on the home LAN (`192.168.0.40`, gateway `192.168.0.1`), so it uses the same Wi-Fi and the same home NAT as the macOS run. It is a Windows client on the Vienna path. It is not separate hardware. Client commit `12c65fc`, cargo dev profile, Rust 1.93.1 `aarch64-pc-windows-msvc`, MSVC Build Tools 2022 (14.44). `cargo test -p opensekai-transport-spike`: 6 passed. `clientCpuPct` is null on Windows (no `/proc`).
+
+Build setup for `str0m` with `openssl`:
+
+```powershell
+winget install --id ShiningLight.OpenSSL.Dev --architecture arm64   # OpenSSL 4.1.0
+$env:OPENSSL_DIR = 'C:\Program Files\OpenSSL-Win64-ARM'
+$env:OPENSSL_LIB_DIR = "$env:OPENSSL_DIR\lib\VC\arm64\MD"
+$env:OPENSSL_INCLUDE_DIR = "$env:OPENSSL_DIR\include"
+$env:PATH = "$env:OPENSSL_DIR;$env:PATH"   # libssl-4-arm64.dll at run time
+cargo build -p opensekai-transport-spike --bin transport-spike
+```
+
+Each cell is three runs, in run order. `SPIKE_PLACE=fly`, `SPIKE_BIND=route`.
+
+| Field | ex_webrtc 60 Hz | ex_webrtc 30 Hz |
+| --- | --- | --- |
+| iceSuccess | true, true, true | true, true, true |
+| setupMs | 286, 309, 333 | 266, 271, 311 |
+| lossPct | 0, 0, 0 | 0, 0, 0 |
+| jitterMs | 3.19, 3.61, 10.97 | 3.59, 5.62, 14.01 |
+| p95Ms | 115.6, 117.3, 113.0 | 112.2, 115.5, 114.9 |
+| lostPacketHeldNext | false, false, false | false, false, false |
+| relayErlangRuntimePct | 17.9, 18.7, 15.8 | 20.3, 17.1, 24.6 |
+
+ICMP from the VM to `172.86.148.32` right after the runs, 100 pings: minimum 25 ms, p50 29 ms, p95 102 ms, maximum 116 ms. That is the same path profile as the macOS run. The Windows results agree with the macOS results to within a few milliseconds.
+
+A Windows loopback run was not done. It needs the relay on Windows, and its NIFs (`ex_dtls`, `ex_libsrtp`, `ex_sctp`) were not built for Windows. LiveKit on Windows was not attempted.
+
 ## Not measured
 
 | Item | Result |
 | --- | --- |
 | Netem | `tc` is installed. `RTNETLINK answers: Operation not permitted`. |
 | macOS netem | null. `dnctl` and `pfctl` need `sudo`, and `sudo` asks for a password on the macOS host. |
-| Windows | null. Not attempted in the macOS run. The Windows 11 ARM QA VM was suspended, its Rust toolchain was not checked, and `str0m` with `openssl` needs OpenSSL libraries on Windows. |
+| Windows loopback | null. The relay NIFs were not built for Windows. |
+| LiveKit on Windows | null. Not attempted. |
+| Windows on separate hardware | null. The Windows run used a VM on the macOS host. |
 | NA and JP home paths | null. The EU path is the Vienna run above. |
 | CPU per 100 rooms | null. |
 | LiveKit on Fly | null. This pass is `ex_webrtc` only. |
 
-The primary stays `ex_webrtc`. The Fly path connects from Linux and from a macOS client behind a home NAT. The Windows run is still absent, so the ADR stays Proposed.
+The primary stays `ex_webrtc`. The Fly path connects from Linux, from a macOS client, and from a Windows client behind a home NAT. This run does not accept the ADR. It stays Proposed until the owner decides.
 
 ## Still blocked
 
-1. A Windows client run.
+1. A Windows client on separate hardware and its own network.
 2. Home paths in North America and in Japan. CPU for 100 rooms.
 3. One macOS process with both `str0m` and LiveKit. The BoringSSL symbol clash stops it. A desktop build that links both stacks must solve this first.
