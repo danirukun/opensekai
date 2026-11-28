@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import fixture from '../../../fixtures/protocol/blueprint-set.json';
 import { applyBlueprintOps, BlueprintSetSchema, type BlueprintOp } from '@opensekai/contracts';
-import { mountReteBlueprint } from '../src/blueprints/rete-editor';
+import { mountReteBlueprint, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, zoomStep } from '../src/blueprints/rete-editor';
 
 // A minimal DOM: enough for the Rete area plugin, which the adapter drives without the Svelte renderer here.
 // Children are tracked, because the adapter reorders each new wire view inside the area content.
@@ -175,4 +175,29 @@ it('batches live pointer drag moves and commits once on nodedragged', async () =
   { kind: 'moveNode', graphId: graph!.id, nodeId: 'wait', position: { x: 55, y: 66 } },
   { kind: 'moveNode', graphId: graph!.id, nodeId: 'show', position: { x: 30, y: 40 } },
  ]]);
+});
+
+it('zooms around the viewport center and clamps within limits', async () => {
+ const viewport = { width: 1000, height: 600 };
+ const initial = { x: -200, y: -100, k: 1 };
+ const beforeCenterX = (viewport.width / 2 - initial.x) / initial.k;
+ const beforeCenterY = (viewport.height / 2 - initial.y) / initial.k;
+
+ const stepIn = zoomStep(initial, viewport, ZOOM_STEP);
+ expect(stepIn.zoom).toBeCloseTo(ZOOM_STEP, 6);
+ const afterCenterX = (viewport.width / 2 - (initial.x + stepIn.ox)) / stepIn.zoom;
+ const afterCenterY = (viewport.height / 2 - (initial.y + stepIn.oy)) / stepIn.zoom;
+ expect(afterCenterX).toBeCloseTo(beforeCenterX, 6);
+ expect(afterCenterY).toBeCloseTo(beforeCenterY, 6);
+
+ expect(zoomStep({ x: 0, y: 0, k: ZOOM_MAX }, viewport, ZOOM_STEP).zoom).toBe(ZOOM_MAX);
+ expect(zoomStep({ x: 0, y: 0, k: ZOOM_MIN }, viewport, 1 / ZOOM_STEP).zoom).toBe(ZOOM_MIN);
+
+ let area!: { area: { transform: { x: number; y: number; k: number } } };
+ const editor = await mountReteBlueprint(element() as unknown as HTMLElement, graph!, { onSelect() {}, onOps() {} }, { render: false, inspect: value => { area = value as never; } });
+ const baseK = area.area.transform.k;
+ await editor.zoomIn();
+ expect(area.area.transform.k).toBeCloseTo(Math.min(ZOOM_MAX, baseK * ZOOM_STEP), 6);
+ await editor.zoomOut();
+ expect(area.area.transform.k).toBeCloseTo(baseK, 6);
 });

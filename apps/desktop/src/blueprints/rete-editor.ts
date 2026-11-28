@@ -11,10 +11,32 @@ import { boxSelection, type Box, type Rect } from './box-select';
 import { createCommentLayer, type CommentLayer, type DragPhase } from './comment-layer';
 import { commentMoveOps, nodesInComment } from './comments';
 import { DEFAULT_NODE_SIZE, type LayoutSize } from './layout';
+import { createSignalLayer, type CanvasTransform, type ViewportSize } from './signal-layer';
 import { createSocketPositionWatcher } from './socket-positions';
 
 export { graphPatch } from './graph-patch';
 export type BlueprintKind = BlueprintNode['type'];
+
+export const ZOOM_MIN = 0.1;
+export const ZOOM_MAX = 2.5;
+export const ZOOM_STEP = 1.25;
+
+// Zooms around the center of the viewport so the node under the screen center stays fixed.
+export function zoomStep(
+ transform: CanvasTransform,
+ viewport: ViewportSize,
+ factor: number,
+ limits: { min: number; max: number } = { min: ZOOM_MIN, max: ZOOM_MAX },
+): { zoom: number; ox: number; oy: number } {
+ const k = transform.k || 1;
+ const zoom = Math.min(limits.max, Math.max(limits.min, k * factor));
+ const delta = zoom / k - 1;
+ return {
+  zoom,
+  ox: (transform.x - viewport.width / 2) * delta,
+  oy: (transform.y - viewport.height / 2) * delta,
+ };
+}
 
 // The socket view reads `kind` for its appearance and `name` for its title.
 class TypedSocket extends ClassicPreset.Socket {
@@ -78,6 +100,8 @@ export interface ReteBlueprintEditor {
  refreshCurrent(): void;
  // Debug Value text by node ID; a node without an entry shows none.
  setDebugValues(values: ReadonlyMap<string, DebugText>): void;
+ zoomIn(): Promise<void>;
+ zoomOut(): Promise<void>;
  zoomToFit(): Promise<void>;
  destroy(): void;
  selectedComments(): string[];
@@ -118,6 +142,28 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
  });
  editor.use(area);
  if (options.render !== false) { area.use(render); area.use(connections); }
+ const signals = options.render !== false ? createSignalLayer(container, area.area.content.holder, () => area.area.transform) : null;
+ if (signals) {
+  render.addPipe(context => {
+   if (context.type === 'connectionpath') {
+    const payload = context.data.payload as ClassicPreset.Connection<ClassicPreset.Node, ClassicPreset.Node> & { isPseudo?: boolean; isLoop?: boolean };
+    if (!payload.isPseudo && context.data.points.length === 2) {
+     const sourceNode = editor.getNode(payload.source) as GraphNode | undefined;
+     const kind = sourceNode ? ownPort(blueprintPorts(sourceNode.data), 'outputs', String(payload.sourceOutput)) ?? 'flow' : 'flow';
+     signals.setWire({
+      id: payload.id,
+      source: payload.source,
+      target: payload.target,
+      kind,
+      start: context.data.points[0]!,
+      end: context.data.points[1]!,
+      isLoop: payload.isLoop,
+     });
+    }
+   }
+   return context;
+  });
+ }
  // This pipe must stay after `area.use(connections)` so the connection plugin still receives every pointerup.
  // The selection extension clears on any pointerup it sees as a click; only the primary button may reach it.
  area.addPipe(context => (context.type === 'pointerdown' || context.type === 'pointerup') && context.data.event.button !== 0 ? undefined : context);
@@ -168,10 +214,13 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
   if (context.type === 'pointerdown') press = context.data.event.target === container || context.data.event.target === area.area.content.holder ? { moves: 0 } : null;
   if (context.type === 'pointermove' && press) press.moves++;
   if (context.type === 'pointerup') { if (press && press.moves < 4) clearComments(); press = null; }
-  // New wires go behind every node, so a wire never covers a node's ports or labels.
+  // New wires go behind the signal overlay and every node, so a wire never covers a node's ports or labels.
   if (context.type === 'connectioncreated') {
    const view = area.connectionViews.get(context.data.id);
-   if (view) void area.area.content.reorder(view.element, behindNodes());
+   if (view) void area.area.content.reorder(view.element, signals?.element ?? behindNodes());
+  }
+  if (context.type === 'translated' || context.type === 'zoomed') {
+   signals?.syncTransform(area.area.transform);
   }
   if (context.type === 'nodetranslated' && !silent && !ownNodes.has(context.data.id)) {
    const { id, position } = context.data;
@@ -200,6 +249,7 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
   if (context.type === 'connectioncreated') {
    if (!precountedWires.delete(context.data.id)) countWire(context.data.target, String(context.data.targetInput), 1);
   } else if (context.type === 'connectionremoved') {
+   signals?.removeWire(context.data.id);
    countWire(context.data.target, String(context.data.targetInput), -1);
   }
   if (silent) return context;
@@ -305,6 +355,7 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
  };
  const rebuild = async (graph: BlueprintGraph) => {
   precountedWires.clear();
+  signals?.clear();
   batchWired = new Set();
   socketPositions.beginBatch();
   try {
@@ -373,6 +424,7 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
    }
   }
   comments?.sync(graph.comments ?? []);
+  signals?.setEnabled(graph.enabled);
   shown = log.reduce((current, change) => change(current), graph);
   log = [];
  };
@@ -391,8 +443,24 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
  };
  const clearComments = () => { if (comments && comments.selected().length > 0) { comments.select([], false); handlers.onCommentSelect?.([]); } };
 
+ const zoomBy = async (factor: number) => {
+  const step = zoomStep(area.area.transform, { width: container.clientWidth, height: container.clientHeight }, factor);
+  await area.area.zoom(step.zoom, step.ox, step.oy);
+  signals?.syncTransform(area.area.transform);
+ };
+ const zoomToFit = async () => {
+  const nodes = editor.getNodes();
+  if (nodes.length === 0) {
+   await area.area.translate(0, 0);
+   await area.area.zoom(1, 0, 0);
+  } else {
+   await AreaExtensions.zoomAt(area, nodes);
+  }
+  signals?.syncTransform(area.area.transform);
+ };
+
  await show(initial);
- await AreaExtensions.zoomAt(area, editor.getNodes());
+ await zoomToFit();
  return {
   center() {
    const { x, y, k } = area.area.transform;
@@ -430,8 +498,10 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
     void area.update('node', node.id);
    }
   },
-  zoomToFit: () => AreaExtensions.zoomAt(area, editor.getNodes()),
-  destroy() { destroyed = true; dragPicked = null; draggedPositions.clear(); socketPositions.destroy(); container.removeEventListener('pointerdown', pick, true); window.removeEventListener('pointerup', unpick); window.removeEventListener('pointercancel', unpick); authoring.destroy(); accumulating.destroy(); area.destroy(); },
+  zoomIn: () => zoomBy(ZOOM_STEP),
+  zoomOut: () => zoomBy(1 / ZOOM_STEP),
+  zoomToFit,
+  destroy() { destroyed = true; dragPicked = null; draggedPositions.clear(); signals?.destroy(); socketPositions.destroy(); container.removeEventListener('pointerdown', pick, true); window.removeEventListener('pointerup', unpick); window.removeEventListener('pointercancel', unpick); authoring.destroy(); accumulating.destroy(); area.destroy(); },
   selectedComments: () => comments?.selected() ?? [],
   selectComments(ids) { comments?.select(ids, false); handlers.onCommentSelect?.(comments?.selected() ?? []); },
   boxes: authoring.boxes,

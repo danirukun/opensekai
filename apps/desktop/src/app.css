@@ -218,7 +218,7 @@ html[data-theme='dark'][data-palette='navy'] {
 @keyframes bp-fade{from{opacity:0}to{opacity:1}}
 @keyframes bp-drawer-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
 @keyframes bp-menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.bp-node,.bp-wire-line,.blueprint-drawer,.blueprint-inspector,.blueprint-variable,.canvas-menu{animation:none}.bp-socket:before,.bp-node,.blueprint-tools button,.blueprint-add>button,.blueprint-variable>.blueprint-variable-remove,.bp-wire-line{transition:none}}
+@media (prefers-reduced-motion:reduce){.bp-node,.bp-wire-line,.blueprint-drawer,.blueprint-inspector,.blueprint-variable,.canvas-menu{animation:none}.bp-socket:before,.bp-node,.blueprint-tools button,.blueprint-add>button,.blueprint-variable>.blueprint-variable-remove,.bp-wire-line,.blueprint-canvas-controls button{transition:none}}
 .blueprint-drawer ::-webkit-scrollbar,.canvas-menu::-webkit-scrollbar,.node-search-results::-webkit-scrollbar{width:8px}
 .blueprint-drawer ::-webkit-scrollbar-thumb,.canvas-menu::-webkit-scrollbar-thumb,.node-search-results::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:8px;background:var(--ds-color-border) padding-box}
 .blueprint-drawer ::-webkit-scrollbar-track,.canvas-menu::-webkit-scrollbar-track,.node-search-results::-webkit-scrollbar-track{background:transparent}
@@ -240,7 +240,16 @@ html[data-theme='dark'][data-palette='navy'] {
 .node-search-star{display:grid;place-items:center;flex:none;width:20px;height:20px;padding:0;border:0;border-radius:4px;background:none;color:var(--ds-color-text-muted);opacity:0;cursor:pointer}
 .node-search-results li:hover .node-search-star,.node-search-results li.active .node-search-star,.node-search-star:focus-visible,.node-search-star.on{opacity:1}
 .node-search-star:hover{color:var(--ds-color-text)}.node-search-star.on{color:var(--ds-color-star)}.node-search-star.on svg{fill:currentColor}
+.blueprint-stage{position:relative;flex:1;min-width:0;min-height:0;display:flex}
 .blueprint-canvas{position:relative}
+.bp-signals{position:absolute;top:0;left:0;transform-origin:0 0;pointer-events:none}
+.blueprint-canvas-controls{position:absolute;right:12px;bottom:12px;z-index:6;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--ds-color-border);border-radius:6px;background:var(--ds-color-surface);box-shadow:0 4px 14px var(--ds-color-shadow)}
+.blueprint-canvas-controls button{display:grid;place-items:center;width:28px;height:28px;min-width:28px;min-height:28px;padding:0!important;border:0!important;border-radius:4px;background:transparent!important;color:var(--ds-color-text-muted)!important;box-shadow:none!important;transition:background-color 100ms ease-out,color 100ms ease-out,transform 80ms ease-out}
+.blueprint-canvas-controls button:hover:not(:disabled){background:var(--ds-color-hover)!important;color:var(--ds-color-text)!important}
+.blueprint-canvas-controls button:active:not(:disabled){transform:scale(.95)}
+.blueprint-canvas-controls button:focus-visible{outline:2px solid var(--ds-color-focus);outline-offset:-2px}
+.blueprint-canvas-controls>:last-child [role=tooltip]{left:auto;right:0;transform:none}
+.blueprint-controls-sep{width:1px;height:16px;margin:0 2px;background:var(--ds-color-border);flex:none}
 .bp-comment{position:absolute;top:0;left:0;box-sizing:border-box;border:1px solid var(--ds-color-border);border-radius:6px;background:color-mix(in srgb, var(--ds-color-border) 55%, transparent);pointer-events:none}
 .bp-comment.selected{background:var(--ds-color-selection);color:var(--ds-color-on-selection);border-color:var(--ds-color-strong-border);box-shadow:0 0 0 1px var(--ds-color-strong-border)}.bp-comment.selected .bp-comment-header{background:var(--ds-color-selection);color:var(--ds-color-on-selection)}
 .bp-comment-header{min-height:28px;box-sizing:border-box;padding:6px 10px;border-radius:5px 5px 0 0;background:var(--ds-color-border);color:var(--ds-color-text);font-size:13px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;cursor:grab;pointer-events:auto}

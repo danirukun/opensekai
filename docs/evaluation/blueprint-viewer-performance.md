@@ -79,10 +79,15 @@ Adding `will-change: transform` to Rete's `holder` reduced pan `Paint` events to
 
 ## Verification
 
-- **Unit tests:** 6 files, 44 / 44 passed (`wire-bounds.test.ts`, `socket-positions.test.ts`, `rete-patch.test.ts`, `rete-editor.test.ts`, `blueprint-sync.test.ts`, `undo.test.ts`).
+- **Unit tests:** 7 files, 50 / 50 passed (`wire-bounds.test.ts`, `socket-positions.test.ts`, `signal-layer.test.ts`, `rete-patch.test.ts`, `rete-editor.test.ts`, `blueprint-sync.test.ts`, `undo.test.ts`).
 - **Headless Chromium check (Face-Only Body Motion):** Verified all 117 wire SVGs have tight `viewBox` bounds (0 invalid). All 234 wire endpoints align within `0.07–0.11 px` of their socket centers across initial mount, node drag, `Cmd+Z` undo, and wire right-click `Delete` (116 remaining wires, `0.11 px` max error). Confirmed 0 mid-drag `blueprintEdit` RPCs, 1 commit RPC on drop, and 0 console or page errors.
 - **Live macOS Tauri WKWebView check (`e794ae43`, macOS 27.2.1 build 26B131, `pnpm dev:desktop`, `preview_main` WebGPU):**
   - Imported Face-Only Body Motion (65 nodes, 117 wires), zoomed to ~1.2×, ran 9 long pan sweeps across the graph, dragged `Offset Bones` (`lean-spine`) and `Get Number Variable` (`pendulum-intensity`), and pressed `Cmd+Z` undo.
   - **Process stability (#326):** `com.apple.WebKit.WebContent` (PID `69192`) and `com.apple.WebKit.GPU` (PID `69180`) stayed alive across all actions with no crash, no reload, and 0 app warnings or console errors.
   - **WebKit RSS:** Empty Blueprints tab: WebContent `442.9 MB`, GPU `70.1 MB`. Right after mount: WebContent `499.5 MB`, GPU `89.6 MB`. After zoom, pan sweeps, node drags, and undo: WebContent settled at `425.7–435.2 MB` (`428.8 MB` final), GPU settled at `64.8–69.3 MB` (`69.3 MB` final).
   - **Drop-commit batching and undo:** Each node drag sent 1 `blueprintEdit` batch (`revision 1 → 2`, `2 → 3`), and `Cmd+Z` restored `pendulum-intensity` to `(780, 2340)` in 1 batch (`revision 3 → 4`). All visible wires stayed attached to their sockets with no clipping.
+- **Live macOS Tauri WKWebView check (canvas controls and animated edge signals, macOS 27.2.1, `pnpm dev:desktop`):**
+  - Verified all four bottom-right canvas controls (`Zoom out`, `Zoom in`, `Center view`, `Organize node tree`) and tooltips on Face-Only Body Motion (65 nodes, 117 wires) and a 5-node signal graph (`Signal Demo`).
+  - Verified `Organize node tree` formats the graph into a left-to-right tree and fits the view cleanly, and verified tooltips remain unclipped at the right window edge.
+  - Verified the single viewport-sized `<canvas class="bp-signals">` layer animates flow and data pulses cleanly along cubic Bézier wires, stays crisp at both overview (`~0.11×`) and `1:1` zoom, stays occluded behind nodes, and stops cleanly when a blueprint is disabled.
+  - WebKit processes stayed stable across all actions (`opensekai-desktop` `124 MB`, `WebKit.GPU` `81 MB`, `WebKit.WebContent` `808 MB`, 0 console errors).
