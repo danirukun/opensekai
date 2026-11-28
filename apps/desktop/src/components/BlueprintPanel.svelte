@@ -2,7 +2,7 @@
  import { onMount, tick, untrack } from 'svelte';
  import { invoke } from '@tauri-apps/api/core';
  import { Button, Textarea } from '@oshi-connect/ui';
- import { Play, Search, SquareTerminal, Trash2, Variable } from '@lucide/svelte';
+ import { Focus, Minus, Play, Plus, Search, SquareTerminal, Trash2, Variable, Workflow } from '@lucide/svelte';
  import { BLUEPRINT_LABELS, blueprintPorts, exportBlueprint, importBlueprint, serializeBlueprintFile, nodeDefinition, defaultBlueprintSettings, keystrokeAccelerator, type AppApi, type AppStatus, type BlueprintGraph, type BlueprintNode, type BlueprintOp, type BlueprintStatus, type DefaultRefs, type SceneView, type AssetRecord, triggerableExpressions } from '@opensekai/contracts';
  import { issueText, type BlueprintSync, type SyncIssue } from '../blueprints/blueprint-sync';
  import { currentPlatform, defaultKeystroke } from '../blueprints/keystroke-format';
@@ -148,8 +148,13 @@
  // The selected nodes, or the whole graph when fewer than two nodes are selected.
  function format(ids: string[]) {
   if (!graph || !editor || disabled) return;
-  const chosen = ids.length > 1 ? graph.nodes.filter(item => ids.includes(item.id)) : graph.nodes;
-  act(formatOps(graph.id, chosen, formatLayout(chosen, graph.connections, editor.sizes())));
+  const whole = ids.length < 2;
+  const chosen = whole ? graph.nodes : graph.nodes.filter(item => ids.includes(item.id));
+  const result = act(formatOps(graph.id, chosen, formatLayout(chosen, graph.connections, editor.sizes())));
+  if (result.ok && whole) {
+   const latest = sync.view().find(item => item.id === graph!.id);
+   if (latest) void editor.show(latest).then(() => editor?.zoomToFit());
+  }
  }
  function addComment(ids: string[], at: { x: number; y: number }) {
   if (!graph || !editor || disabled) return;
@@ -404,8 +409,19 @@
   {:else if drawer === 'variables' && graph}
    <aside class="blueprint-drawer"><BlueprintVariables graphId={graph.id} variables={graph.variables} {disabled} onops={ops => { act(ops); }} /></aside>
   {/if}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-  <div class="blueprint-canvas" bind:this={canvas} tabindex="0" role="application" aria-label="Blueprint canvas" onkeydown={shortcut} onpointerdown={() => canvas.focus()}></div>
+  <div class="blueprint-stage">
+   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+   <div class="blueprint-canvas" bind:this={canvas} tabindex="0" role="application" aria-label="Blueprint canvas" onkeydown={shortcut} onpointerdown={() => canvas.focus()}></div>
+   {#if graph}
+    <div class="blueprint-canvas-controls" role="toolbar" aria-label="Canvas controls">
+     <Button variant="ghost" size="sm" tooltip="Zoom out" tooltipPlacement="top" onclick={() => void editor?.zoomOut()}><Minus size={14} /></Button>
+     <Button variant="ghost" size="sm" tooltip="Zoom in" tooltipPlacement="top" onclick={() => void editor?.zoomIn()}><Plus size={14} /></Button>
+     <Button variant="ghost" size="sm" tooltip="Center view" tooltipPlacement="top" onclick={() => void editor?.zoomToFit()}><Focus size={14} /></Button>
+     <span class="blueprint-controls-sep" aria-hidden="true"></span>
+     <Button variant="ghost" size="sm" tooltip="Organize node tree" tooltipPlacement="top" disabled={disabled || graph.nodes.length < 2} onclick={() => format(editor?.selected() ?? [])}><Workflow size={14} /></Button>
+    </div>
+   {/if}
+  </div>
   {#if node}
   <aside class="blueprint-inspector" aria-label="Node properties" bind:this={inspector} use:plainText>
     <strong>{BLUEPRINT_LABELS[node.type]}</strong>

@@ -1,7 +1,6 @@
 import type { Component } from 'svelte';
 import { ClassicPreset, NodeEditor, type GetSchemes } from 'rete';
 import { AreaExtensions, AreaPlugin, Drag } from 'rete-area-plugin';
-import { getDOMSocketPosition } from 'rete-render-utils';
 import { ConnectionPlugin, Presets as ConnectionPresets } from 'rete-connection-plugin';
 import { Presets, SveltePlugin, type SvelteArea2D } from 'rete-svelte-plugin/5';
 import { BLUEPRINT_LABELS, blueprintPorts, connectionType, DATA_TYPE_LABELS, DATA_TYPES, ownPort, withInlineInput, type BlueprintConnection, type BlueprintGraph, type BlueprintNode, type BlueprintOp, type PortType, type ScalarValue } from '@opensekai/contracts';
@@ -12,9 +11,32 @@ import { boxSelection, type Box, type Rect } from './box-select';
 import { createCommentLayer, type CommentLayer, type DragPhase } from './comment-layer';
 import { commentMoveOps, nodesInComment } from './comments';
 import { DEFAULT_NODE_SIZE, type LayoutSize } from './layout';
+import { createSignalLayer, type CanvasTransform, type ViewportSize } from './signal-layer';
+import { createSocketPositionWatcher } from './socket-positions';
 
 export { graphPatch } from './graph-patch';
 export type BlueprintKind = BlueprintNode['type'];
+
+export const ZOOM_MIN = 0.1;
+export const ZOOM_MAX = 2.5;
+export const ZOOM_STEP = 1.25;
+
+// Zooms around the center of the viewport so the node under the screen center stays fixed.
+export function zoomStep(
+ transform: CanvasTransform,
+ viewport: ViewportSize,
+ factor: number,
+ limits: { min: number; max: number } = { min: ZOOM_MIN, max: ZOOM_MAX },
+): { zoom: number; ox: number; oy: number } {
+ const k = transform.k || 1;
+ const zoom = Math.min(limits.max, Math.max(limits.min, k * factor));
+ const delta = zoom / k - 1;
+ return {
+  zoom,
+  ox: (transform.x - viewport.width / 2) * delta,
+  oy: (transform.y - viewport.height / 2) * delta,
+ };
+}
 
 // The socket view reads `kind` for its appearance and `name` for its title.
 class TypedSocket extends ClassicPreset.Socket {
@@ -78,6 +100,8 @@ export interface ReteBlueprintEditor {
  refreshCurrent(): void;
  // Debug Value text by node ID; a node without an entry shows none.
  setDebugValues(values: ReadonlyMap<string, DebugText>): void;
+ zoomIn(): Promise<void>;
+ zoomOut(): Promise<void>;
  zoomToFit(): Promise<void>;
  destroy(): void;
  selectedComments(): string[];
@@ -104,8 +128,9 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
  const render = new SveltePlugin<Schemes, AreaExtra>();
  const connections = new ConnectionPlugin<Schemes, AreaExtra>();
  const views = options.views;
+ const socketPositions = createSocketPositionWatcher<AreaExtra>();
  // Wires end at the socket center: the custom sockets are small, so the classic 12 px offset would leave a gap.
- render.addPreset(Presets.classic.setup(views ? { socketPositionWatcher: getDOMSocketPosition({ offset: position => position }), customize: { node: () => views.node, socket: () => views.socket, connection: () => views.connection } } : undefined));
+ render.addPreset(Presets.classic.setup(views ? { socketPositionWatcher: socketPositions, customize: { node: () => views.node, socket: () => views.socket, connection: () => views.connection } } : undefined));
  connections.addPreset(ConnectionPresets.classic.setup());
  connections.addPipe(context => {
   if (context.type === 'connectiondrop' && !context.data.created && context.data.socket === null) {
@@ -117,6 +142,29 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
  });
  editor.use(area);
  if (options.render !== false) { area.use(render); area.use(connections); }
+ const signals = options.render !== false ? createSignalLayer(container, area.area.content.holder, () => area.area.transform) : null;
+ if (signals) {
+  signals.setEnabled(initial.enabled);
+  render.addPipe(context => {
+   if (context.type === 'connectionpath') {
+    const payload = context.data.payload as ClassicPreset.Connection<ClassicPreset.Node, ClassicPreset.Node> & { isPseudo?: boolean; isLoop?: boolean };
+    if (!payload.isPseudo && context.data.points.length === 2) {
+     const sourceNode = editor.getNode(payload.source) as GraphNode | undefined;
+     const kind = sourceNode ? ownPort(blueprintPorts(sourceNode.data), 'outputs', String(payload.sourceOutput)) ?? 'flow' : 'flow';
+     signals.setWire({
+      id: payload.id,
+      source: payload.source,
+      target: payload.target,
+      kind,
+      start: context.data.points[0]!,
+      end: context.data.points[1]!,
+      isLoop: payload.isLoop,
+     });
+    }
+   }
+   return context;
+  });
+ }
  // This pipe must stay after `area.use(connections)` so the connection plugin still receives every pointerup.
  // The selection extension clears on any pointerup it sees as a click; only the primary button may reach it.
  area.addPipe(context => (context.type === 'pointerdown' || context.type === 'pointerup') && context.data.event.button !== 0 ? undefined : context);
@@ -130,9 +178,21 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
  let targeted: MouseEvent | null = null;
  // Events that apply() itself causes are named here only while its own awaited call runs, so a user gesture during a patch still counts.
  const ownNodes = new Set<string>(), ownWires = new Set<string>();
+ // A user pointer drag moves nodes live on the canvas and commits one batched moveNode op on release (`nodedragged`).
+ let dragPicked: string | null = null;
+ const draggedPositions = new Map<string, BlueprintNode['position']>();
  let log: ((graph: BlueprintGraph) => BlueprintGraph)[] = [];
  const graphId = initial.id;
  const track = (change: (graph: BlueprintGraph) => BlueprintGraph) => { shown = change(shown); if (applying) log.push(change); };
+ const flushDrag = () => {
+  dragPicked = null;
+  if (draggedPositions.size === 0) return;
+  const moves = [...draggedPositions.entries()];
+  draggedPositions.clear();
+  const byId = new Map(moves);
+  track(graph => ({ ...graph, nodes: graph.nodes.map(node => { const position = byId.get(node.id); return position ? { ...node, position: { ...position } } : node; }) }));
+  handlers.onOps(moves.map(([nodeId, position]) => ({ kind: 'moveNode', graphId, nodeId, position: { ...position } })));
+ };
 
  // A click on empty canvas (a press with almost no movement) clears the comment selection, as the selection extension does for nodes.
  let press: { moves: number } | null = null;
@@ -146,20 +206,33 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
  window.addEventListener('pointercancel', unpick);
  area.addPipe(context => {
   if (context.type === 'nodetranslate' && picking && !ownNodes.has(context.data.id)) return undefined;
-  if (context.type === 'nodepicked') { if (!accumulating.active()) clearComments(); handlers.onSelect(context.data.id); }
+  if (context.type === 'nodepicked') {
+   dragPicked = context.data.id;
+   draggedPositions.clear();
+   if (!accumulating.active()) clearComments();
+   handlers.onSelect(context.data.id);
+  }
   if (context.type === 'pointerdown') press = context.data.event.target === container || context.data.event.target === area.area.content.holder ? { moves: 0 } : null;
   if (context.type === 'pointermove' && press) press.moves++;
   if (context.type === 'pointerup') { if (press && press.moves < 4) clearComments(); press = null; }
-  // New wires go behind every node, so a wire never covers a node's ports or labels.
+  // New wires go behind the signal overlay and every node, so a wire never covers a node's ports or labels.
   if (context.type === 'connectioncreated') {
    const view = area.connectionViews.get(context.data.id);
-   if (view) void area.area.content.reorder(view.element, behindNodes());
+   if (view) void area.area.content.reorder(view.element, signals?.element ?? behindNodes());
+  }
+  if (context.type === 'translated' || context.type === 'zoomed') {
+   signals?.syncTransform(area.area.transform);
   }
   if (context.type === 'nodetranslated' && !silent && !ownNodes.has(context.data.id)) {
    const { id, position } = context.data;
-   track(graph => ({ ...graph, nodes: graph.nodes.map(node => node.id === id ? { ...node, position: { ...position } } : node) }));
-   handlers.onOps([{ kind: 'moveNode', graphId, nodeId: id, position: { ...position } }]);
+   if (dragPicked !== null) {
+    draggedPositions.set(id, { ...position });
+   } else {
+    track(graph => ({ ...graph, nodes: graph.nodes.map(node => node.id === id ? { ...node, position: { ...position } } : node) }));
+    handlers.onOps([{ kind: 'moveNode', graphId, nodeId: id, position: { ...position } }]);
+   }
   }
+  if (context.type === 'nodedragged' && !silent) flushDrag();
   if (context.type === 'contextmenu') {
    const { event, context: hit } = context.data as { event: MouseEvent; context: 'root' | { id: string; source?: string; target?: string } };
    event.preventDefault();
@@ -171,8 +244,15 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
   }
   return context;
  });
+ let batchWired: Set<string> | null = null;
+ const precountedWires = new Set<string>();
  editor.addPipe(context => {
-  if (context.type === 'connectioncreated' || context.type === 'connectionremoved') countWire(context.data.target, String(context.data.targetInput), context.type === 'connectioncreated' ? 1 : -1);
+  if (context.type === 'connectioncreated') {
+   if (!precountedWires.delete(context.data.id)) countWire(context.data.target, String(context.data.targetInput), 1);
+  } else if (context.type === 'connectionremoved') {
+   signals?.removeWire(context.data.id);
+   countWire(context.data.target, String(context.data.targetInput), -1);
+  }
   if (silent) return context;
   if (context.type === 'connectioncreated' && !ownWires.has(context.data.id)) {
    const c = context.data;
@@ -204,6 +284,7 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
   node.data = apply(node.data);
   track(graph => ({ ...graph, nodes: graph.nodes.map(item => item.id === nodeId ? apply(item) : item) }));
   void area.update('node', nodeId);
+  socketPositions.remeasureNode(nodeId);
   handlers.onOps(entries.map(([port, value]) => ({ kind: 'setNodeInput', graphId, nodeId, port, value })));
  };
  const setInput = (nodeId: string): InlineEdit => (port, value) => setInputs(nodeId)({ [port]: value });
@@ -213,10 +294,30 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
   if (!node) return;
   const count = (node.wired.get(port) ?? 0) + change;
   if (count > 0) node.wired.set(port, count); else node.wired.delete(port);
-  if (count === 0 || (count === 1 && change === 1)) void area.update('node', nodeId);
+  if (count === 0 || (count === 1 && change === 1)) {
+   if (batchWired) batchWired.add(nodeId);
+   else { void area.update('node', nodeId); socketPositions.remeasureNode(nodeId); }
+  }
  };
- const addNode = (data: BlueprintNode) => ownNode(data.id, async () => {
+ const precountWired = (graph: BlueprintGraph, addedNodeIds: ReadonlySet<string>, wires: readonly BlueprintConnection[]) => {
+  const byNode = new Map<string, Map<string, number>>();
+  if (addedNodeIds.size === 0 || wires.length === 0) return byNode;
+  const nodesById = new Map(graph.nodes.map(node => [node.id, node] as const));
+  for (const wire of wires) {
+   if (!addedNodeIds.has(wire.targetNodeId)) continue;
+   const source = nodesById.get(wire.sourceNodeId), target = nodesById.get(wire.targetNodeId);
+   if (!source || !target) continue;
+   if (!ownPort(blueprintPorts(source), 'outputs', wire.sourcePort) || !ownPort(blueprintPorts(target), 'inputs', wire.targetPort)) continue;
+   let counts = byNode.get(wire.targetNodeId);
+   if (!counts) { counts = new Map(); byNode.set(wire.targetNodeId, counts); }
+   counts.set(wire.targetPort, (counts.get(wire.targetPort) ?? 0) + 1);
+   precountedWires.add(wire.id);
+  }
+  return byNode;
+ };
+ const addNode = (data: BlueprintNode, initialWired?: ReadonlyMap<string, number>) => ownNode(data.id, async () => {
   const node = new GraphNode(data, setInput(data.id), setInputs(data.id), item => handlers.currentValue?.(item.data, new Set(item.wired.keys())) ?? null);
+  if (initialWired) for (const [port, count] of initialWired) node.wired.set(port, count);
   node.editable = editable;
   node.debug = debugValues.get(data.id) ?? null;
   await editor.addNode(node);
@@ -224,7 +325,10 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
  });
  const addWire = async (wire: BlueprintConnection) => {
   const source = editor.getNode(wire.sourceNodeId), target = editor.getNode(wire.targetNodeId);
-  if (!source || !target || !Object.hasOwn(source.outputs, wire.sourcePort) || !Object.hasOwn(target.inputs, wire.targetPort)) return;
+  if (!source || !target || !Object.hasOwn(source.outputs, wire.sourcePort) || !Object.hasOwn(target.inputs, wire.targetPort)) {
+   precountedWires.delete(wire.id);
+   return;
+  }
   const connection = new ClassicPreset.Connection(source, wire.sourcePort, target, wire.targetPort);
   connection.id = wire.id;
   ownWires.add(wire.id);
@@ -248,40 +352,81 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
   node.data = data;
   node.syncPorts();
   await area.update('node', data.id);
+  socketPositions.remeasureNode(data.id);
  };
  const rebuild = async (graph: BlueprintGraph) => {
-  await editor.clear();
-  for (const node of graph.nodes) await addNode(node);
-  for (const wire of graph.connections) await addWire(wire);
+  precountedWires.clear();
+  signals?.clear();
+  batchWired = new Set();
+  socketPositions.beginBatch();
+  try {
+   await editor.clear();
+   const addedIds = new Set(graph.nodes.map(node => node.id));
+   const wiredByNode = precountWired(graph, addedIds, graph.connections);
+   for (const node of graph.nodes) await addNode(node, wiredByNode.get(node.id));
+  } finally {
+   socketPositions.endBatch();
+  }
+  try {
+   for (const wire of graph.connections) await addWire(wire);
+  } finally {
+   precountedWires.clear();
+   const dirtyNodes = batchWired;
+   batchWired = null;
+   for (const id of dirtyNodes) { await area.update('node', id); socketPositions.remeasureNode(id); }
+  }
  };
  const apply = async (graph: BlueprintGraph) => {
   if (destroyed) return;
+  signals?.setEnabled(graph.enabled);
+  if (!dirty && graph === shown) return;
   const patch = graphPatch(shown, graph);
   const oldTypes = new Map(shown.nodes.map(node => [node.id, node.type] as const));
   applying = true; log = [];
+  precountedWires.clear();
+  batchWired = new Set();
   try {
    if (dirty) throw new Error('canvas out of sync');
-   for (const id of patch.removeConnections) await removeWire(id);
-   for (const id of patch.removeNodes) if (editor.getNode(id)) await editor.removeNode(id);
-   const retyped = new Set<string>();
-   for (const node of patch.addNodes) await addNode(node);
-   for (const node of patch.updateNodes) {
-    if (oldTypes.get(node.id) === node.type) { await updateNode(node); continue; }
-    retyped.add(node.id);
-    for (const c of editor.getConnections()) if (c.source === node.id || c.target === node.id) await removeWire(c.id);
-    await editor.removeNode(node.id);
-    await addNode(node);
+   const retyped = new Set<string>(patch.updateNodes.filter(node => oldTypes.get(node.id) !== node.type).map(node => node.id));
+   const addedWires = new Set(patch.addConnections.map(wire => wire.id));
+   const again = graph.connections.filter(wire => !addedWires.has(wire.id) && (retyped.has(wire.sourceNodeId) || retyped.has(wire.targetNodeId)));
+   const wiresToAdd = [...patch.addConnections, ...again];
+   const freshNodeIds = new Set<string>([...patch.addNodes.map(node => node.id), ...retyped]);
+   const wiredByNode = precountWired(graph, freshNodeIds, wiresToAdd);
+   socketPositions.beginBatch();
+   try {
+    for (const id of patch.removeConnections) await removeWire(id);
+    for (const id of patch.removeNodes) if (editor.getNode(id)) await editor.removeNode(id);
+    for (const node of patch.addNodes) await addNode(node, wiredByNode.get(node.id));
+    for (const node of patch.updateNodes) {
+     if (!retyped.has(node.id)) { await updateNode(node); continue; }
+     for (const c of editor.getConnections()) if (c.source === node.id || c.target === node.id) await removeWire(c.id);
+     await editor.removeNode(node.id);
+     await addNode(node, wiredByNode.get(node.id));
+    }
+    for (const move of patch.moveNodes) {
+     if (dragPicked === move.id || draggedPositions.has(move.id)) continue;
+     await place(move.id, move.position);
+    }
+   } finally {
+    socketPositions.endBatch();
    }
-   for (const move of patch.moveNodes) await place(move.id, move.position);
-   const added = new Set(patch.addConnections.map(wire => wire.id));
-   const again = graph.connections.filter(wire => !added.has(wire.id) && (retyped.has(wire.sourceNodeId) || retyped.has(wire.targetNodeId)));
-   for (const wire of [...patch.addConnections, ...again]) await addWire(wire);
+   for (const wire of wiresToAdd) await addWire(wire);
   } catch {
    // A partial patch leaves the canvas unknown, so rebuild it from the target graph.
    silent = true; log = [];
    try { await rebuild(graph); dirty = false; } catch { dirty = true; } finally { silent = false; }
-  } finally { applying = false; }
+  } finally {
+   applying = false;
+   precountedWires.clear();
+   const dirtyNodes = batchWired;
+   batchWired = null;
+   if (dirtyNodes && dirtyNodes.size > 0) {
+    for (const id of dirtyNodes) { await area.update('node', id); socketPositions.remeasureNode(id); }
+   }
+  }
   comments?.sync(graph.comments ?? []);
+  signals?.setEnabled(graph.enabled);
   shown = log.reduce((current, change) => change(current), graph);
   log = [];
  };
@@ -289,11 +434,35 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
 
  const authoring = mountAuthoring({ container, area, editor, selector, selectable, render: options.render !== false, graphId, handlers, editable: () => editable, shown: () => shown, track, place });
  const { comments } = authoring;
- const behindNodes = () => Array.from(area.area.content.holder.children ?? []).find(element => !comments?.owns(element)) ?? null;
+ const behindNodes = () => {
+  const children = area.area.content.holder.children;
+  if (!children) return null;
+  for (let i = 0; i < children.length; i++) {
+   const element = children[i];
+   if (element && !comments?.owns(element)) return element;
+  }
+  return null;
+ };
  const clearComments = () => { if (comments && comments.selected().length > 0) { comments.select([], false); handlers.onCommentSelect?.([]); } };
 
+ const zoomBy = async (factor: number) => {
+  const step = zoomStep(area.area.transform, { width: container.clientWidth, height: container.clientHeight }, factor);
+  await area.area.zoom(step.zoom, step.ox, step.oy);
+  signals?.syncTransform(area.area.transform);
+ };
+ const zoomToFit = async () => {
+  const nodes = editor.getNodes();
+  if (nodes.length === 0) {
+   await area.area.translate(0, 0);
+   await area.area.zoom(1, 0, 0);
+  } else {
+   await AreaExtensions.zoomAt(area, nodes);
+  }
+  signals?.syncTransform(area.area.transform);
+ };
+
  await show(initial);
- await AreaExtensions.zoomAt(area, editor.getNodes());
+ await zoomToFit();
  return {
   center() {
    const { x, y, k } = area.area.transform;
@@ -331,8 +500,10 @@ export async function mountReteBlueprint(container: HTMLElement, initial: Bluepr
     void area.update('node', node.id);
    }
   },
-  zoomToFit: () => AreaExtensions.zoomAt(area, editor.getNodes()),
-  destroy() { destroyed = true; container.removeEventListener('pointerdown', pick, true); window.removeEventListener('pointerup', unpick); window.removeEventListener('pointercancel', unpick); authoring.destroy(); accumulating.destroy(); area.destroy(); },
+  zoomIn: () => zoomBy(ZOOM_STEP),
+  zoomOut: () => zoomBy(1 / ZOOM_STEP),
+  zoomToFit,
+  destroy() { destroyed = true; dragPicked = null; draggedPositions.clear(); signals?.destroy(); socketPositions.destroy(); container.removeEventListener('pointerdown', pick, true); window.removeEventListener('pointerup', unpick); window.removeEventListener('pointercancel', unpick); authoring.destroy(); accumulating.destroy(); area.destroy(); },
   selectedComments: () => comments?.selected() ?? [],
   selectComments(ids) { comments?.select(ids, false); handlers.onCommentSelect?.(comments?.selected() ?? []); },
   boxes: authoring.boxes,
