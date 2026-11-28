@@ -8,6 +8,7 @@ pub const MAX_LINK_BYTES: usize = 4096;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppLink {
     BlueprintImport { url: Url },
+    Join { room_id: String, secret: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +48,9 @@ pub fn download_url_allowed(url: &Url) -> bool {
 }
 
 pub fn parse_app_link(raw: &str) -> Result<AppLink, LinkError> {
+    if let Some(join) = parse_join(raw) {
+        return Ok(join);
+    }
     use LinkError::*;
     if raw.len() > MAX_LINK_BYTES || !raw.bytes().all(|b| (0x21..=0x7e).contains(&b)) {
         return Err(NotSupported);
@@ -90,6 +94,36 @@ pub fn parse_app_link(raw: &str) -> Result<AppLink, LinkError> {
     Ok(AppLink::BlueprintImport { url })
 }
 
+fn parse_join(raw: &str) -> Option<AppLink> {
+    if raw.len() > MAX_LINK_BYTES || !raw.bytes().all(|b| (0x21..=0x7e).contains(&b)) {
+        return None;
+    }
+    let link = Url::parse(raw).ok()?;
+    if link.scheme() != "opensekai"
+        || link.host_str() != Some("join")
+        || !link.username().is_empty()
+        || link.password().is_some()
+        || link.port().is_some()
+        || link.query().is_some()
+    {
+        return None;
+    }
+    let room_id = link.path().strip_prefix('/')?;
+    let secret = link.fragment()?;
+    let room_ok = (8..=64).contains(&room_id.len())
+        && room_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    let secret_ok = secret.len() == 32 && secret.bytes().all(|b| b.is_ascii_hexdigit());
+    if !room_ok || !secret_ok || room_id.contains('/') {
+        return None;
+    }
+    Some(AppLink::Join {
+        room_id: room_id.to_string(),
+        secret: secret.to_string(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -100,8 +134,22 @@ mod tests {
     fn url_of(raw: &str) -> String {
         match parse_app_link(raw) {
             Ok(AppLink::BlueprintImport { url }) => url.to_string(),
+            Ok(AppLink::Join { .. }) => panic!("{raw}: join"),
             Err(error) => panic!("{raw}: {}", error.message()),
         }
+    }
+
+    #[test]
+    fn accepts_a_join_link_and_keeps_the_secret() {
+        let secret = "ab".repeat(16);
+        match parse_app_link(&format!("opensekai://join/room-id-1#{secret}")) {
+            Ok(AppLink::Join { room_id, secret: got }) => {
+                assert_eq!(room_id, "room-id-1");
+                assert_eq!(got, secret);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(parse_app_link("opensekai://join/room-id-1").is_err());
     }
 
     #[test]

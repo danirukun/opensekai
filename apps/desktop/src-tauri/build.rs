@@ -59,6 +59,8 @@ fn main() {
             "import_blueprint_file",
             "export_blueprint_file",
             "take_blueprint_link",
+            "take_join_link",
+            "relay_call",
             "finish_blueprint_link",
             "open_help",
         ]),

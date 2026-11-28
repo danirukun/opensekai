@@ -1,6 +1,7 @@
 import { fingerprint, lightBudgetIssue, IdSchema, isOverlayClipEntry, ParamSchemas, ProposalApplyParamsSchema, type ProposalApplyResult, type VmcPosesEnvelope, AssetRecordSchema, type AssetRecord, type ExpressionState, meshList, type MeshList, materialList, type MaterialList, ScenePatchSchema, SceneViewSchema, ShowSceneSchema, type ErrorCode, type Id, type Reply, type RuntimeFrame, type ScenePatch, type SceneView, type TrackingUpdate, type AppError, type InputUpdate, type BlueprintInspect, type AvatarPose, type DeviceKind, type ScalarValue, type BlueprintDebug, type TrackingProbe, type TrackingProbeParams, type TrackingStatus, type ArkitName } from "@opensekai/contracts";
 import { createTransformAdapter } from "./ecs";
 import {createTrackingComposer} from "./tracking";
+import type {RemotePoseFrame} from './remote-playout';
 import { createBlueprintRuntime, logicKey, type BlueprintEvent, type GraphRun, type StepEnv } from './blueprint-runtime';
 import { createBlueprintStore } from './blueprint-store';
 import { NO_DEVICES, type DeviceEnv } from './blueprint-eval';
@@ -37,6 +38,7 @@ export interface Session {
         revision: number;
     }>;
     ingestTracking(update:TrackingUpdate):Reply<null>;
+    ingestRemotePose(sourceId:string,frame:RemotePoseFrame):Reply<null>;
     // The live ARKit values, run peaks, channels, and state of a tracking source (TRK-23).
     probeTracking(params: TrackingProbeParams): Reply<TrackingProbe>;
     // The run peaks of a source, for the blend shape fit.
@@ -511,6 +513,7 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
             return commit(next);
         },
         ingestTracking:update=>tracking.ingest(update,persistent),
+        ingestRemotePose:(sourceId,frame)=>tracking.ingestRemote(sourceId,frame,persistent),
         probeTracking({ sourceId, resetPeaks }) {
             const source = persistent.entities.find(entity => entity.id === sourceId);
             if (!source) return failure('NOT_FOUND', 'Entity not found', [sourceId]);

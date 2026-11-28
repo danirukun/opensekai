@@ -1,18 +1,32 @@
 defmodule RelayWeb.RoomController do
   use Phoenix.Controller, formats: [:json]
 
-  def create(conn, %{"name" => name}) when is_binary(name) do
-    case Relay.RoomServer.create(name) do
-      {:ok, body} -> json(conn, body)
-      {:error, reason} -> error(conn, 500, reason)
+  def create(conn, %{"name" => name} = params) when is_binary(name) do
+    with {:ok, key} <- Relay.Collab.public_key(Map.get(params, "hostPublicKey")) do
+      case Relay.RoomServer.create(name, Map.get(params, "roomCode"), key) do
+        {:ok, body} -> json(conn, body)
+        {:error, :bad_room_code} -> error(conn, 400, :bad_room_code)
+        {:error, reason} -> error(conn, 500, reason)
+      end
+    else
+      :error -> error(conn, 400, :bad_public_key)
     end
   end
 
   def create(conn, _params), do: error(conn, 400, :bad_request)
 
-  def knock(conn, %{"id" => id, "name" => name}) do
-    reply(conn, Relay.RoomServer.knock(id, name))
+  def knock(conn, %{"id" => id, "name" => name} = params) do
+    case Relay.Collab.public_key(Map.get(params, "publicKey")) do
+      {:ok, key} -> reply(conn, Relay.RoomServer.knock(id, name, key))
+      :error -> error(conn, 400, :bad_public_key)
+    end
   end
+
+  def knocks(conn, %{"id" => id, "hostSecret" => secret}) do
+    reply(conn, Relay.RoomServer.knocks(id, secret))
+  end
+
+  def knocks(conn, _params), do: error(conn, 403, :forbidden)
 
   def knock(conn, _params), do: error(conn, 400, :bad_request)
 
@@ -41,6 +55,22 @@ defmodule RelayWeb.RoomController do
 
   def fanout(conn, _params), do: error(conn, 400, :bad_request)
 
+  def avatar_put(conn, %{"id" => id, "participantSecret" => secret, "bytes" => bytes, "ttlMs" => ttl})
+      when is_binary(bytes) and is_integer(ttl) do
+    case Base.decode64(bytes) do
+      {:ok, raw} -> reply(conn, Relay.RoomServer.put_avatar(id, secret, raw, ttl))
+      :error -> error(conn, 400, :bad_avatar)
+    end
+  end
+
+  def avatar_put(conn, _params), do: error(conn, 400, :bad_avatar)
+
+  def avatar_get(conn, %{"id" => id, "hostSecret" => secret}) do
+    reply(conn, Relay.RoomServer.get_avatar(id, secret))
+  end
+
+  def avatar_get(conn, _params), do: error(conn, 403, :forbidden)
+
   def runtime(conn, _params) do
     {runtime, _wall} = :erlang.statistics(:runtime)
     json(conn, %{"erlangRuntimeMs" => runtime})
@@ -57,6 +87,7 @@ defmodule RelayWeb.RoomController do
     })
   end
 
+  defp reply(conn, {:error, :knock_expired}), do: error(conn, 410, :knock_expired)
   defp reply(conn, {:error, :not_found}), do: error(conn, 404, :not_found)
   defp reply(conn, {:error, :not_approved}), do: error(conn, 403, :not_approved)
   defp reply(conn, {:error, :forbidden}), do: error(conn, 403, :forbidden)

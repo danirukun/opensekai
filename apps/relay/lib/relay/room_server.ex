@@ -9,11 +9,22 @@ defmodule Relay.RoomServer do
     GenServer.start_link(__MODULE__, opts, name: via(id))
   end
 
-  def create(host_name) when is_binary(host_name) do
+  def create(host_name, room_code \\ nil, host_public_key \\ nil)
+
+  def create(host_name, room_code, host_public_key) when is_binary(host_name) do
+    if room_code != nil and not Relay.Collab.room_code_ok?(room_code) do
+      {:error, :bad_room_code}
+    else
+      create_room(host_name, room_code, host_public_key)
+    end
+  end
+
+  defp create_room(host_name, room_code, host_public_key) do
     id = random_id()
     host_secret = random_id()
     host_id = random_id()
     host_participant_secret = random_id()
+    link_secret = link_secret()
 
     spec =
       {__MODULE__,
@@ -22,7 +33,10 @@ defmodule Relay.RoomServer do
          host_secret: host_secret,
          host_id: host_id,
          host_name: host_name,
-         host_participant_secret: host_participant_secret
+         host_participant_secret: host_participant_secret,
+         link_secret_hash: Relay.Collab.hash_secret(link_secret),
+         room_code: room_code,
+         host_public_key: host_public_key
        ]}
 
     case DynamicSupervisor.start_child(Relay.RoomSupervisor, spec) do
@@ -32,7 +46,9 @@ defmodule Relay.RoomServer do
            "roomId" => id,
            "hostSecret" => host_secret,
            "participantId" => host_id,
-           "participantSecret" => host_participant_secret
+           "participantSecret" => host_participant_secret,
+           "linkSecret" => link_secret,
+           "roomCode" => room_code
          }}
 
       other ->
@@ -40,8 +56,12 @@ defmodule Relay.RoomServer do
     end
   end
 
-  def knock(room_id, name) when is_binary(name) do
-    call(room_id, {:knock, name})
+  def knock(room_id, name, public_key \\ nil) when is_binary(name) do
+    call(room_id, {:knock, name, public_key})
+  end
+
+  def knocks(room_id, host_secret) do
+    call(room_id, {:knocks, host_secret})
   end
 
   def approve(room_id, host_secret, participant_id) do
@@ -58,6 +78,14 @@ defmodule Relay.RoomServer do
 
   def fanout_preview(room_id, host_secret, from_id, bytes) do
     call(room_id, {:fanout_preview, host_secret, from_id, bytes})
+  end
+
+  def put_avatar(room_id, secret, bytes, ttl_ms) when is_binary(bytes) and is_integer(ttl_ms) do
+    call(room_id, {:put_avatar, secret, bytes, ttl_ms})
+  end
+
+  def get_avatar(room_id, host_secret) do
+    call(room_id, {:get_avatar, host_secret})
   end
 
   def via(id), do: {:via, Registry, {Relay.Registry, id}}
@@ -77,12 +105,16 @@ defmodule Relay.RoomServer do
        host_secret: Keyword.fetch!(opts, :host_secret),
        participants: %{Keyword.fetch!(opts, :host_id) => host},
        pcs: %{},
-       channel_refs: %{}
+       channel_refs: %{},
+       link_secret_hash: Keyword.fetch!(opts, :link_secret_hash),
+       room_code: Keyword.get(opts, :room_code),
+       host_public_key: Keyword.get(opts, :host_public_key),
+       avatar: nil
      }}
   end
 
   @impl true
-  def handle_call({:knock, name}, _from, state) do
+  def handle_call({:knock, name, public_key}, _from, state) do
     if map_size(state.participants) >= Fanout.room_cap() do
       {:reply, {:error, :room_full}, state}
     else
@@ -92,11 +124,47 @@ defmodule Relay.RoomServer do
         name: name,
         role: :guest,
         status: :pending,
-        secret: nil
+        secret: nil,
+        knocked_at: System.system_time(:millisecond),
+        public_key: public_key
       }
 
       state = put_in(state, [:participants, id], participant)
-      {:reply, {:ok, %{"participantId" => id, "status" => "pending"}}, state}
+
+      reply = %{
+        "participantId" => id,
+        "status" => "pending",
+        "hostPublicKey" => encode_key(state.host_public_key)
+      }
+
+      {:reply, {:ok, reply}, state}
+    end
+  end
+
+  def handle_call({:knocks, host_secret}, _from, state) do
+    if host_secret != state.host_secret do
+      {:reply, {:error, :forbidden}, state}
+    else
+      now = System.system_time(:millisecond)
+
+      knocks =
+        state.participants
+        |> Enum.flat_map(fn {id, participant} ->
+          if participant.status == :pending and Relay.Collab.knock_open?(participant.knocked_at, now) do
+            [
+              %{
+                "participantId" => id,
+                "name" => participant.name,
+                "knockedAt" => participant.knocked_at,
+                "publicKey" => encode_key(participant.public_key)
+              }
+            ]
+          else
+            []
+          end
+        end)
+
+      {:reply, {:ok, %{"knocks" => knocks}}, state}
     end
   end
 
@@ -107,6 +175,9 @@ defmodule Relay.RoomServer do
 
       not Map.has_key?(state.participants, participant_id) ->
         {:reply, {:error, :not_found}, state}
+
+      expired_knock?(state.participants[participant_id]) ->
+        {:reply, {:error, :knock_expired}, state}
 
       true ->
         secret = random_id()
@@ -140,6 +211,33 @@ defmodule Relay.RoomServer do
 
       {id, %{status: :approved}} ->
         {:reply, Relay.Transport.LiveKit.token(state.id, id), state}
+    end
+  end
+
+  def handle_call({:put_avatar, secret, bytes, ttl_ms}, _from, state) do
+    case find_by_secret(state, secret) do
+      {_id, %{status: :approved}} ->
+        avatar = Relay.Collab.put_avatar(state.avatar, bytes, System.system_time(:millisecond), ttl_ms)
+        {:reply, {:ok, %{"stored" => true}}, %{state | avatar: avatar}}
+
+      _ ->
+        {:reply, {:error, :not_approved}, state}
+    end
+  end
+
+  def handle_call({:get_avatar, host_secret}, _from, state) do
+    now = System.system_time(:millisecond)
+    avatar = Relay.Collab.sweep(state.avatar, now)
+
+    cond do
+      host_secret != state.host_secret ->
+        {:reply, {:error, :forbidden}, %{state | avatar: avatar}}
+
+      true ->
+        case Relay.Collab.avatar_bytes(avatar, now) do
+          nil -> {:reply, {:error, :not_found}, %{state | avatar: nil}}
+          bytes -> {:reply, {:ok, %{"bytes" => Base.encode64(bytes)}}, %{state | avatar: avatar}}
+        end
     end
   end
 
@@ -189,5 +287,18 @@ defmodule Relay.RoomServer do
 
   defp random_id do
     :crypto.strong_rand_bytes(16) |> Base.url_encode64(padding: false)
+  end
+
+  defp expired_knock?(%{knocked_at: knocked_at}) when is_integer(knocked_at) do
+    not Relay.Collab.knock_open?(knocked_at, System.system_time(:millisecond))
+  end
+
+  defp expired_knock?(_participant), do: false
+
+  defp encode_key(nil), do: nil
+  defp encode_key(key), do: Base.encode64(key)
+
+  defp link_secret do
+    :crypto.strong_rand_bytes(16) |> Base.encode16(case: :lower)
   end
 end

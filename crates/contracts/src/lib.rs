@@ -2004,6 +2004,8 @@ pub struct AppStatus {
     pub vmc_senders: Option<Vec<VmcSenderStatus>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub youtube: Option<YouTubeStatus>,
+    #[serde(default, rename = "relayUrl", skip_serializing_if = "Option::is_none")]
+    pub relay_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub captures: Option<Vec<CaptureStatusEntry>>,
 }

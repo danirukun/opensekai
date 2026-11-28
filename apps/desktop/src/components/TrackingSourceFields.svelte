@@ -24,7 +24,7 @@
  const failed=$derived(status!==undefined&&(FAILED_TRACKING_STATES as readonly string[]).includes(status.state));
  $effect(()=>{const next=reconcileDraft(key,{entityId,revision},untrack(()=>draft),base());if(next.key!==key){draft=next.values;invalid=false;}key=next.key;});
  // The VMC sender calibrates, so only phone, webcam, OpenSeeFace, and FaceKit sources show Calibrate (B6 R7, B20 R7).
- const calibrates=$derived(config.kind!=='vmc');
+ const calibrates=$derived(config.kind!=='vmc'&&config.kind!=='remote');
  let calibrationError=$state<{entityId:string;message:string}|null>(null);
  async function calibration(send?:(id:string,revision:number)=>Promise<Reply<unknown>|undefined>){calibrationError=null;const reply=await send?.(entityId,revision);if(reply&&!reply.ok)calibrationError={entityId,message:reply.error.message};}
  // A reset sends the scene config with one field at its default and discards the unsaved text of the form (B17 R7).
@@ -32,7 +32,7 @@
   // A FaceKit config has no reset field.
   if(config.kind==='facekit')return;
   const value=marks.defaults[id];
-  const next=config.kind==='mediapipe'?{...config,[id]:value===true}:id==='address'?{...config,[addressKey(config)]:value}:{...config,[id]:value};
+  const next=config.kind==='remote'?{...config,offsetMs:Number(value)}:config.kind==='mediapipe'?{...config,[id]:value===true}:id==='address'?{...config,[addressKey(config)]:value}:{...config,[id]:value};
   void oncommit?.(entityId,next as TrackingConfig,revision);
  }
  function apply(){const parsed=parseTrackingConfig(draft.config,draft);invalid=!parsed;if(parsed)void oncommit?.(entityId,parsed,revision);}
@@ -42,6 +42,7 @@
  {#snippet mark(id:string,label:string)}{#if marks.changed.has(id)}<ResetMark {label} disabled={marks.disabled} onreset={()=>reset(id)}/>{/if}{/snippet}
  {#if draft.config.kind==='mediapipe'}<Select label="Camera" bind:value={draft.config.deviceId} {options}/>{#each [['face','Face'],['upperBody','Upper body'],['hands','Hands'],['mirror','Mirror']] as const as [option,label] (option)}<div class="resettable"><label class="option"><input type="checkbox" checked={draft.config[option]} onchange={event=>{if(draft.config.kind==='mediapipe')draft.config[option]=event.currentTarget.checked;}}/>{label}</label>{@render mark(option,label)}</div>{/each}
  {:else if draft.config.kind==='facekit'}<Select label="Camera" bind:value={draft.config.deviceId} {options}/><p class="private">Uses a private macOS API. It can stop after a macOS update.</p>
+ {:else if draft.config.kind==='remote'}<label class="option">Delay<input type="range" min="0" max="2000" step="100" bind:value={draft.offsetMs}/><span>{draft.offsetMs}</span></label>
  {:else}{@const addressLabel=draft.config.kind==='ifacialmocap'?'Phone address':'Sender address'}<div class="resettable"><Input label="Bind address" bind:value={draft.bindAddress}/>{@render mark('bindAddress','Bind address')}</div><div class="resettable"><Input label="Port" bind:value={draft.port}/>{@render mark('port','Port')}</div><div class="resettable"><Input label={addressLabel} bind:value={draft.address}/>{@render mark('address',addressLabel)}</div>{/if}<Button type="submit" variant="ghost">Apply</Button></fieldset></form>
  {#if usesCamera}<div class="hidden-cameras"><Textarea label="Hidden cameras" rows={5} value={hiddenCameras.state.text} oninput={event=>hiddenCameras.setText(event.currentTarget.value)} state={hiddenCameras.state.alert?'error':'default'}/>{#if hiddenCameras.state.alert}<p role="alert">{hiddenCameras.state.alert}</p>{/if}<Button type="button" variant="ghost" onclick={hiddenCameras.restoreDefaults}>Restore defaults</Button></div>{/if}
  {#if config.kind==='ifacialmocap'&&localAddresses.length}<dl class="addresses"><dt>Computer address</dt><dd>{#each localAddresses as address (address)}<span>{address}</span>{/each}</dd></dl>{/if}

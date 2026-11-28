@@ -38,6 +38,7 @@ pub enum Take {
     Nothing,
     Failed(LinkError),
     Download { ticket: u64, url: Url },
+    Join { room_id: String, secret: String },
 }
 
 impl LinkInbox {
@@ -71,6 +72,7 @@ impl LinkInbox {
                 inner.state = State::Shown;
                 Take::Failed(error)
             }
+            Ok(AppLink::Join { .. }) => return Take::Nothing,
             Ok(AppLink::BlueprintImport { url }) => {
                 let ticket = inner.next_ticket;
                 inner.next_ticket += 1;
@@ -81,6 +83,15 @@ impl LinkInbox {
                 Take::Download { ticket, url }
             }
         }
+    }
+    /// A join link opens a dialog only. The secret stays with the window.
+    pub fn take_join(&self) -> Option<(String, String)> {
+        let mut inner = self.lock();
+        let State::Pending(Ok(AppLink::Join { room_id, secret })) = inner.state.clone() else {
+            return None;
+        };
+        inner.state = State::Shown;
+        Some((room_id, secret))
     }
     /// The end of a download. Returns the result for the window, or `None` when the window
     /// cancelled or the inbox was reset after the download started.

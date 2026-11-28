@@ -27,6 +27,8 @@ export * from './blueprint-debug';
 export * from './vmc-sender';
 export * from './snow';
 export * from './youtube';
+export * from './collab';
+export * from './safety-words';
 export * from './meshes';
 export * from './fingerprint';
 export * from './proposal';

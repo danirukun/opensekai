@@ -1,15 +1,70 @@
 <script lang="ts">
  import {untrack} from 'svelte';
+ import {invoke} from '@tauri-apps/api/core';
  import {Input,Select} from '@oshi-connect/ui';
  import type {AppApi,YouTubeStatus} from '@opensekai/contracts';
  import {youtubeStatusText} from '../editor/youtube';
  import {parseTheme} from '../editor/theme';
  import {theme} from '../editor/theme.svelte';
  import HelpButton from './HelpButton.svelte';
- let {api,youtube,disabled=false,onchange}:{api:AppApi|null;youtube?:YouTubeStatus;disabled?:boolean;onchange?:(status:YouTubeStatus)=>void}=$props();
+ import {joinLink} from '@opensekai/contracts';
+ import {approveKnock,createRoomBody,emptyGuestRoom,hostRoom,knockBody,knocksFromRelay,pastedJoin,relayRoot,setDelay,setRate,type GuestRoom} from '../editor/guest-room';
+ let {api,youtube,relayUrl,joinTarget=null,license=null,disabled=false,onchange}:{api:AppApi|null;youtube?:YouTubeStatus;relayUrl?:string;joinTarget?:{roomId:string;secret:string}|null;license?:string|null;disabled?:boolean;onchange?:(status:YouTubeStatus)=>void}=$props();
  const stored=$derived(youtube?.link??'');
  const themeOptions=[{value:'system',label:'System'},{value:'light',label:'Light'},{value:'dark',label:'Dark'},{value:'dark-navy',label:'Dark Navy'}];
  let draft=$state(''),focused=$state(false),rejected=$state<string|null>(null),busy=$state(false);
+ let relayDraft=$state(''),relayFocus=$state(false);
+ let room=$state<GuestRoom>(emptyGuestRoom());
+ let hostKey=$state<Uint8Array|null>(null),guestName=$state('guest'),joinDraft=$state(''),roomError=$state<string|null>(null);
+ $effect(()=>{const url=relayUrl??'';untrack(()=>{if(!relayFocus)relayDraft=url;});});
+ $effect(()=>{const join=joinTarget;if(!join)return;untrack(()=>{try{joinDraft=joinLink(join.roomId,join.secret.toLowerCase());}catch{joinDraft='';}});});
+ async function commitRelay(){
+  if(!api||relayDraft.trim()===(relayUrl??''))return;
+  const reply=await api.integrationsSet({youtube:{link:stored},relay:{url:relayDraft.trim()||null}});
+  if(reply.ok)room={...room,relayUrl:relayDraft.trim()};else rejected=reply.error.message;
+ }
+ async function publicKey():Promise<{raw:Uint8Array;text:string}>{
+  const pair=await crypto.subtle.generateKey({name:'X25519'} as Algorithm,true,['deriveBits']);
+  if(!('publicKey' in pair))throw new Error('X25519');
+  const raw=new Uint8Array(await crypto.subtle.exportKey('raw',pair.publicKey));
+  let text='';for(const byte of raw)text+=String.fromCharCode(byte);
+  return {raw,text:btoa(text)};
+ }
+ async function postRoom(url:string,body:unknown){
+  const reply=await invoke<{status:number;body:Record<string,unknown>}>('relay_call',{url,body});
+  return reply;
+ }
+ async function openRoom(){
+  roomError=null;
+  const key=await publicKey();
+  hostKey=key.raw;
+  const codeBytes=crypto.getRandomValues(new Uint8Array(4));
+  const response=await postRoom(relayRoot(relayDraft.trim()),createRoomBody('host',codeBytes,key.text));
+  if(response.status!==200){roomError='Room';return;}
+  const created=response.body as {roomId:string;hostSecret:string;linkSecret:string;roomCode:string|null};
+  room=hostRoom({...room,relayUrl:relayDraft.trim()},created,codeBytes);
+ }
+ async function refreshKnocks(){
+  if(!room.roomId||!room.hostSecret||!hostKey)return;
+  const response=await postRoom(`${relayRoot(room.relayUrl)}/${room.roomId}/knocks`,{hostSecret:room.hostSecret});
+  if(response.status!==200){roomError='Knocks';return;}
+  const body=response.body as {knocks:{participantId:string;name:string;knockedAt:number;publicKey:string|null}[]};
+  room={...room,knocks:knocksFromRelay(body.knocks,hostKey,Date.now())};
+ }
+ async function approve(id:string){
+  if(!room.roomId||!room.hostSecret)return;
+  const response=await postRoom(`${relayRoot(room.relayUrl)}/${room.roomId}/approve`,{hostSecret:room.hostSecret,participantId:id});
+  if(response.status!==200){roomError='Approve';return;}
+  room=approveKnock(room,id);
+ }
+ async function knock(){
+  const join=pastedJoin(joinDraft);if(!join){roomError='Link';return;}
+  const key=await publicKey();
+  const response=await postRoom(`${relayRoot(relayDraft.trim())}/${join.roomId}/knock`,knockBody(guestName.trim()||'guest',key.text));
+  if(response.status!==200){roomError='Knock';return;}
+  const body=response.body as {hostPublicKey:string|null};
+  roomError=body.hostPublicKey?null:'Waiting';
+ }
  // The field follows changes of the stored link (an MCP client can change it) while the operator is not typing. A rejected text stays.
  $effect(()=>{const link=stored;untrack(()=>{if(!focused&&!busy)draft=link;});});
  async function commit(){
@@ -25,6 +80,32 @@
  <div class="panel-heading"><h2>Settings</h2><HelpButton topic="settings"/></div>
  <h3>Appearance</h3>
  <div class="group"><Select label="Theme" value={theme.preference} options={themeOptions} onchange={event=>theme.set(parseTheme(event.currentTarget.value))}/></div>
+ <h3>Relay</h3>
+ <form onsubmit={event=>{event.preventDefault();void commitRelay();}} onfocusin={()=>{relayFocus=true;}} onfocusout={()=>{relayFocus=false;}}>
+  <fieldset disabled={disabled||!api}>
+   <Input label="Relay URL" bind:value={relayDraft} onchange={()=>{void commitRelay();}}/>
+  </fieldset>
+ </form>
+ <h3>Guest room</h3>
+ <fieldset disabled={disabled}>
+  <button type="button" onclick={()=>{void openRoom();}}>Open room</button>
+  <button type="button" onclick={()=>{void refreshKnocks();}}>Knocks</button>
+  <Select label="Rate" value={String(room.rate)} options={[{value:'60',label:'60 Hz'},{value:'30',label:'30 Hz'}]} onchange={event=>room=setRate(room,event.currentTarget.value==='30'?30:60)}/>
+  {#if room.link}<p class="status">{room.link}</p>{/if}
+  {#if room.code}<p class="status">{room.code}</p>{/if}
+  {#if room.knocks.length}<ul>{#each room.knocks as knock (knock.id)}<li>{knock.name} {knock.words?.join(' ')??''} <button type="button" onclick={()=>{void approve(knock.id);}}>Approve</button></li>{/each}</ul>{/if}
+  <Input label="Join link" bind:value={joinDraft}/>
+  <Input label="Name" bind:value={guestName}/>
+  <button type="button" onclick={()=>{void knock();}}>Knock</button>
+  <label class="option"><input type="checkbox" bind:checked={room.shareAvatar}/>Share avatar</label>
+  <label class="option"><input type="checkbox" bind:checked={room.sendMotion}/>Send motion</label>
+  <label class="option"><input type="checkbox" bind:checked={room.rememberAvatar}/>Remember avatar consent</label>
+  <label class="option"><input type="checkbox" bind:checked={room.rememberMotion}/>Remember motion consent</label>
+  {#if license}<p class="status">{license}</p>{/if}
+  <p class="status">Anyone who can render a model can extract it.</p>
+  <label class="option">Delay<input type="range" min="0" max="2000" step="100" value={room.offsetMs} oninput={event=>room=setDelay(room,Number(event.currentTarget.value))}/><span>{room.offsetMs}</span></label>
+  {#if roomError}<p class="status">{roomError}</p>{/if}
+ </fieldset>
  <h3>Integrations</h3>
  <form onsubmit={event=>{event.preventDefault();void commit();}} onfocusin={()=>{focused=true;}} onfocusout={()=>{focused=false;}}><fieldset disabled={disabled||!api}>
   <legend>YouTube</legend>
@@ -32,4 +113,4 @@
   <p class={{ status: true, 'status-positive': rejected===null&&youtube?.state==='live' }} role="status">{rejected===null?youtubeStatusText(youtube):`Error: ${rejected}`}</p>
  </fieldset></form>
 </section>
-<style>.settings-panel{padding:24px;flex:1;max-width:560px}.settings-panel .panel-heading{margin-bottom:24px}.settings-panel h3{font-size:11px;color:var(--ds-color-text-muted);margin-bottom:12px}.group{margin-bottom:28px}fieldset{display:grid;gap:10px;border:0;padding:0;margin:0;min-width:0}legend{font-size:12px;color:var(--ds-color-text-muted);margin-bottom:10px;padding:0}.status{margin:0;font-size:12px;color:var(--ds-color-text-muted)}.status.status-positive{background:var(--ds-color-lime);color:var(--ds-color-on-lime)}</style>
+<style>.settings-panel{padding:24px;flex:1;max-width:560px}.settings-panel .panel-heading{margin-bottom:24px}.settings-panel h3{font-size:11px;color:var(--ds-color-text-muted);margin-bottom:12px}.group{margin-bottom:28px}fieldset{display:grid;gap:10px;border:0;padding:0;margin:0;min-width:0}legend{font-size:12px;color:var(--ds-color-text-muted);margin-bottom:10px;padding:0}.status{margin:0 0 12px;font-size:12px;color:var(--ds-color-text-muted)}.status.status-positive{background:var(--ds-color-lime);color:var(--ds-color-on-lime)}.option{display:flex;gap:8px;align-items:center;font-size:12px;margin-bottom:8px}ul{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:8px}li{display:flex;gap:8px;align-items:center;font-size:12px}</style>

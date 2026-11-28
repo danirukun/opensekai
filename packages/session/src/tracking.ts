@@ -1,9 +1,10 @@
-import {TrackingUpdateSchema,canonicalArkitName,type ArkitName,type AssetRecord,type TrackingProbe,type TrackingUpdate,type TrackingSample,type VmcPositionRule,type TrackingStatus,type TrackingBone,type AvatarPose,type SceneView,type SceneEntity,DEFAULT_TRACKING_SMOOTHING,FINGER_BONES,type Quat,type Reply,type Id,bodyPartOf,type AvatarBodyTracking,FAILED_TRACKING_STATES} from '@opensekai/contracts';
+import {TrackingUpdateSchema,canonicalArkitName,type ArkitName,type AssetRecord,type TrackingProbe,type TrackingUpdate,type TrackingSample,type VmcPositionRule,type TrackingStatus,type TrackingBone,type AvatarPose,type SceneView,type SceneEntity,DEFAULT_TRACKING_SMOOTHING,FINGER_BONES,type Quat,type Vec3,type Reply,type Id,bodyPartOf,type AvatarBodyTracking,FAILED_TRACKING_STATES} from '@opensekai/contracts';
 import {applyCalibration} from './tracking-calibration';
 import {applyMapping,scaleRotation} from './tracking-mapping';
 import {evaluateAvatarClipIdle,evaluateAvatarIdle} from './idle';
 import {evaluateOverlayPose} from './overlay-poses';
 import {createTrackingSampleFilter} from './tracking-filter';
+import {playRemote,type RemotePoseFrame} from './remote-playout';
 export type AssetRecordLookup=(assetId:Id)=>AssetRecord|undefined;
 function idleBaseline(entity:Extract<SceneEntity,{kind:'avatar'}>,elapsedMs:number,record:AssetRecordLookup|undefined){
  const idle=entity.idleAnimation;
@@ -56,6 +57,7 @@ export function createTrackingComposer(){
  // Run peaks of the smoothed ARKit values for each source. Runtime state: never saved, and cleared with the sample.
  const peaks=new Map<string,{generation:number;values:Partial<Record<ArkitName,number>>}>();
  const filters=new Map<string,{key:string;filter:ReturnType<typeof createTrackingSampleFilter>}>();
+ const remoteFrames=new Map<string,RemotePoseFrame[]>();
  const settings=(source:Source)=>source.smoothing??DEFAULT_TRACKING_SMOOTHING;
  const settingsKey=(source:Source)=>{const s=settings(source);return `${s.enabled}:${s.minCutoff}:${s.beta}:${s.derivativeCutoff}`;};
  function filterSample(source:Source,sample:TrackingSample):TrackingSample {
@@ -64,7 +66,7 @@ export function createTrackingComposer(){
   return s.enabled?entry.filter.filter(sample):copy(sample);
  }
  function currentSample(sourceId:string,nowMs:number):TrackingSample|null{const sample=samples.get(sourceId);return sample&&nowMs-sample.receivedAtMs<=500?copy(sample):null;}
- function dropSample(id:string){samples.delete(id);rawSamples.delete(id);filters.delete(id);peaks.delete(id);}
+ function dropSample(id:string){samples.delete(id);rawSamples.delete(id);filters.delete(id);peaks.delete(id);remoteFrames.delete(id);}
  // The smoothed expressions under their canonical ARKit names. Two sender names for one channel merge by max.
  function canonicalValues(sample:TrackingSample){const values:Partial<Record<ArkitName,number>>={};for(const[name,value]of Object.entries(sample.expressions)){const key=canonicalArkitName(name)as ArkitName|undefined;if(key)values[key]=Math.max(values[key]??0,Math.min(1,Math.max(0,value)));}return values;}
  function recordPeaks(sample:TrackingSample){let entry=peaks.get(sample.sourceId);if(!entry||entry.generation!==sample.generation){entry={generation:sample.generation,values:{}};peaks.set(sample.sourceId,entry);}
@@ -77,6 +79,16 @@ export function createTrackingComposer(){
   for(const sample of parsed.data.samples){const source=scene.entities.find(e=>e.kind==='tracking'&&e.id===sample.sourceId);if(source?.kind!=='tracking'||!source.config.enabled||source.generation!==sample.generation)continue;
    const previous=samples.get(sample.sourceId);if(previous&&previous.receivedAtMs>=sample.receivedAtMs)continue;const filtered=filterSample(source,sample);samples.set(sample.sourceId,filtered);rawSamples.set(sample.sourceId,copy(sample));recordPeaks(filtered);}
   for(const status of parsed.data.statuses){const source=scene.entities.find(e=>e.kind==='tracking'&&e.id===status.sourceId);if(source?.kind!=='tracking'||source.generation!==status.generation)continue;statuses.set(status.sourceId,copy(status));if(failed(status.state)||status.state==='stopped')dropSample(status.sourceId);}
+  return{ok:true,data:null};
+ },
+ ingestRemote(sourceId:string,frame:RemotePoseFrame,scene:SceneView):Reply<null>{
+  reconcile(scene);
+  const source=scene.entities.find(e=>e.kind==='tracking'&&e.id===sourceId);
+  if(source?.kind!=='tracking'||source.config.kind!=='remote'||!source.config.enabled)return{ok:false,error:{code:'INVALID_INPUT',message:'Remote source is not active',ids:[sourceId]}};
+  const list=remoteFrames.get(sourceId)??[];
+  list.push(frame);
+  while(list.length>180)list.shift();
+  remoteFrames.set(sourceId,list);
   return{ok:true,data:null};
  },
  // The smoothed sample that `evaluate` uses, before the stale fade. Null when it is older than 500 ms at nowMs.
@@ -95,6 +107,17 @@ export function createTrackingComposer(){
  evaluate(scene:SceneView,nowMs:number,animationElapsedMs=nowMs,record?:AssetRecordLookup):{avatarPoses:AvatarPose[];trackingStatus:TrackingStatus[]}{
   if(!Number.isFinite(nowMs)||nowMs<0)throw new RangeError('Invalid tracking time');
   if(!Number.isFinite(animationElapsedMs)||animationElapsedMs<0)throw new RangeError('Invalid animation time');reconcile(scene);
+  for(const source of scene.entities){
+   if(source.kind!=='tracking'||source.config.kind!=='remote'||!source.config.enabled)continue;
+   const frames=remoteFrames.get(source.id)??[];
+   const play=playRemote(frames,nowMs,source.config.offsetMs);
+   const newest=frames[frames.length-1];
+   if(!newest||play.phase==='empty'||play.phase==='buffer'){samples.delete(source.id);continue;}
+   const pose=play.phase==='show'?play.pose:{bones:Object.fromEntries(Object.entries(newest.bones).map(([name,bone])=>[name,{rotation:[...bone.rotation] as TrackingBone['rotation'],...(bone.position?{position:[...bone.position] as TrackingBone['position']}:{})}])),expressions:{...newest.expressions},...(newest.root?{root:{position:[...newest.root.position] as TrackingBone['position'],rotation:[...newest.root.rotation] as TrackingBone['rotation']}}:{})};
+   const receivedAtMs=play.phase==='stale'?play.dueAtMs+500:nowMs;
+   const bones=Object.fromEntries(Object.entries(pose.bones).map(([name,bone])=>[name,{space:'normalized' as const,rotation:bone.rotation,...(bone.position?{position:bone.position}:{})}]));
+   samples.set(source.id,{sourceId:source.id,generation:source.generation,receivedAtMs,bones,expressions:pose.expressions,...(pose.root?{root:pose.root}:{})});
+  }
   function input(id:string|null|undefined){
    const source=scene.entities.find(e=>e.kind==='tracking'&&e.id===id),sample=id?samples.get(id):undefined;
    if(source?.kind!=='tracking'||!source.config.enabled||!sample||sample.generation!==source.generation||sample.receivedAtMs>nowMs+100)return null;
