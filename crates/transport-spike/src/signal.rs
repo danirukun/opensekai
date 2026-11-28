@@ -18,16 +18,14 @@ impl Http {
         Self {
             base: base.trim_end_matches('/').to_string(),
             client: reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(5))
+                .timeout(std::time::Duration::from_secs(20))
                 .build()
                 .expect("http client"),
         }
     }
 
     pub async fn create(&self, name: &str) -> Result<RoomCreds, String> {
-        let body = self
-            .post("/api/rooms", json!({"name": name}))
-            .await?;
+        let body = self.post("/api/rooms", json!({"name": name})).await?;
         Ok(RoomCreds {
             room_id: text(&body, "roomId")?,
             host_secret: text(&body, "hostSecret")?,
@@ -37,8 +35,11 @@ impl Http {
     }
 
     pub async fn knock(&self, room_id: &str, name: &str) -> Result<Value, String> {
-        self.post(&format!("/api/rooms/{room_id}/knock"), json!({"name": name}))
-            .await
+        self.post(
+            &format!("/api/rooms/{room_id}/knock"),
+            json!({"name": name}),
+        )
+        .await
     }
 
     pub async fn approve(
@@ -75,7 +76,11 @@ impl Http {
     }
 
     #[allow(dead_code)]
-    pub async fn livekit_token(&self, room_id: &str, secret: &str) -> Result<(String, String), String> {
+    pub async fn livekit_token(
+        &self,
+        room_id: &str,
+        secret: &str,
+    ) -> Result<(String, String), String> {
         let body = self
             .post(
                 &format!("/api/rooms/{room_id}/livekit"),

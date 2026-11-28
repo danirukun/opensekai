@@ -16,7 +16,7 @@ pub async fn run(base: &str, hz: u32, seconds: u64) -> Value {
     let report = match session(&http, hz, seconds).await {
         Ok(value) => value,
         Err(err) => json!({
-            "place": "loopback",
+            "place": place(),
             "adapter": "ex_webrtc",
             "hz": hz,
             "iceSuccess": false,
@@ -63,9 +63,7 @@ async fn session(http: &Http, hz: u32, seconds: u64) -> Result<Value, String> {
         if knocked.get("participantSecret").is_some() {
             return Err("pending guest received a secret".to_string());
         }
-        let secret = http
-            .approve(&room.room_id, &room.host_secret, &id)
-            .await?;
+        let secret = http.approve(&room.room_id, &room.host_secret, &id).await?;
         guests.push((id, secret));
     }
     let mut peers = vec![(0u32, room.participant_secret.clone())];
@@ -76,6 +74,7 @@ async fn session(http: &Http, hz: u32, seconds: u64) -> Result<Value, String> {
     let mut opened = 0u32;
     let mut setup_ms = Vec::new();
     let mut sessions = Vec::new();
+    let mut remote_ports = Vec::new();
     let interval = Duration::from_micros(1_000_000 / hz as u64);
     let frames = (hz as u64) * seconds;
     for (sender, secret) in &peers {
@@ -108,25 +107,47 @@ async fn session(http: &Http, hz: u32, seconds: u64) -> Result<Value, String> {
             .and_then(|v| v.as_array())
             .map(|list| {
                 list.iter()
-                    .filter_map(|item| item.get("candidate").and_then(|v| v.as_str()).map(str::to_string))
+                    .filter_map(|item| {
+                        item.get("candidate")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_string)
+                    })
                     .collect()
             })
             .unwrap_or_default();
+        let remote = if remote.is_empty() {
+            answer
+                .lines()
+                .filter_map(|line| line.trim().strip_prefix("a="))
+                .filter(|line| line.starts_with("candidate:"))
+                .map(str::to_string)
+                .collect()
+        } else {
+            remote
+        };
+        for line in &remote {
+            if let Some(port) = super::str0m_client::udp_port(line) {
+                remote_ports.push(port);
+            }
+        }
         let setup = Instant::now();
         let mut session = Session::accept(offer, &answer, &remote)?;
-        let open = session.wait_open(Duration::from_secs(8))?;
+        let open = session.wait_open(Duration::from_secs(20))?;
         if !open {
             let sctp: Vec<&str> = answer
                 .lines()
-                .filter(|line| line.contains("sctp") || line.starts_with("a=setup:"))
+                .filter(|line| {
+                    line.contains("sctp")
+                        || line.starts_with("a=setup:")
+                        || line.contains("candidate")
+                })
                 .collect();
             return Err(format!(
-                "channel closed ice={} udp_in={} remote_candidates={} sdp_cand={} {}",
+                "channel closed ice={} udp_in={} remote_candidates={} {}",
                 session.ice,
                 session.udp_in,
                 remote.len(),
-                answer.matches("a=candidate:").count(),
-                sctp.join(" ")
+                sctp.join(" | ")
             ));
         }
         opened += 1;
@@ -155,8 +176,16 @@ async fn session(http: &Http, hz: u32, seconds: u64) -> Result<Value, String> {
                 seq[index] += 1;
                 next[index] += interval;
             }
-            session.pump(Instant::now() + Duration::from_millis(1))?;
+            session.poll_once()?;
         }
+        std::thread::sleep(Duration::from_micros(500));
+    }
+    let drain_until = Instant::now() + Duration::from_millis(500);
+    while Instant::now() < drain_until {
+        for (_sender, session) in sessions.iter_mut() {
+            session.poll_once()?;
+        }
+        std::thread::sleep(Duration::from_micros(500));
     }
     let mut samples = Vec::new();
     let mut saw_seq_3 = false;
@@ -167,7 +196,8 @@ async fn session(http: &Http, hz: u32, seconds: u64) -> Result<Value, String> {
             }
             let from = u32::from_le_bytes(packet[0..4].try_into().unwrap());
             let packet_seq = u32::from_le_bytes(packet[4..8].try_into().unwrap());
-            if let Some((opened_seq, send_us)) = super::pose::open(&key, from, packet_seq, &packet[8..])
+            if let Some((opened_seq, send_us)) =
+                super::pose::open(&key, from, packet_seq, &packet[8..])
             {
                 if from == 1 && opened_seq == 3 {
                     saw_seq_3 = true;
@@ -182,17 +212,20 @@ async fn session(http: &Http, hz: u32, seconds: u64) -> Result<Value, String> {
     let expected = sent.saturating_mul(3);
     let summary = summarize(expected, &samples);
     let ice = opened == 4;
+    remote_ports.sort_unstable();
+    remote_ports.dedup();
     let livekit_report = if super::livekit::linked() && std::env::var("LIVEKIT_URL").is_ok() {
         Some(super::livekit::compare(http, &room.room_id, &peers, hz, seconds, &key).await)
     } else {
         None
     };
     Ok(json!({
-        "place": "loopback",
+        "place": place(),
         "adapter": "ex_webrtc",
         "hz": hz,
         "participants": 4,
         "iceSuccess": if opened == 0 { false } else { ice },
+        "remotePorts": remote_ports,
         "setupMs": setup_ms.iter().max().copied(),
         "lossPct": summary.loss_pct,
         "jitterMs": summary.jitter_ms,
@@ -201,6 +234,13 @@ async fn session(http: &Http, hz: u32, seconds: u64) -> Result<Value, String> {
         "opened": opened,
         "livekit": livekit_report
     }))
+}
+
+fn place() -> &'static str {
+    match std::env::var("SPIKE_PLACE").as_deref() {
+        Ok("fly") => "fly",
+        _ => "loopback",
+    }
 }
 
 fn now_us() -> u64 {

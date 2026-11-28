@@ -7,21 +7,33 @@ mod signal;
 mod str0m_client;
 
 pub async fn run() -> i32 {
+    let fly_run = std::env::var("SPIKE_PLACE").ok().as_deref() == Some("fly");
     let mut report = serde_json::json!({
-        "place": "loopback",
+        "place": if fly_run { "fly" } else { "loopback" },
         "adapter": "ex_webrtc",
         "fly": null,
         "macos": null,
         "windows": null,
         "livekitLinked": livekit::linked(),
         "livekit": null,
-        "notes": [
-            "Fly, macOS, and Windows were not measured in this run.",
-            "WebTransport and Cloudflare Realtime were not built."
-        ]
+        "notes": if fly_run {
+            serde_json::json!([
+                "This run targets the Fly relay.",
+                "macOS and Windows were not measured in this run.",
+                "WebTransport and Cloudflare Realtime were not built."
+            ])
+        } else {
+            serde_json::json!([
+                "Fly, macOS, and Windows were not measured in this run.",
+                "WebTransport and Cloudflare Realtime were not built."
+            ])
+        }
     });
     if let Ok(base) = std::env::var("RELAY_URL") {
-        let hz: u32 = std::env::var("SPIKE_HZ").ok().and_then(|v| v.parse().ok()).unwrap_or(60);
+        let hz: u32 = std::env::var("SPIKE_HZ")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(60);
         let seconds: u64 = std::env::var("SPIKE_SECONDS")
             .ok()
             .and_then(|v| v.parse().ok())
@@ -32,6 +44,11 @@ pub async fn run() -> i32 {
                 for (key, value) in measured {
                     object.insert(key.clone(), value.clone());
                 }
+            }
+        }
+        if fly_run {
+            if let Some(object) = report.as_object_mut() {
+                object.insert("fly".to_string(), serde_json::json!("ams"));
             }
         }
     } else {
@@ -46,6 +63,9 @@ pub async fn run() -> i32 {
             );
         }
     }
-    println!("{}", serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string()));
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string())
+    );
     0
 }

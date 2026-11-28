@@ -1,11 +1,15 @@
 defmodule Relay.FlyConfigTest do
   use ExUnit.Case, async: true
 
-  test "fly config names ams and the udp range" do
+  test "fly config names ams and one udp service per pose port" do
     toml = File.read!("fly.toml")
     assert toml =~ "primary_region = \"ams\""
-    assert toml =~ "start_port = 50000"
-    assert toml =~ "end_port = 50099"
     refute toml =~ "livekit.cloud"
+    refute toml =~ "start_port"
+
+    for port <- 50_000..50_099 do
+      assert toml =~ "internal_port = #{port}"
+      assert toml =~ "port = #{port}"
+    end
   end
 end

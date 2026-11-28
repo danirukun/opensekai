@@ -39,11 +39,7 @@ pub struct Session {
 
 impl Session {
     pub fn offer() -> Result<Offer, String> {
-        let socket = UdpSocket::bind("127.0.0.1:0").map_err(|err| err.to_string())?;
-        socket
-            .set_read_timeout(Some(Duration::from_millis(2)))
-            .map_err(|err| err.to_string())?;
-        let local = socket.local_addr().map_err(|err| err.to_string())?;
+        let (socket, local) = open_socket()?;
         let mut rtc = Rtc::new(Instant::now());
         let candidate = Candidate::host(local, "udp").map_err(|err| format!("{err:?}"))?;
         rtc.add_local_candidate(candidate.clone());
@@ -58,7 +54,9 @@ impl Session {
             // ex_webrtc 0.18 starts SCTP only when it sent the SDP offer.
             // str0m starts SCTP only when it is the DTLS client. Offer
             // setup:active so str0m is the DTLS client and sends the SCTP INIT.
-            sdp: offer.to_sdp_string().replace("a=setup:actpass", "a=setup:active"),
+            sdp: offer
+                .to_sdp_string()
+                .replace("a=setup:actpass", "a=setup:active"),
             candidate: candidate.to_string(),
             pending: SdpPendingHold { inner: pending },
             rtc,
@@ -67,7 +65,11 @@ impl Session {
         })
     }
 
-    pub fn accept(offer: Offer, answer_sdp: &str, remote_candidates: &[String]) -> Result<Self, String> {
+    pub fn accept(
+        offer: Offer,
+        answer_sdp: &str,
+        remote_candidates: &[String],
+    ) -> Result<Self, String> {
         let Offer {
             pending,
             mut rtc,
@@ -85,7 +87,8 @@ impl Session {
             if line.is_empty() {
                 continue;
             }
-            let candidate = Candidate::from_sdp_string(line).map_err(|err| format!("candidate {err:?}"))?;
+            let candidate =
+                Candidate::from_sdp_string(line).map_err(|err| format!("candidate {err:?}"))?;
             rtc.add_remote_candidate(candidate);
             drain(&mut rtc, &socket)?;
         }
@@ -101,36 +104,52 @@ impl Session {
     }
 
     pub fn pump(&mut self, until: Instant) -> Result<(), String> {
-        let mut buf = vec![0u8; 2000];
         while Instant::now() < until {
-            self.poll_out()?;
-            self.socket
-                .set_read_timeout(Some(Duration::from_millis(2)))
-                .map_err(|err| err.to_string())?;
-            let input = match self.socket.recv_from(&mut buf) {
-                Ok((n, source)) => {
-                    self.udp_in += 1;
-                    Input::Receive(
-                    Instant::now(),
-                    Receive {
-                        proto: Protocol::Udp,
-                        source,
-                        destination: self.socket.local_addr().map_err(|err| err.to_string())?,
-                        contents: buf[..n].try_into().map_err(|err| format!("{err:?}"))?,
-                    },
-                )
-                }
-                Err(err) if err.kind() == std::io::ErrorKind::WouldBlock || err.kind() == std::io::ErrorKind::TimedOut => {
-                    Input::Timeout(Instant::now())
-                }
-                Err(err) => return Err(err.to_string()),
-            };
-            self.rtc
-                .handle_input(input)
-                .map_err(|err| format!("input {err:?}"))?;
-            self.poll_out()?;
+            self.poll_once()?;
+            let remain = until.saturating_duration_since(Instant::now());
+            if remain.is_zero() {
+                break;
+            }
+            std::thread::sleep(remain.min(Duration::from_millis(1)));
         }
         Ok(())
+    }
+
+    pub fn poll_once(&mut self) -> Result<(), String> {
+        self.socket
+            .set_nonblocking(true)
+            .map_err(|err| err.to_string())?;
+        let mut buf = vec![0u8; 2000];
+        loop {
+            match self.socket.recv_from(&mut buf) {
+                Ok((n, source)) => {
+                    self.udp_in += 1;
+                    let input = Input::Receive(
+                        Instant::now(),
+                        Receive {
+                            proto: Protocol::Udp,
+                            source,
+                            destination: self.socket.local_addr().map_err(|err| err.to_string())?,
+                            contents: buf[..n].try_into().map_err(|err| format!("{err:?}"))?,
+                        },
+                    );
+                    self.rtc
+                        .handle_input(input)
+                        .map_err(|err| format!("input {err:?}"))?;
+                }
+                Err(err)
+                    if err.kind() == std::io::ErrorKind::WouldBlock
+                        || err.kind() == std::io::ErrorKind::TimedOut =>
+                {
+                    break;
+                }
+                Err(err) => return Err(err.to_string()),
+            }
+        }
+        self.rtc
+            .handle_input(Input::Timeout(Instant::now()))
+            .map_err(|err| format!("input {err:?}"))?;
+        self.poll_out()
     }
 
     pub fn wait_open(&mut self, budget: Duration) -> Result<bool, String> {
@@ -172,7 +191,9 @@ impl Session {
             match self.rtc.poll_output() {
                 Ok(Output::Timeout(_)) => return Ok(()),
                 Ok(Output::Transmit(transmit)) => {
-                    let _ = self.socket.send_to(&transmit.contents, transmit.destination);
+                    let _ = self
+                        .socket
+                        .send_to(&transmit.contents, transmit.destination);
                 }
                 Ok(Output::Event(event)) => self.on_event(event),
                 Err(err) => return Err(format!("poll {err:?}")),
@@ -201,6 +222,48 @@ fn recv_us() -> u64 {
         .unwrap_or(0)
 }
 
+fn open_socket() -> Result<(UdpSocket, SocketAddr), String> {
+    match std::env::var("SPIKE_BIND").ok().as_deref() {
+        Some("route") => {
+            let probe = UdpSocket::bind("0.0.0.0:0").map_err(|err| err.to_string())?;
+            probe
+                .connect("1.1.1.1:443")
+                .map_err(|err| err.to_string())?;
+            let ip = probe.local_addr().map_err(|err| err.to_string())?.ip();
+            drop(probe);
+            let socket = UdpSocket::bind(SocketAddr::new(ip, 0)).map_err(|err| err.to_string())?;
+            let local = socket.local_addr().map_err(|err| err.to_string())?;
+            Ok((socket, local))
+        }
+        Some(value) => {
+            let socket = UdpSocket::bind(value).map_err(|err| err.to_string())?;
+            let local = socket.local_addr().map_err(|err| err.to_string())?;
+            if local.ip().is_unspecified() {
+                return Err("SPIKE_BIND needs a specific address or route".to_string());
+            }
+            Ok((socket, local))
+        }
+        None => {
+            let socket = UdpSocket::bind("127.0.0.1:0").map_err(|err| err.to_string())?;
+            let local = socket.local_addr().map_err(|err| err.to_string())?;
+            Ok((socket, local))
+        }
+    }
+}
+
+pub fn udp_port(candidate: &str) -> Option<u16> {
+    let mut parts = candidate.split_whitespace();
+    let _foundation = parts.next()?;
+    let _component = parts.next()?;
+    let transport = parts.next()?;
+    if !transport.eq_ignore_ascii_case("udp") {
+        return None;
+    }
+    let _priority = parts.next()?;
+    let _address = parts.next()?;
+    parts.next()?.parse().ok()
+}
+
 fn drain(rtc: &mut Rtc, socket: &UdpSocket) -> Result<(), String> {
     for _ in 0..128 {
         match rtc.poll_output() {
@@ -224,6 +287,13 @@ pub fn local_candidate_line(addr: SocketAddr) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn candidate_port_is_the_udp_port_field() {
+        let line = "candidate:abc 1 UDP 1234 172.86.148.32 50042 typ srflx";
+        assert_eq!(udp_port(line), Some(50042));
+        assert_eq!(udp_port("candidate:abc 1 TCP 1 10.0.0.1 9 typ host"), None);
+    }
 
     #[test]
     fn pose_channel_does_not_retransmit_and_is_unordered() {

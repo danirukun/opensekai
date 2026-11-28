@@ -1,6 +1,6 @@
-FROM hexpm/elixir:1.17.3-erlang-27.2-debian-bookworm-20241202 AS build
+FROM hexpm/elixir:1.17.3-erlang-27.3.4.20-debian-bookworm-20261123 AS build
 
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential git ca-certificates curl \
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential git ca-certificates curl pkg-config libssl-dev \
   && rm -rf /var/lib/apt/lists/*
 
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.93.1
@@ -11,16 +11,15 @@ COPY mix.exs mix.lock* ./
 RUN mix local.hex --force && mix local.rebar --force && mix deps.get --only prod
 COPY config config
 COPY lib lib
-RUN MIX_ENV=prod mix compile
+RUN MIX_ENV=prod mix release
 
-FROM hexpm/elixir:1.17.3-erlang-27.2-debian-bookworm-20241202
+FROM hexpm/elixir:1.17.3-erlang-27.3.4.20-debian-bookworm-20261123
+
+RUN apt-get update && apt-get install -y --no-install-recommends libssl3 ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=build /app/_build /app/_build
-COPY --from=build /app/deps /app/deps
-COPY --from=build /app/mix.exs /app/mix.exs
-COPY --from=build /app/config /app/config
-COPY --from=build /app/lib /app/lib
+COPY --from=build /app/_build/prod/rel/relay /app
 
 ENV MIX_ENV=prod
-CMD ["mix", "run", "--no-halt"]
+CMD ["/app/bin/relay", "start"]

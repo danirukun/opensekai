@@ -89,7 +89,10 @@ pub async fn compare(
             });
         }
     }
-    let summary = summarize(sent.saturating_mul((peers.len() as u64).saturating_sub(1)), &samples);
+    let summary = summarize(
+        sent.saturating_mul((peers.len() as u64).saturating_sub(1)),
+        &samples,
+    );
     serde_json::json!({
         "place": "loopback",
         "adapter": "livekit",

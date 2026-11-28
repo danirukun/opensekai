@@ -64,7 +64,9 @@ R15. The Rust LiveKit sender uses lossy packets (`reliable: false`) when that cr
 
 ### Fly and triggers
 
-R16. `apps/relay/fly.toml` sets primary region `ams` and UDP ports 50000–50099. The runbook states that a dark range falls back to one port per line, and that this run does not deploy.
+R16. `apps/relay/fly.toml` sets primary region `ams` and UDP ports 50000–50099. The runbook states that a dark range falls back to one port per line.
+
+A later run on 2026-11-28 deployed `opensekai-relay` in `ams`. The port-range service did not deliver UDP. The file now has one UDP service per port from 50000 to 50099. The Fly numbers are in the runbook. ADR 0001 stays Proposed.
 R17. This slice does not add a WebTransport sidecar and does not add a Cloudflare Realtime adapter.
 
 ## E — Entities
