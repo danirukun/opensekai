@@ -30,14 +30,8 @@ defmodule Relay.Collab do
 
   def public_key(_), do: :error
 
-  def put_avatar(nil, bytes, now, ttl) when is_binary(bytes) and is_integer(ttl) and ttl > 0 do
-    %{bytes: bytes, expires_at: now + ttl}
-  end
+  def put_avatar(bytes) when is_binary(bytes), do: %{bytes: bytes}
 
-  def put_avatar(_previous, bytes, now, ttl), do: put_avatar(nil, bytes, now, ttl)
-
-  def avatar_bytes(%{bytes: bytes, expires_at: expires_at}, now) when now < expires_at, do: bytes
-  def avatar_bytes(_blob, _now), do: nil
-
-  def sweep(blob, now), do: avatar_bytes(blob, now) && blob
+  def avatar_bytes(%{bytes: bytes}) when is_binary(bytes), do: bytes
+  def avatar_bytes(_blob), do: nil
 end

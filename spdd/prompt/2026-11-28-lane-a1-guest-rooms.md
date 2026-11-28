@@ -59,7 +59,7 @@ R13. A `remote` tracking source does not open a UDP socket. Its `offsetMs` is th
 
 R14. `ingestRemotePose` feeds `playRemote`. The session shows the pose after the buffer and the offset.
 
-R15. The relay stores avatar ciphertext in memory. Room exit deletes it. The caller supplies the TTL.
+R15. The relay stores avatar ciphertext in memory until the room process stops. It does not apply a TTL.
 
 R16. The settings file can store a relay URL. A YouTube save does not delete that URL.
 
@@ -95,7 +95,7 @@ Write the playout function first. Then add the room controls, the link, the code
 ## S — Safeguards
 
 - Keep `JOIN_LINK_HOST` and `ROOM_CODE_ALPHABET` as the only copies of those values.
-- Do not treat `AVATAR_TTL_MS` as a decided product duration.
+- Do not add an avatar TTL. Room exit deletes the blob.
 - Do not send audio.
 - Do not add a spectator role.
 - Do not mark ADR 0001 Accepted.

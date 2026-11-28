@@ -23,11 +23,13 @@ A host starts a room. A guest joins. The guest shares a loaded avatar. The guest
 | Room code | 4 characters. The alphabet is `ROOM_CODE_ALPHABET`: `A-Z` and `0-9` |
 | Landing page | A later pull request |
 
-## Open
+## Avatar ciphertext
 
-The avatar ciphertext TTL is not decided. The client sends `AVATAR_TTL_MS` (24 hours) with each blob. The relay stores the blob in memory, deletes it when the room process stops, and drops it when the caller TTL ends. Change the constant when the duration is set.
+The blob stays in the room process memory until the room stops. There is no TTL.
 
-The pose sockets stay in the transport spike. The default desktop binary does not link them. The session plays a pose after `ingestRemotePose`.
+## Pose path
+
+The desktop build links the `str0m` client. A guest sends a pose after approval. The host plays it through `ingestRemotePose`. The pose key is an X25519 wrap of a room key. The relay stores the wrap and the ciphertext. It does not store the room key.
 
 ## This change
 

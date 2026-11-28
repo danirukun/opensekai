@@ -1,4 +1,4 @@
-import { AVATAR_TTL_MS, joinLink, knockOpen, offsetMs, parseJoinLink, roomCode, roomCodeOk, safetyWords } from '@opensekai/contracts'
+import { joinLink, knockOpen, offsetMs, parseJoinLink, roomCode, roomCodeOk, safetyWords } from '@opensekai/contracts'
 
 export interface GuestKnock {
   id: string
@@ -77,7 +77,7 @@ export function knockBody(name: string, publicKey: string) {
 }
 
 export function avatarBody(participantSecret: string, bytes: string) {
-  return { participantSecret, bytes, ttlMs: AVATAR_TTL_MS }
+  return { participantSecret, bytes }
 }
 
 function decodeKey(value: string): Uint8Array | null {

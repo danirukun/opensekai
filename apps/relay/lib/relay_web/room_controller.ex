@@ -22,13 +22,13 @@ defmodule RelayWeb.RoomController do
     end
   end
 
+  def knock(conn, _params), do: error(conn, 400, :bad_request)
+
   def knocks(conn, %{"id" => id, "hostSecret" => secret}) do
     reply(conn, Relay.RoomServer.knocks(id, secret))
   end
 
   def knocks(conn, _params), do: error(conn, 403, :forbidden)
-
-  def knock(conn, _params), do: error(conn, 400, :bad_request)
 
   def approve(conn, %{"id" => id, "hostSecret" => secret, "participantId" => participant_id}) do
     reply(conn, Relay.RoomServer.approve(id, secret, participant_id))
@@ -55,10 +55,24 @@ defmodule RelayWeb.RoomController do
 
   def fanout(conn, _params), do: error(conn, 400, :bad_request)
 
-  def avatar_put(conn, %{"id" => id, "participantSecret" => secret, "bytes" => bytes, "ttlMs" => ttl})
-      when is_binary(bytes) and is_integer(ttl) do
+  def wait(conn, %{"id" => id, "participantId" => participant_id, "waitSecret" => wait_secret})
+      when is_binary(participant_id) and is_binary(wait_secret) do
+    reply(conn, Relay.RoomServer.wait(id, participant_id, wait_secret))
+  end
+
+  def wait(conn, _params), do: error(conn, 403, :forbidden)
+
+  def wrap(conn, %{"id" => id, "hostSecret" => secret, "participantId" => participant_id, "wrappedKey" => wrapped})
+      when is_binary(participant_id) and is_binary(wrapped) do
+    reply(conn, Relay.RoomServer.put_wrap(id, secret, participant_id, wrapped))
+  end
+
+  def wrap(conn, _params), do: error(conn, 403, :forbidden)
+
+  def avatar_put(conn, %{"id" => id, "participantSecret" => secret, "bytes" => bytes})
+      when is_binary(bytes) do
     case Base.decode64(bytes) do
-      {:ok, raw} -> reply(conn, Relay.RoomServer.put_avatar(id, secret, raw, ttl))
+      {:ok, raw} -> reply(conn, Relay.RoomServer.put_avatar(id, secret, raw))
       :error -> error(conn, 400, :bad_avatar)
     end
   end
@@ -88,6 +102,7 @@ defmodule RelayWeb.RoomController do
   end
 
   defp reply(conn, {:error, :knock_expired}), do: error(conn, 410, :knock_expired)
+  defp reply(conn, {:error, :bad_wrap}), do: error(conn, 400, :bad_wrap)
   defp reply(conn, {:error, :not_found}), do: error(conn, 404, :not_found)
   defp reply(conn, {:error, :not_approved}), do: error(conn, 403, :not_approved)
   defp reply(conn, {:error, :forbidden}), do: error(conn, 403, :forbidden)

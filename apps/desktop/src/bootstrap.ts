@@ -36,6 +36,7 @@ export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?
  const clockListeners=new Set<()=>void>();
  const tracking={
   submit(update:TrackingUpdate){if(!stopped)worker?.postMessage({kind:'tracking',update:TrackingUpdateSchema.parse(update)});},
+  submitRemote(sourceId:string,frame:unknown){if(!stopped)worker?.postMessage({kind:'remote',sourceId,frame});},
   now(){return clockAnchor?clockAnchor.native+Math.max(0,performance.now()-clockAnchor.local):null;},
   onClock(listener:()=>void){clockListeners.add(listener);if(clockAnchor)listener();return()=>{clockListeners.delete(listener);};},
  };
