@@ -92,7 +92,10 @@ import { createEditorMemory } from './blueprints/editor-memory';
  let guideFor=$state<string|null>(null);
  // A Blueprint from an opensekai:// link (B39 R9-R14). `app-link` only wakes the window; the window pulls the link when it is ready.
  let link=$state.raw<LinkImportState>({kind:'idle'}),linkWanted=$state(true),linkTaking=$state(false),linkAdding=$state(false),linkToken=0;
- async function takeJoin(){try{const reply=await invoke<{roomId:string;secret:string}|null>('take_join_link');if(reply){collab.openLink(reply);panel='collab';}}catch{return;}}
+ // A join link starts its join request when the app status is there, because the status has the relay URL of Settings.
+ let pendingJoin=$state.raw<{roomId:string;secret:string}|null>(null);
+ async function takeJoin(){try{const reply=await invoke<{roomId:string;secret:string}|null>('take_join_link');if(reply){pendingJoin=reply;panel='collab';}}catch{return;}}
+ $effect(()=>{if(pendingJoin&&status){const join=pendingJoin;pendingJoin=null;collab.openLink(join,status.relayUrl);}});
  let blueprintsLoaded=$state(false),graphCount=$state(0),linkArrival=$state.raw<{graphId:string;missing:string[]}|null>(null);
  const linkReady=$derived(canEdit&&available&&blueprintsLoaded&&!showBusy&&guideFor===null&&link.kind==='idle'&&!linkTaking);
  const linkContent=$derived(link.kind==='confirm'&&view.scene?linkSummary(link.text,link.host,view.scene,graphCount,()=>crypto.randomUUID()):null);

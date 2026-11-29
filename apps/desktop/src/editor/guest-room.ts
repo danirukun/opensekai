@@ -98,8 +98,22 @@ export function consentReady(room: GuestRoom, kind: 'avatar' | 'motion'): boolea
   return kind === 'avatar' ? room.shareAvatar : room.sendMotion
 }
 
-export function pastedJoin(value: string): { roomId: string; secret: string } | null {
-  return parseJoinLink(value.trim())
+/** The room that a guest named: with the room code that a person types, or with the invite link. */
+export type JoinTarget = { kind: 'code'; code: string } | { kind: 'link'; roomId: string; secret: string }
+
+/** A room code in any letter case, or an invite link. Null for other text. */
+export function pastedJoin(value: string): JoinTarget | null {
+  const text = value.trim(), code = text.toUpperCase()
+  if (roomCodeOk(code)) return { kind: 'code', code }
+  const link = parseJoinLink(text)
+  return link ? { kind: 'link', ...link } : null
+}
+
+/** The relay call of a join request. A code finds the room; a link names it and proves the invite with its secret. */
+export function knockCall(relayUrl: string, target: JoinTarget, name: string, publicKey: string) {
+  return target.kind === 'code'
+    ? { url: `${relayRoot(relayUrl)}/code/${target.code}/knock`, body: knockBody(name, publicKey) }
+    : { url: `${relayRoot(relayUrl)}/${target.roomId}/knock`, body: { ...knockBody(name, publicKey), linkSecret: target.secret } }
 }
 
 /** The relay of Settings, or the hosted relay when Settings has none (R25). */

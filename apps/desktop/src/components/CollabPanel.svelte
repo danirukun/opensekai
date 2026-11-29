@@ -19,6 +19,7 @@
     <div><Button type="button" variant={collab.link.trim()?'secondary':'primary'} disabled={collab.starting} onclick={()=>{void collab.start(relayUrl);}}>Start hosting</Button></div>
    {:else}
     <div class="invite"><span class="link" title={room.link}>{room.link}</span><Button type="button" variant={room.knocks.length?'secondary':'primary'} onclick={copy}>{copied?'Copied':'Copy link'}</Button></div>
+    {#if room.code}<p class="status">Room code <span class="words code">{room.code}</span></p>{/if}
     {#if room.knocks.length||room.guests.length}
      <ul aria-label="Guests">
       {#each room.knocks as knock (knock.id)}<li><span class="who">{knock.name} wants to join</span>{#if knock.words}<span class="words">{knock.words.join(' ')}</span>{/if}<Button type="button" variant="primary" onclick={()=>{void accept(knock.id);}}>Accept</Button></li>{/each}
@@ -35,7 +36,7 @@
   <h3>Join</h3>
   <form onsubmit={event=>{event.preventDefault();void collab.join(relayUrl);}}><fieldset {disabled}>
    {#if guest.phase==='idle'}
-    <Input label="Invite link" bind:value={collab.link}/>
+    <Input label="Room code or invite link" bind:value={collab.link}/>
     <Input label="Name" bind:value={collab.name}/>
    {:else if guest.phase==='waiting'}<p class="status" role="status">Waiting for the host{#if guest.words}. Tell the host these words: <span class="words">{guest.words.join(' ')}</span>{/if}</p>
    {:else}<p class="status" role="status"><span class="status-positive">Connected</span></p>{/if}
@@ -51,4 +52,4 @@
   </fieldset></form>
  {/if}
 </section>
-<style>.collab-panel{padding:24px;flex:1;width:100%;max-width:560px;min-width:0;overflow:auto;box-sizing:border-box}.collab-panel .panel-heading{margin-bottom:24px}.collab-panel h3{font-size:11px;color:var(--ds-color-text-muted);margin-bottom:12px}fieldset{display:grid;gap:10px;border:0;padding:0;margin:0 0 28px;min-width:0;max-width:100%}.invite{display:flex;gap:8px;align-items:center;min-width:0}.link{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:text}.status{margin:0;font-size:12px;color:var(--ds-color-text-muted);overflow-wrap:anywhere}.status-positive{background:var(--ds-color-lime);color:var(--ds-color-on-lime);padding:0 4px}.words{font-weight:600;color:var(--ds-color-text)}.option{display:flex;gap:8px;align-items:center;font-size:12px;min-width:0}ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;min-width:0}li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;min-width:0}.who{flex:1;min-width:0}</style>
+<style>.collab-panel{padding:24px;flex:1;width:100%;max-width:560px;min-width:0;overflow:auto;box-sizing:border-box}.collab-panel .panel-heading{margin-bottom:24px}.collab-panel h3{font-size:11px;color:var(--ds-color-text-muted);margin-bottom:12px}fieldset{display:grid;gap:10px;border:0;padding:0;margin:0 0 28px;min-width:0;max-width:100%}.invite{display:flex;gap:8px;align-items:center;min-width:0}.link{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:text}.status{margin:0;font-size:12px;color:var(--ds-color-text-muted);overflow-wrap:anywhere}.status-positive{background:var(--ds-color-lime);color:var(--ds-color-on-lime);padding:0 4px}.words{font-weight:600;color:var(--ds-color-text)}.code{font-size:14px;letter-spacing:.12em;user-select:text;margin-left:6px}.option{display:flex;gap:8px;align-items:center;font-size:12px;min-width:0}ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;min-width:0}li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;min-width:0}.who{flex:1;min-width:0}</style>

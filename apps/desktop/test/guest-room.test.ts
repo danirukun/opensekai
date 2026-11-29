@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { DEFAULT_RELAY_URL } from '@opensekai/contracts'
-import { approveKnock, consentReady, emptyGuestRoom, GUEST_PREFS_KEY, guestName, guestSourceName, knocksFromRelay, newKnocks, readGuestPrefs, relayBase, relayRoot, withKnocks, writeGuestPrefs, type GuestKnock } from '../src/editor/guest-room'
+import { approveKnock, consentReady, emptyGuestRoom, GUEST_PREFS_KEY, guestName, guestSourceName, knockCall, knocksFromRelay, newKnocks, pastedJoin, readGuestPrefs, relayBase, relayRoot, withKnocks, writeGuestPrefs, type GuestKnock } from '../src/editor/guest-room'
 
 const knock = (id: string, name = id): GuestKnock => ({ id, name, knockedAtMs: 0, publicKey: null, words: null })
 const memory = () => {
@@ -27,6 +27,19 @@ it('lists the join requests oldest first, so a new request does not move the row
   const row = (participantId: string, knockedAt: number) => ({ participantId, name: participantId, knockedAt, publicKey: null })
   expect(knocksFromRelay([row('c', 3_000), row('a', 1_000), row('b', 2_000)], null, 4_000).map(item => item.id)).toEqual(['a', 'b', 'c'])
   expect(knocksFromRelay([row('z', 1_000), row('y', 1_000)], null, 4_000).map(item => item.id)).toEqual(['y', 'z'])
+})
+
+it('reads a room code in any letter case, or an invite link, and makes the relay call of each', () => {
+  const secret = '0123456789abcdef0123456789abcdef'
+  const link = `https://opensekai.oshi-connect.net/j/room-id-1#${secret}`
+  expect(pastedJoin(' qa7z ')).toEqual({ kind: 'code', code: 'QA7Z' })
+  expect(pastedJoin(link)).toEqual({ kind: 'link', roomId: 'room-id-1', secret })
+  expect(pastedJoin('QA7')).toBeNull()
+  expect(pastedJoin('QA7Z5')).toBeNull()
+  expect(pastedJoin(`https://example.com/j/room-id-1#${secret}`)).toBeNull()
+  // The code has no secret. The link sends its secret, which the relay checks.
+  expect(knockCall('https://relay.example', { kind: 'code', code: 'QA7Z' }, 'Aki', 'key')).toEqual({ url: 'https://relay.example/api/rooms/code/QA7Z/knock', body: { name: 'Aki', publicKey: 'key' } })
+  expect(knockCall('https://relay.example', { kind: 'link', roomId: 'room-id-1', secret }, 'Aki', 'key')).toEqual({ url: 'https://relay.example/api/rooms/room-id-1/knock', body: { name: 'Aki', publicKey: 'key', linkSecret: secret } })
 })
 
 it('sends motion only while Send my motion is set', () => {

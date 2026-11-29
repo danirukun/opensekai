@@ -1,7 +1,7 @@
 import {invoke} from '@tauri-apps/api/core';
 import {toasts} from '@oshi-connect/ui';
 import {joinLink,safetyWords} from '@opensekai/contracts';
-import {approveKnock,consentReady,createRoomBody,emptyGuestRoom,guestName,hostRoom,knockBody,knocksFromRelay,newKnocks,pastedJoin,readGuestPrefs,relayBase,relayRoot,REQUEST_POLL_MS,setDelay,setRate,withKnocks,writeGuestPrefs,type GuestRoom,type RoomGuest} from './guest-room';
+import {approveKnock,consentReady,createRoomBody,emptyGuestRoom,guestName,hostRoom,knockCall,knocksFromRelay,newKnocks,pastedJoin,readGuestPrefs,relayBase,relayRoot,REQUEST_POLL_MS,setDelay,setRate,withKnocks,writeGuestPrefs,type GuestRoom,type RoomGuest} from './guest-room';
 import {setPoseRate,setPoseSending,setRoomOffset} from './pose-link';
 
 // The room belongs to the app run, not to a panel: a rail change must not end it (R17).
@@ -83,8 +83,12 @@ export const collab={
  set name(value:string){name=value;remember();},
  get link(){return link;},
  set link(value:string){link=value;if(guest.phase==='idle'&&guest.error)guest=idle();},
- /** An `opensekai://` join link that the OS gave to the app. */
- openLink(join:{roomId:string;secret:string}){try{link=joinLink(join.roomId,join.secret.toLowerCase());}catch{link='';}},
+ /** An `opensekai://` join link that the OS gave to the app. It starts the join request at once: the person opened the link to join. */
+ openLink(join:{roomId:string;secret:string},relayUrl:string|null|undefined){
+  if(room.roomId!==null||guest.phase!=='idle'){toasts.push({variant:'info',message:'You are in a room. The invite link did not join.'},8000);return;}
+  try{link=joinLink(join.roomId,join.secret.toLowerCase());}catch{link='';return;}
+  void this.join(relayUrl);
+ },
  async start(relayUrl:string|null|undefined){
   if(starting||room.roomId)return;
   starting=true;hostError=null;
@@ -115,16 +119,18 @@ export const collab={
  async join(relayUrl:string|null|undefined){
   if(guest.phase!=='idle')return;
   const target=pastedJoin(link);
-  if(!target){guest=idle('This is not an invite link');return;}
+  if(!target){guest=idle('This is not a room code or an invite link');return;}
   const relay=relayBase(relayUrl);
   try{
    const prepared=await invoke<{publicKey:string}>('pose',{action:'prepare',payload:{role:'guest'}});
-   const response=await post(`${relayRoot(relay)}/${target.roomId}/knock`,knockBody(guestName(name),prepared.publicKey));
-   const body=response.body as {participantId?:string;waitSecret?:string;hostPublicKey?:string|null};
-   if(response.status!==200||!body.participantId||!body.waitSecret){guest=idle('Could not find the host. Ask for a new link.');return;}
+   const call=knockCall(relay,target,guestName(name),prepared.publicKey);
+   const response=await post(call.url,call.body);
+   const body=response.body as {roomId?:string;participantId?:string;waitSecret?:string;hostPublicKey?:string|null};
+   if(response.status===409){guest=idle('The room is full');return;}
+   if(response.status!==200||!body.roomId||!body.participantId||!body.waitSecret){guest=idle(target.kind==='code'?'Could not find the room. Check the code.':'Could not find the room. Ask for a new link.');return;}
    const host=body.hostPublicKey?keyBytes(body.hostPublicKey):null;
    guest={phase:'waiting',id:body.participantId,words:host?safetyWords(keyBytes(prepared.publicKey),host):null,error:null};
-   void waitForHost(relay,target.roomId,body.participantId,body.waitSecret,++waitRun);
+   void waitForHost(relay,body.roomId,body.participantId,body.waitSecret,++waitRun);
   }catch(cause){guest=idle(failure('Could not join',cause));}
  },
  setSendMotion(value:boolean){room={...room,sendMotion:value,rememberMotion:value&&room.rememberMotion};remember();syncPose();},

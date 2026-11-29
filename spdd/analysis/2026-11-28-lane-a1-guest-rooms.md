@@ -55,6 +55,7 @@ The operator already knows this model from games such as Minecraft. One person h
 | room | Collab (the rail panel) |
 | create room | **Start hosting** |
 | join link | **Invite link**, with **Copy link** |
+| room code | **Room code**, 4 characters that a person can say or type |
 | knock (the action) | **Join** |
 | knock (the list row) | "`name` wants to join" |
 | approve | **Accept** |
@@ -66,7 +67,7 @@ The operator already knows this model from games such as Minecraft. One person h
 
 ### Flow
 
-1. Host: Collab, **Start hosting**. The invite link shows. **Copy link**.
+1. Host: Collab, **Start hosting**. The invite link and the room code show. **Copy link**, or say the code.
 2. Guest: opens the link, or pastes it in Collab. Types a name. Ticks **Send my motion**. **Join**.
 3. Guest sees "Waiting for the host" and 3 words. Host gets a toast and a row: "`name` wants to join", the same 3 words, **Accept**.
 4. Host: **Accept**. A `remote` source with the guest's name appears in the hierarchy. The host selects it as the tracking source of a character.
@@ -75,7 +76,6 @@ The operator already knows this model from games such as Minecraft. One person h
 ### What the panel does not show yet
 
 - Avatar sharing. The relay stores the ciphertext, but the desktop app does not send or read it. A control that does nothing is worse than no control.
-- The room code. The relay has no join by code.
 - Deny, remove, leave, and stop hosting. The relay has no call for them.
 
 ### Other findings of that QA run
@@ -100,3 +100,18 @@ The Smoothing section of a guest source had no effect: the host played the pose 
 - The host passes the played pose through the One Euro filter of the source, after the jitter buffer and the delay. The Smoothing section of the source changes it, live, as for a local source.
 - The guest already smoothed its pose before it sent it. A second filter with the same values adds lag. Thus a guest source has its own default, `DEFAULT_REMOTE_SMOOTHING`: minimum cutoff 10 Hz, and the beta and the derivative cutoff of a local source. A local source has 5 Hz. A lower cutoff gives more smoothing.
 - A stale pose keeps the values that showed. The filter does not run on it, so the stale fade starts at the same time as before.
+
+## Two ways to join (2026-11-29)
+
+The owner tested the panel and found that the join flow did not match ADR 0001. The ADR has two ways, and the panel had one field for a pasted link and no room code.
+
+| Way | Guest does | Relay call |
+| --- | --- | --- |
+| Room code | Types the 4 characters in the Collab panel, then **Join** | `POST /api/rooms/code/<code>/knock`. No secret |
+| Invite link | Opens the link in a browser. The page gives `opensekai://join/<room>#<secret>` to the app, and the running app starts the join request | `POST /api/rooms/<room>/knock` with the link secret |
+
+- The two ways need the host approval and show the same 3 words.
+- The room ID is in the path of the invite link, so the server of the landing page sees it. The secret is in the fragment, and that server does not see it. Thus the relay must check the secret for a join request by room ID. Before this change it did not.
+- A room code is short. A person who guesses a code can send a join request, and the host sees a name that it does not expect and words that do not match. A rate limit on the code route is a later change (ADR 0001, decision 8).
+- The link starts the join request with no more input, because the person opened the link to join. It sends the name and the public key of the guest. It does not set the motion consent. **Remember** still sets it: a guest who stored the consent sends motion after the host of that room accepts. This is a difference from the text of ADR 0001, which says that the link opens a dialog only.
+- The `https://` landing page is not in this change (D4), and the link host has no address yet. Until the page exists, the guest can paste the invite link in the join field, and `OPENSEKAI_OPEN_LINK` gives a link to the app at the start. Windows does not register the `opensekai://` scheme yet.

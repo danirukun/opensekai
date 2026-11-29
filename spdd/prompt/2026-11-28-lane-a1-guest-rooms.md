@@ -16,7 +16,9 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | D8 | The room state is module state of the Editor window (`collab.svelte.ts`). A panel shows it and does not own it | Keep the state in the panel component |
 | D9 | The pose pump and the MediaPipe capture step run on the session clock tick | A window timer, which WebKit slows to 1 Hz for a covered window |
 | D10 | A missing relay URL means the hosted relay, `DEFAULT_RELAY_URL` | Stop until the operator types a URL |
-| D11 | The panel does not show avatar sharing, the room code, deny, remove, leave, or stop hosting until the path exists | Show controls that do nothing |
+| D11 | The panel does not show avatar sharing, deny, remove, leave, or stop hosting until the path exists | Show controls that do nothing |
+| D12 | A guest joins in one of two ways, as in ADR 0001. The guest types the room code in the app, or the guest opens the invite link and the link starts the join request in the running app. The two ways need the host approval | A join field for the link only, and no room code |
+| D13 | A join request by room ID must send the link secret. A join request by room code has no secret, because a person types the code | Accept a join request that has only the room ID |
 
 ## Constants
 
@@ -98,6 +100,14 @@ R27. The panel lists the join requests oldest first. A new request goes below th
 R28. The guest sends the final pose of one character from the session frame: the idle base, the tracking of each source kind by its weight, the bone offsets, and the bone translations, as normalized rotations with the VRM 1 axes. A raw bone goes out only on a rig with identity rest rotations. Expression weights above 0 go out, `GUEST_EXPRESSION_LIMIT` at most, the largest first.
 
 R30. The host passes the pose that it plays for a guest source through the smoothing filter of that source, after the jitter buffer and the delay. The Smoothing section of the source changes it. A guest source without stored values uses `DEFAULT_REMOTE_SMOOTHING`: enabled, with a higher minimum cutoff than a local source, because the guest already smoothed the pose. A lower cutoff gives more smoothing. Smoothing off gives the played pose with no change.
+
+R31. The host panel shows the invite link and the room code of the room.
+
+R32. The join field of the guest accepts a room code in any letter case, or an invite link. Other text gives a message and no relay call.
+
+R33. An `opensekai://join/<room>#<secret>` link that the OS gives to the app opens the Collab panel and starts the join request at once, with the stored name. It does not set the motion consent. When the app is in a room, the link gives a toast and no join request.
+
+R34. The relay finds a room by its code. Each room has its own code: when a room has the code that a host sent, the relay makes a new code. A join request with an unknown code gives 404. A join request by room ID without the correct link secret gives 403. A join request that ended does not count in the room size.
 
 R29. The guest shares the first character of the scene, or the character that the Character control names. Without a character, or without a pose for it in the frame, no pose goes out.
 
