@@ -3,6 +3,7 @@ import { connectClient } from '@opensekai/browser-client';
 import { QUALITY_PROFILES, type AppError, type AssetDebug, type ConnectionDescriptor, type RuntimeFrame } from '@opensekai/contracts';
 import {
  createFpsCounterOverlay,
+ createRenderer,
  createWebLayers,
  type AssetLoadStatus,
  type EditorHandle,
@@ -371,7 +372,6 @@ async function startWorkerPreview(options: PreviewRuntimeOptions): Promise<Previ
 
 async function startMainThreadPreview(options: PreviewRuntimeOptions, canvas: HTMLCanvasElement): Promise<PreviewRuntime> {
  const { preview: descriptor, rendererMode, editorOptions, previewProbe, counterHost, webLayers } = options;
- const { createRenderer } = await import('@opensekai/renderer');
  const preview = await connectClient(descriptor);
  let disposed = false;
  try {
