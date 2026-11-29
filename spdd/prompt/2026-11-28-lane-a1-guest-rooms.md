@@ -16,10 +16,14 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | D8 | The room state is module state of the Editor window (`collab.svelte.ts`). A panel shows it and does not own it | Keep the state in the panel component |
 | D9 | The pose pump and the MediaPipe capture step run on the session clock tick | A window timer, which WebKit slows to 1 Hz for a covered window |
 | D10 | A missing relay URL means the hosted relay, `DEFAULT_RELAY_URL` | Stop until the operator types a URL |
-| D11 | The panel does not show avatar sharing until the path exists | Show controls that do nothing |
+| D11 | The panel shows a control only when its path exists. Avatar sharing has its path since D17 | Show controls that do nothing |
 | D14 | Each side can end its part. The guest leaves, or takes back its request. The host removes a guest, refuses a request, or stops hosting. The other side sees it in 2 s or less, from its relay read | A push message from the relay, which needs a new channel |
 | D16 | The host can share the motion of its character with each guest of the room. It is one room option, off at the start of each room. The poses use the path of the guest poses: the relay already gives the data of one participant to each other participant | A pose path for each guest, or a choice for each guest |
 | D15 | A guest source goes out of the scene when its guest is no longer in the room. A guest that comes back has a new participant ID, so the old source has no use | Keep the source and its character links |
+| D17 | The guest shares the model of the character that the Character control names, with a consent of its own: **Share my avatar**. One **Remember** stores the two consents | One consent for the avatar and the motion |
+| D18 | The avatar goes through the relay as one sealed blob for each guest. The relay keeps the blob in memory, behind one store module, until the host has it and for `AVATAR_TTL_MS` at most. ADR 0001 names object storage with a TTL for the blobs. That move needs a bucket and stays open | Add the object storage in this change |
+| D19 | On the host, the model of a guest is a memory asset. The host process holds the bytes. It writes no library file and no show. Only a renderer reads the bytes, from the loopback service | Import the model into the library of the host |
+| D20 | The host adds one character for the avatar of a guest and links it to the source of that guest. The character and the bytes go when the guest is no longer in the room or takes the avatar back | The host makes the character and the link by hand |
 | D12 | A guest joins in one of two ways, as in ADR 0001. The guest types the room code in the app, or the guest opens the invite link and the link starts the join request in the running app. The two ways need the host approval | A join field for the link only, and no room code |
 | D13 | A join request by room ID must send the link secret. A join request by room code has no secret, because a person types the code | Accept a join request that has only the room ID |
 
@@ -43,6 +47,9 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | `REQUEST_POLL_MS` | 2000 | Time between two reads of the join requests while the host has a room |
 | `GUEST_EXPRESSION_LIMIT` | 64 | Expression weights in one guest pose. The pose channel carries no more |
 | `DEFAULT_REMOTE_SMOOTHING` | min cutoff 10 Hz, beta 0.5, derivative cutoff 1 Hz | Smoothing of a guest source without stored values. A local source has min cutoff 5 Hz |
+| `GUEST_AVATAR_MAX_BYTES` | 67108864 | The largest model that a guest can share (64 MiB) |
+| `AVATAR_TTL_MS` | 600000 | The time that the relay keeps a sealed avatar that the host did not take |
+| `AVATAR_BUDGET_BYTES` | 268435456 | The sealed avatar bytes that one relay keeps in all rooms (256 MiB). The relay reads the environment variable of the same name |
 
 ## R — Requirements
 
@@ -74,7 +81,7 @@ R13. A `remote` tracking source does not open a UDP socket. Its `offsetMs` is th
 
 R14. `ingestRemotePose` feeds `playRemote`. The session shows the pose after the buffer and the offset.
 
-R15. The relay stores avatar ciphertext in memory until the room process stops. It does not apply a TTL.
+R15. The relay keeps one sealed avatar for each guest, in memory only. It drops the bytes when the host says that it has them, after `AVATAR_TTL_MS`, when the guest takes the avatar back, when the guest is no longer in the room, and when the room ends.
 
 R16. The settings file can store a relay URL. A YouTube save does not delete that URL.
 
@@ -128,6 +135,26 @@ R41. A guest in a room takes the poses that come in. The first pose with the par
 
 R42. The Collab panel has a Debug part, closed at the start. It shows the role, the relay, the room ID, the participant ID of this app, the host ID on a guest, the state of the pose channel, and the counts of the pose channel: poses, rate, and size sent and received, poses that the channel did not accept, and messages that did not open. It reads the counts each second only while it is open.
 
+R43. The guest shares its avatar only while **Share my avatar** is set and the host let the guest in. This consent is apart from **Send my motion**. **Remember** stores the two consents and the name. A join that an invite link from the OS started (R33) does not use a stored avatar consent: **Share my avatar** is clear for that room until the guest sets it.
+
+R44. With **Share my avatar** set, the panel shows the name of the model, its author, and the license facts of the VRM meta: who can use the avatar, and whether the license allows redistribution. It says that a person who can show a model can copy it. The license does not stop the share.
+
+R45. The host process of the guest reads the stored VRM file of the shared character, seals it with a key that it derives from the room key (AES-256-GCM, with the participant ID as associated data), and sends it to the relay with the participant secret. A model larger than `GUEST_AVATAR_MAX_BYTES` does not go out, and the panel shows a message. A memory asset (R48) does not go out.
+
+R46. In the room, a clear of **Share my avatar** takes the avatar back from the relay. A change of the shared character sends the model of the new character.
+
+R47. The relay takes a sealed avatar only from an accepted guest (participant secret) and gives it only to the host (host secret). A blob larger than `GUEST_AVATAR_MAX_BYTES` plus the seal gives 413. A blob that goes over `AVATAR_BUDGET_BYTES` gives 507. The reply to the read of the join requests has the avatar ID of each guest that shares an avatar.
+
+R48. When that read names an avatar that the host does not have, the host process downloads the blob, opens it with the room key, and checks the bytes as a VRM import does: the container, no external URI, the VRM version, the humanoid, and the required extensions. Then it keeps the model as a memory asset with a `guest_` ID. A blob that does not open, or a model that does not pass, gives a toast and no character.
+
+R49. A memory asset has no file. It is not in the reply of `assetList`. `GET /assets/{id}` gives its bytes only to a renderer ticket, with `cache-control: no-store`.
+
+R50. For each avatar that the host took, the host adds one character with the name of the guest, at the next free character place. Its body, face, and fingers sources are the `remote` source of that guest.
+
+R51. When a guest is no longer in the room, for each reason, or takes its avatar back, the host removes the character of that guest and drops the memory asset. When the host has no room, it has no memory asset.
+
+R52. **Save Show** writes no character that uses a memory asset.
+
 R29. The guest shares the first character of the scene, or the character that the Character control names. Without a character, or without a pose for it in the frame, no pose goes out.
 
 ## E — Entities
@@ -138,10 +165,15 @@ R29. The guest shares the first character of the scene, or the character that th
 - `apps/desktop/src/components/CollabPanel.svelte`: the panel (R18, R20, R26).
 - `packages/session/src/worker.ts` and `apps/desktop/src/bootstrap.ts`: the `clockTick` message and `tracking.onTick` (R22).
 - `packages/session/src/guest-pose.ts` and `packages/session/test/guest-pose.test.ts`: the final pose of the shared character (R28, R29).
+- `apps/desktop/src-tauri/src/guest_avatar.rs`: the `guest_avatar` command: describe, send, take, drop (R44, R45, R48, R51).
+- `apps/desktop/src-tauri/src/assets/registry.rs`: the memory assets and the check of a guest model (R48, R49).
+- `crates/transport-spike/src/room_key.rs`: the seal of an avatar (R45).
+- `apps/relay/lib/relay/avatar_store.ex` and `room_server.ex`: the sealed avatars, the budget, and the TTL (R15, R47).
+- `apps/desktop/src/editor/guest-avatar.ts`: the license facts, the share decision, and the show without guest characters (R44, R46, R52).
 
 ## A — Approach
 
-Write the playout function first. Then add the room controls, the link, the code, the remote source, and the relay URL. The https page stays out. The avatar TTL stays an open duration.
+Write the playout function first. Then add the room controls, the link, the code, the remote source, and the relay URL. The https page stays out. The avatar transfer comes last: the relay store, the seal, the memory asset, then the panel.
 
 ## S — Structure
 
@@ -166,7 +198,8 @@ Write the playout function first. Then add the room controls, the link, the code
 ## S — Safeguards
 
 - Keep `JOIN_LINK_HOST` and `ROOM_CODE_ALPHABET` as the only copies of those values.
-- Do not add an avatar TTL. Room exit deletes the blob.
+- A sealed avatar stays on the relay for `AVATAR_TTL_MS` at most. Room exit deletes the blob.
+- Do not write the model of a guest to a file, to the library, or to a show. Do not give its bytes to the operator API.
 - Do not send audio.
 - Do not add a spectator role.
 - Do not mark ADR 0001 Accepted.

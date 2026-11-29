@@ -5,6 +5,10 @@ if config_env() == :dev and System.get_env("PORT") do
     http: [ip: {127, 0, 0, 1}, port: String.to_integer(System.get_env("PORT"))]
 end
 
+if budget = System.get_env("AVATAR_BUDGET_BYTES") do
+  config :relay, avatar_budget_bytes: String.to_integer(budget)
+end
+
 if config_env() == :prod do
   secret =
     System.get_env("SECRET_KEY_BASE") ||

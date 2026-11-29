@@ -4,6 +4,8 @@ defmodule Relay.Application do
 
   @impl true
   def start(_type, _args) do
+    Relay.AvatarStore.init()
+
     children = [
       {Phoenix.PubSub, name: Relay.PubSub},
       {Registry, keys: :unique, name: Relay.Registry},

@@ -78,7 +78,7 @@ defmodule RelayWeb.RoomControllerTest do
     assert result.status == 503
   end
 
-  test "an avatar stays until the room is gone and a guest can wait for approval" do
+  test "a guest can wait for approval" do
     conn = build_conn()
     created = post_json(conn, "/api/rooms", %{"name" => "host"})
     knocked = post_json(conn, "/api/rooms/#{created["roomId"]}/knock", %{"name" => "guest", "linkSecret" => created["linkSecret"]})
@@ -97,14 +97,111 @@ defmodule RelayWeb.RoomControllerTest do
       "waitSecret" => knocked["waitSecret"]
     })
     assert ready["participantSecret"] == approved["participantSecret"]
+  end
 
-    stored = post_json(conn, "/api/rooms/#{created["roomId"]}/avatar", %{
-      "participantSecret" => approved["participantSecret"],
-      "bytes" => Base.encode64("cipher")
-    })
+  test "a guest gives a sealed avatar, the host takes it, and the relay drops the bytes" do
+    conn = build_conn()
+    {created, guest, secret} = room_with_guest(conn)
+    room = "/api/rooms/#{created["roomId"]}"
+    host = %{"hostSecret" => created["hostSecret"]}
+    cipher = :crypto.strong_rand_bytes(4096)
+
+    # Only an accepted guest gives an avatar. The host and an unknown secret do not.
+    assert put_avatar(conn, room, "unknown", cipher).status == 403
+    assert put_avatar(conn, room, created["participantSecret"], cipher).status == 403
+    assert post_json(conn, "#{room}/knocks", host)["avatars"] == %{}
+
+    stored = put_avatar(conn, room, secret, cipher)
     assert stored["stored"] == true
-    read = post_json(conn, "/api/rooms/#{created["roomId"]}/avatar/read", %{"hostSecret" => created["hostSecret"]})
-    assert Base.decode64!(read["bytes"]) == "cipher"
+    assert Relay.AvatarStore.used_bytes() == 4096
+    assert post_json(conn, "#{room}/knocks", host)["avatars"] == %{guest => stored["avatarId"]}
+
+    # Only the host reads it, as raw bytes.
+    assert post_json(conn, "#{room}/avatar/read", %{"hostSecret" => "wrong", "participantId" => guest}).status == 403
+    read = post_raw(conn, "#{room}/avatar/read", Map.put(host, "participantId", guest))
+    assert read.status == 200
+    assert read.resp_body == cipher
+    assert get_resp_header(read, "cache-control") == ["no-store"]
+
+    # The host has the avatar: the bytes go, and the guest still shares it.
+    assert post_json(conn, "#{room}/avatar/done", Map.merge(host, %{"participantId" => guest, "avatarId" => "other"})).status == 404
+    done = post_json(conn, "#{room}/avatar/done", Map.merge(host, %{"participantId" => guest, "avatarId" => stored["avatarId"]}))
+    assert done["done"] == true
+    assert Relay.AvatarStore.used_bytes() == 0
+    assert post_raw(conn, "#{room}/avatar/read", Map.put(host, "participantId", guest)).status == 404
+    assert post_json(conn, "#{room}/knocks", host)["avatars"] == %{guest => stored["avatarId"]}
+
+    # A new avatar replaces the old one and has a new ID.
+    again = put_avatar(conn, room, secret, cipher)
+    assert again["avatarId"] != stored["avatarId"]
+    assert Relay.AvatarStore.used_bytes() == 4096
+
+    # The guest takes it back.
+    assert post_json(conn, "#{room}/avatar/remove", %{"participantSecret" => secret})["removed"] == true
+    assert Relay.AvatarStore.used_bytes() == 0
+    assert post_json(conn, "#{room}/knocks", host)["avatars"] == %{}
+  end
+
+  test "the avatar of a guest goes with the guest and with the room" do
+    conn = build_conn()
+    {created, guest, secret} = room_with_guest(conn)
+    room = "/api/rooms/#{created["roomId"]}"
+    host = %{"hostSecret" => created["hostSecret"]}
+
+    assert put_avatar(conn, room, secret, "cipher")["stored"] == true
+    assert Relay.AvatarStore.used_bytes() == 6
+    assert post_json(conn, "#{room}/remove", Map.put(host, "participantId", guest))["removed"] == true
+    assert Relay.AvatarStore.used_bytes() == 0
+
+    {created, _guest, secret} = room_with_guest(conn)
+    room = "/api/rooms/#{created["roomId"]}"
+    assert put_avatar(conn, room, secret, "cipher")["stored"] == true
+    assert post_json(conn, "#{room}/close", %{"hostSecret" => created["hostSecret"]})["closed"] == true
+    assert Relay.AvatarStore.used_bytes() == 0
+  end
+
+  test "an avatar over the budget of the relay gets 507, and one over the size limit gets 413" do
+    conn = build_conn()
+    {created, _guest, secret} = room_with_guest(conn)
+    room = "/api/rooms/#{created["roomId"]}"
+    Application.put_env(:relay, :avatar_budget_bytes, 8)
+    on_exit(fn -> Application.delete_env(:relay, :avatar_budget_bytes) end)
+
+    assert put_avatar(conn, room, secret, "123456789").status == 507
+    assert Relay.AvatarStore.used_bytes() == 0
+    assert put_avatar(conn, room, secret, "12345678")["stored"] == true
+
+    assert Relay.AvatarStore.put(:binary.copy(<<0>>, Relay.AvatarStore.max_bytes() + 1)) == {:error, :avatar_too_large}
+    assert Relay.AvatarStore.put("") == {:error, :avatar_too_large}
+  end
+
+  test "an avatar that the host did not take goes after the TTL" do
+    refute Relay.AvatarStore.expired?(0, Relay.AvatarStore.ttl_ms() - 1)
+    assert Relay.AvatarStore.expired?(0, Relay.AvatarStore.ttl_ms())
+
+    conn = build_conn()
+    {created, _guest, secret} = room_with_guest(conn)
+    room = "/api/rooms/#{created["roomId"]}"
+    assert put_avatar(conn, room, secret, "cipher")["stored"] == true
+
+    # The sweep keeps an avatar that is not old.
+    [{pid, _}] = Registry.lookup(Relay.Registry, created["roomId"])
+    send(pid, :sweep_avatars)
+    assert map_size(post_json(conn, "#{room}/knocks", %{"hostSecret" => created["hostSecret"]})["avatars"]) == 1
+
+    # It drops one that is older than the TTL.
+    :sys.replace_state(pid, fn state ->
+      update_in(state.participants, fn participants ->
+        Map.new(participants, fn
+          {id, %{avatar: %{} = avatar} = participant} -> {id, %{participant | avatar: %{avatar | stored_at: 0}}}
+          other -> other
+        end)
+      end)
+    end)
+
+    send(pid, :sweep_avatars)
+    assert post_json(conn, "#{room}/knocks", %{"hostSecret" => created["hostSecret"]})["avatars"] == %{}
+    assert Relay.AvatarStore.used_bytes() == 0
   end
 
   test "a join request with the invite link needs the link secret" do
@@ -187,7 +284,7 @@ defmodule RelayWeb.RoomControllerTest do
     assert wait.(xiu).status == 403
     assert wait.(mio).status == 403
 
-    assert post_json(conn, "#{room}/knocks", host) == %{"knocks" => [], "guests" => []}
+    assert post_json(conn, "#{room}/knocks", host) == %{"knocks" => [], "guests" => [], "avatars" => %{}}
   end
 
   test "the host closes the room, and the room and its code are gone" do
@@ -204,6 +301,38 @@ defmodule RelayWeb.RoomControllerTest do
     # The supervisor does not start the closed room again.
     Process.sleep(50)
     assert post_json(conn, "#{room}/knocks", %{"hostSecret" => created["hostSecret"]}).status == 404
+  end
+
+  # A room with one accepted guest: the reply of the room, the guest ID, and the participant secret of the guest.
+  defp room_with_guest(conn) do
+    created = post_json(conn, "/api/rooms", %{"name" => "host"})
+    knocked = post_json(conn, "/api/rooms/#{created["roomId"]}/knock", %{"name" => "guest", "linkSecret" => created["linkSecret"]})
+
+    approved =
+      post_json(conn, "/api/rooms/#{created["roomId"]}/approve", %{
+        "hostSecret" => created["hostSecret"],
+        "participantId" => knocked["participantId"]
+      })
+
+    # The room and its avatar bytes go at the end of the test, so each test starts with a count of 0.
+    on_exit(fn -> Relay.RoomServer.close(created["roomId"], created["hostSecret"]) end)
+    {created, knocked["participantId"], approved["participantSecret"]}
+  end
+
+  defp put_avatar(conn, room, secret, bytes) do
+    conn =
+      conn
+      |> put_req_header("content-type", "application/octet-stream")
+      |> put_req_header("x-participant-secret", secret)
+      |> post("#{room}/avatar", bytes)
+
+    if conn.status in 200..299, do: Jason.decode!(conn.resp_body), else: conn
+  end
+
+  defp post_raw(conn, path, body) do
+    conn
+    |> put_req_header("content-type", "application/json")
+    |> post(path, Jason.encode!(body))
   end
 
   defp post_json(conn, path, body) do

@@ -3,6 +3,7 @@ defmodule Relay.RoomServer do
   # A room that its host closed stays closed. A room that stopped with an error starts again.
   use GenServer, restart: :transient
 
+  alias Relay.AvatarStore
   alias Relay.Fanout
 
   def start_link(opts) do
@@ -96,8 +97,19 @@ defmodule Relay.RoomServer do
     call(room_id, {:fanout_preview, host_secret, from_id, bytes})
   end
 
+  # A guest gives its sealed avatar. The participant secret names the guest.
   def put_avatar(room_id, secret, bytes) when is_binary(bytes) do
     call(room_id, {:put_avatar, secret, bytes})
+  end
+
+  # A guest takes its avatar back.
+  def remove_avatar(room_id, secret) do
+    call(room_id, {:remove_avatar, secret})
+  end
+
+  # The host has the avatar of a guest, so the relay drops the bytes.
+  def avatar_done(room_id, host_secret, participant_id, avatar_id) do
+    call(room_id, {:avatar_done, host_secret, participant_id, avatar_id})
   end
 
   def wait(room_id, participant_id, wait_secret) do
@@ -108,8 +120,8 @@ defmodule Relay.RoomServer do
     call(room_id, {:put_wrap, host_secret, participant_id, wrapped})
   end
 
-  def get_avatar(room_id, host_secret) do
-    call(room_id, {:get_avatar, host_secret})
+  def get_avatar(room_id, host_secret, participant_id) do
+    call(room_id, {:get_avatar, host_secret, participant_id})
   end
 
   # A guest leaves the room, or takes back a join request. The wait secret names the guest.
@@ -137,7 +149,8 @@ defmodule Relay.RoomServer do
       status: :approved,
       secret: Keyword.fetch!(opts, :host_participant_secret),
       wait_secret: nil,
-      wrapped_key: nil
+      wrapped_key: nil,
+      avatar: nil
     }
 
     code = Keyword.get(opts, :room_code)
@@ -157,8 +170,7 @@ defmodule Relay.RoomServer do
            channel_refs: %{},
            link_secret_hash: Keyword.fetch!(opts, :link_secret_hash),
            room_code: code,
-           host_public_key: Keyword.get(opts, :host_public_key),
-           avatar: nil
+           host_public_key: Keyword.get(opts, :host_public_key)
          }}
     end
   end
@@ -206,7 +218,13 @@ defmodule Relay.RoomServer do
       guests =
         for {id, %{role: :guest, status: :approved}} <- state.participants, do: id
 
-      {:reply, {:ok, %{"knocks" => knocks, "guests" => guests}}, state}
+      # The avatar that each guest shares. The host takes one that it does not have.
+      avatars =
+        for {id, %{role: :guest, status: :approved, avatar: %{id: avatar_id}}} <- state.participants,
+            into: %{},
+            do: {id, avatar_id}
+
+      {:reply, {:ok, %{"knocks" => knocks, "guests" => guests, "avatars" => avatars}}, state}
     end
   end
 
@@ -335,23 +353,64 @@ defmodule Relay.RoomServer do
 
   def handle_call({:put_avatar, secret, bytes}, _from, state) do
     case find_by_secret(state, secret) do
-      {_id, %{status: :approved}} ->
-        {:reply, {:ok, %{"stored" => true}}, %{state | avatar: Relay.Collab.put_avatar(bytes)}}
+      {id, %{role: :guest, status: :approved} = participant} ->
+        # The new avatar replaces the old one, so the old bytes go first.
+        AvatarStore.delete(participant.avatar && participant.avatar.blob)
+        state = put_in(state, [:participants, id, :avatar], nil)
+
+        case AvatarStore.put(bytes) do
+          {:ok, blob} ->
+            avatar = %{id: random_id(), blob: blob, stored_at: System.system_time(:millisecond)}
+            Process.send_after(self(), :sweep_avatars, AvatarStore.ttl_ms() + 1000)
+            {:reply, {:ok, %{"stored" => true, "avatarId" => avatar.id}}, put_in(state, [:participants, id, :avatar], avatar)}
+
+          {:error, reason} ->
+            {:reply, {:error, reason}, state}
+        end
 
       _ ->
         {:reply, {:error, :not_approved}, state}
     end
   end
 
-  def handle_call({:get_avatar, host_secret}, _from, state) do
+  def handle_call({:remove_avatar, secret}, _from, state) do
+    case find_by_secret(state, secret) do
+      {id, %{role: :guest} = participant} ->
+        AvatarStore.delete(participant.avatar && participant.avatar.blob)
+        {:reply, {:ok, %{"removed" => true}}, put_in(state, [:participants, id, :avatar], nil)}
+
+      _ ->
+        {:reply, {:error, :not_approved}, state}
+    end
+  end
+
+  def handle_call({:get_avatar, host_secret, participant_id}, _from, state) do
     cond do
       host_secret != state.host_secret ->
         {:reply, {:error, :forbidden}, state}
 
       true ->
-        case Relay.Collab.avatar_bytes(state.avatar) do
-          nil -> {:reply, {:error, :not_found}, %{state | avatar: nil}}
-          bytes -> {:reply, {:ok, %{"bytes" => Base.encode64(bytes)}}, state}
+        case state.participants[participant_id] do
+          %{avatar: %{blob: blob}} when blob != nil -> {:reply, {:ok, {:bytes, AvatarStore.bytes(blob)}}, state}
+          _ -> {:reply, {:error, :not_found}, state}
+        end
+    end
+  end
+
+  def handle_call({:avatar_done, host_secret, participant_id, avatar_id}, _from, state) do
+    cond do
+      host_secret != state.host_secret ->
+        {:reply, {:error, :forbidden}, state}
+
+      true ->
+        case state.participants[participant_id] do
+          # The guest still shares this avatar. Only the bytes go.
+          %{avatar: %{id: ^avatar_id, blob: blob} = avatar} ->
+            AvatarStore.delete(blob)
+            {:reply, {:ok, %{"done" => true}}, put_in(state, [:participants, participant_id, :avatar], %{avatar | blob: nil})}
+
+          _ ->
+            {:reply, {:error, :not_found}, state}
         end
     end
   end
@@ -387,9 +446,31 @@ defmodule Relay.RoomServer do
 
   def handle_info({:ex_webrtc, _pc, _message}, state), do: {:noreply, state}
 
+  # An avatar that the host did not take in the TTL goes. The guest does not share it any more.
+  def handle_info(:sweep_avatars, state) do
+    now = System.system_time(:millisecond)
+
+    participants =
+      Map.new(state.participants, fn
+        {id, %{avatar: %{blob: blob, stored_at: stored_at}} = participant} when blob != nil ->
+          if AvatarStore.expired?(stored_at, now) do
+            AvatarStore.delete(blob)
+            {id, %{participant | avatar: nil}}
+          else
+            {id, participant}
+          end
+
+        other ->
+          other
+      end)
+
+    {:noreply, %{state | participants: participants}}
+  end
+
   @impl true
   def terminate(_reason, state) do
     Enum.each(state.pcs, fn {_id, pc} -> close_pc(pc) end)
+    Enum.each(state.participants, fn {_id, participant} -> drop_avatar(participant) end)
   end
 
   defp call(room_id, message) do
@@ -408,6 +489,7 @@ defmodule Relay.RoomServer do
   # The participant, its pose connection, and its channel leave the room.
   defp drop_participant(state, id) do
     close_pc(state.pcs[id])
+    drop_avatar(state.participants[id])
 
     %{
       state
@@ -416,6 +498,9 @@ defmodule Relay.RoomServer do
         channel_refs: Map.reject(state.channel_refs, fn {_ref, owner} -> owner == id end)
     }
   end
+
+  defp drop_avatar(%{avatar: %{blob: blob}}), do: AvatarStore.delete(blob)
+  defp drop_avatar(_participant), do: :ok
 
   defp close_pc(nil), do: :ok
 
@@ -444,7 +529,8 @@ defmodule Relay.RoomServer do
       knocked_at: System.system_time(:millisecond),
       public_key: public_key,
       wait_secret: random_id(),
-      wrapped_key: nil
+      wrapped_key: nil,
+      avatar: nil
     }
 
     state = put_in(state, [:participants, id], participant)

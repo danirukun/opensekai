@@ -20,12 +20,9 @@ defmodule Relay.CollabTest do
     assert Relay.Collab.public_key("nope") == :error
   end
 
-  test "the link secret is stored as a hash and the avatar stays in memory" do
+  test "the link secret is stored as a hash" do
     hash = Relay.Collab.hash_secret("secret")
     assert hash == :crypto.hash(:sha256, "secret")
     assert hash != "secret"
-    blob = Relay.Collab.put_avatar("cipher")
-    assert Relay.Collab.avatar_bytes(blob) == "cipher"
-    assert Relay.Collab.avatar_bytes(nil) == nil
   end
 end

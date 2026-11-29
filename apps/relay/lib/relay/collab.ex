@@ -38,9 +38,4 @@ defmodule Relay.Collab do
   end
 
   def public_key(_), do: :error
-
-  def put_avatar(bytes) when is_binary(bytes), do: %{bytes: bytes}
-
-  def avatar_bytes(%{bytes: bytes}) when is_binary(bytes), do: bytes
-  def avatar_bytes(_blob), do: nil
 end

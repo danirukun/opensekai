@@ -75,7 +75,7 @@ The operator already knows this model from games such as Minecraft. One person h
 
 ### What the panel does not show yet
 
-- Avatar sharing. The relay stores the ciphertext, but the desktop app does not send or read it. A control that does nothing is worse than no control.
+- Avatar sharing. The relay stores the ciphertext, but the desktop app does not send or read it. A control that does nothing is worse than no control. The section "Avatar transfer" adds the path and the control.
 
 ### Other findings of that QA run
 
@@ -144,3 +144,29 @@ The owner found that no side could disconnect. A guest that was in a room stayed
 - The character that the host shares can be one that a guest drives. Then that guest gets its own motion back. The Character control is the tool against that.
 
 **Debug part.** For the test phase, the panel shows what the pose channel does: who this app is in the room, and the counts of poses sent and received. The host process counts them in the `pose` command, where the poses are sealed and sent, so a pose that the channel did not accept shows as dropped and not as sent.
+
+## Avatar transfer (2026-11-29)
+
+After Accept, the host got the motion of the guest, but no character moved: the host had to select the guest source on a model that it already had. The issue wants the guest to share its loaded avatar, and the host to see that avatar move.
+
+**Guest side.**
+
+- **Share my avatar** is a consent apart from **Send my motion**. One **Remember** stores the two. The shared model is the model of the character that the Character control names, because that is the character whose motion goes out.
+- Under the control, the panel shows the name of the model, its author, and two license facts from the VRM meta: who can use the avatar, and whether the license allows redistribution. A VRM 0 file and a VRM 1 file name these facts differently, so one pure function reads the two shapes. The license does not stop the share (ADR 0001). The panel also says that a person who can show a model can copy it.
+- An invite link from the OS starts the join request at once (R33). A stored avatar consent with such a link would send a model file to the host of a room that the guest did not select in the app. Thus that join starts with **Share my avatar** clear.
+- The host process reads the stored file, seals it, and sends it. The file does not go through the window. The seal uses a key that comes from the room key, with the participant ID as associated data, so the relay cannot give the blob of one guest as the blob of another guest.
+
+**Relay.**
+
+- The old routes kept one avatar for a room, as base64 in JSON. A room has 3 guests at most, and a model is 10 MB to 50 MB. The routes now take and give raw bytes, and the room keeps one blob for each guest.
+- The relay has 512 MB of memory. A blob stays only until the host says that it has the model, and for 10 minutes at most. One budget counts the blobs of all rooms. Without it, a person could fill the memory of the relay with rooms and blobs, and each room would end.
+- ADR 0001 puts the blobs in object storage with a TTL. The relay code has one store module for the blobs, so that move changes one module. It needs a bucket and its keys, so it is not in this change.
+
+**Host side.**
+
+- The host reads the guest list each 2 s. The list now names the avatar of each guest. The host process downloads a new blob, opens it, and checks the bytes with the checks of a VRM import. The model is from another person, so no check is left out.
+- The model is a memory asset. It has no file in the library and it is not in the asset list of the operator API. The loopback service gives its bytes only to a renderer, and tells the client not to store them. The operator token of the MCP server cannot read them. This is deterrence, as the ADR says: a person who can show a model can copy it.
+- The host adds one character with the name of the guest at the next free place, and links the source of the guest to its body, face, and fingers. Thus Accept, then the avatar, gives a character that moves, with no step by hand.
+- When the guest leaves, is removed, or takes the avatar back, the character and the bytes go. **Save Show** leaves out a character that uses a memory asset, because a show is a file.
+
+**Not in this change.** The avatar of the host on the guest side (the issue has it as a later step). Object storage. A progress value for the transfer. The avatar of one guest on the side of another guest.

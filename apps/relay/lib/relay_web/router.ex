@@ -23,6 +23,8 @@ defmodule RelayWeb.Router do
     post "/rooms/:id/fanout", RoomController, :fanout
     post "/rooms/:id/avatar", RoomController, :avatar_put
     post "/rooms/:id/avatar/read", RoomController, :avatar_get
+    post "/rooms/:id/avatar/done", RoomController, :avatar_done
+    post "/rooms/:id/avatar/remove", RoomController, :avatar_remove
     get "/runtime", RoomController, :runtime
   end
 end

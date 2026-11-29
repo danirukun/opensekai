@@ -84,21 +84,55 @@ defmodule RelayWeb.RoomController do
 
   def wrap(conn, _params), do: error(conn, 403, :forbidden)
 
-  def avatar_put(conn, %{"id" => id, "participantSecret" => secret, "bytes" => bytes})
-      when is_binary(bytes) do
-    case Base.decode64(bytes) do
-      {:ok, raw} -> reply(conn, Relay.RoomServer.put_avatar(id, secret, raw))
-      :error -> error(conn, 400, :bad_avatar)
+  # The body is the sealed avatar as raw bytes. The participant secret is in a header, because the body is not JSON.
+  def avatar_put(conn, %{"id" => id}) do
+    with [secret] <- get_req_header(conn, "x-participant-secret"),
+         {:ok, bytes, conn} <- read_avatar(conn, []) do
+      reply(conn, Relay.RoomServer.put_avatar(id, secret, bytes))
+    else
+      {:too_large, conn} -> error(conn, 413, :avatar_too_large)
+      {:error, conn} -> error(conn, 400, :bad_avatar)
+      _ -> error(conn, 403, :not_approved)
     end
   end
 
-  def avatar_put(conn, _params), do: error(conn, 400, :bad_avatar)
-
-  def avatar_get(conn, %{"id" => id, "hostSecret" => secret}) do
-    reply(conn, Relay.RoomServer.get_avatar(id, secret))
+  def avatar_get(conn, %{"id" => id, "hostSecret" => secret, "participantId" => participant_id})
+      when is_binary(participant_id) do
+    reply(conn, Relay.RoomServer.get_avatar(id, secret, participant_id))
   end
 
   def avatar_get(conn, _params), do: error(conn, 403, :forbidden)
+
+  def avatar_done(conn, %{"id" => id, "hostSecret" => secret, "participantId" => participant_id, "avatarId" => avatar_id})
+      when is_binary(participant_id) and is_binary(avatar_id) do
+    reply(conn, Relay.RoomServer.avatar_done(id, secret, participant_id, avatar_id))
+  end
+
+  def avatar_done(conn, _params), do: error(conn, 403, :forbidden)
+
+  def avatar_remove(conn, %{"id" => id, "participantSecret" => secret}) do
+    reply(conn, Relay.RoomServer.remove_avatar(id, secret))
+  end
+
+  def avatar_remove(conn, _params), do: error(conn, 403, :not_approved)
+
+  # Reads the body in parts and stops at the size limit, so a large body does not fill the memory.
+  defp read_avatar(conn, parts) do
+    limit = Relay.AvatarStore.max_bytes()
+
+    case read_body(conn, length: 1_000_000, read_length: 1_000_000, read_timeout: 30_000) do
+      {:ok, part, conn} ->
+        bytes = IO.iodata_to_binary(Enum.reverse([part | parts]))
+        if byte_size(bytes) > limit, do: {:too_large, conn}, else: {:ok, bytes, conn}
+
+      {:more, part, conn} ->
+        parts = [part | parts]
+        if IO.iodata_length(parts) > limit, do: {:too_large, conn}, else: read_avatar(conn, parts)
+
+      {:error, _reason} ->
+        {:error, conn}
+    end
+  end
 
   def leave(conn, %{"id" => id, "participantId" => participant_id, "waitSecret" => wait_secret})
       when is_binary(participant_id) and is_binary(wait_secret) do
@@ -127,6 +161,13 @@ defmodule RelayWeb.RoomController do
 
   defp reply(conn, {:ok, body}) when is_map(body), do: json(conn, body)
 
+  defp reply(conn, {:ok, {:bytes, bytes}}) do
+    conn
+    |> put_resp_content_type("application/octet-stream")
+    |> put_resp_header("cache-control", "no-store")
+    |> send_resp(200, bytes)
+  end
+
   defp reply(conn, {:ok, list}) when is_list(list) do
     json(conn, %{
       "deliveries" =>
@@ -142,6 +183,8 @@ defmodule RelayWeb.RoomController do
   defp reply(conn, {:error, :not_approved}), do: error(conn, 403, :not_approved)
   defp reply(conn, {:error, :forbidden}), do: error(conn, 403, :forbidden)
   defp reply(conn, {:error, :room_full}), do: error(conn, 409, :room_full)
+  defp reply(conn, {:error, :avatar_too_large}), do: error(conn, 413, :avatar_too_large)
+  defp reply(conn, {:error, :relay_full}), do: error(conn, 507, :relay_full)
   defp reply(conn, {:error, :livekit_unconfigured}), do: error(conn, 503, :livekit_unconfigured)
   defp reply(conn, {:error, :livekit_cloud_refused}), do: error(conn, 403, :livekit_cloud_refused)
   defp reply(conn, {:error, reason}) do
