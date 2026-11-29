@@ -61,7 +61,7 @@ pub async fn exchange_frames(base: &str, frames: &[Vec<u8>], gap: std::time::Dur
         .create_with_key("host", &b64(&host_id.public_bytes()))
         .await?;
     let knocked = http
-        .knock_with_key(&room.room_id, "guest", &b64(&guest_id.public_bytes()))
+        .knock_with_key(&room, "guest", &b64(&guest_id.public_bytes()))
         .await?;
     let guest_participant = knocked
         .get("participantId")

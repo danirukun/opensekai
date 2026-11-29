@@ -54,7 +54,7 @@ async fn session(http: &Http, hz: u32, seconds: u64) -> Result<Value, String> {
     let room = http.create("host").await?;
     let mut guests = Vec::new();
     for index in 1..4 {
-        let knocked = http.knock(&room.room_id, &format!("guest-{index}")).await?;
+        let knocked = http.knock(&room, &format!("guest-{index}")).await?;
         let id = knocked
             .get("participantId")
             .and_then(|v| v.as_str())

@@ -15,11 +15,14 @@ defmodule Relay.RoomServer do
     if room_code != nil and not Relay.Collab.room_code_ok?(room_code) do
       {:error, :bad_room_code}
     else
-      create_room(host_name, room_code, host_public_key)
+      create_room(host_name, room_code || Relay.Collab.room_code(), host_public_key, 8)
     end
   end
 
-  defp create_room(host_name, room_code, host_public_key) do
+  # A room code names one room. When another room has the code, the relay makes a new code.
+  defp create_room(_host_name, _room_code, _host_public_key, 0), do: {:error, :room_code_taken}
+
+  defp create_room(host_name, room_code, host_public_key, tries) do
     id = random_id()
     host_secret = random_id()
     host_id = random_id()
@@ -51,13 +54,25 @@ defmodule Relay.RoomServer do
            "roomCode" => room_code
          }}
 
+      {:error, {:shutdown, :room_code_taken}} ->
+        create_room(host_name, Relay.Collab.room_code(), host_public_key, tries - 1)
+
       other ->
         other
     end
   end
 
-  def knock(room_id, name, public_key \\ nil) when is_binary(name) do
-    call(room_id, {:knock, name, public_key})
+  # A join request with the invite link: the room ID and the link secret.
+  def knock(room_id, name, public_key \\ nil, link_secret \\ nil) when is_binary(name) do
+    call(room_id, {:knock, name, public_key, {:link, link_secret}})
+  end
+
+  # A join request with the room code. The code has no secret, so the host approval is the only gate.
+  def knock_by_code(code, name, public_key \\ nil) when is_binary(code) and is_binary(name) do
+    case Registry.lookup(Relay.Registry, {:code, code}) do
+      [{pid, _}] -> GenServer.call(pid, {:knock, name, public_key, :code})
+      [] -> {:error, :not_found}
+    end
   end
 
   def knocks(room_id, host_secret) do
@@ -109,48 +124,42 @@ defmodule Relay.RoomServer do
       wrapped_key: nil
     }
 
-    {:ok,
-     %{
-       id: Keyword.fetch!(opts, :id),
-       host_secret: Keyword.fetch!(opts, :host_secret),
-       participants: %{Keyword.fetch!(opts, :host_id) => host},
-       pcs: %{},
-       channel_refs: %{},
-       link_secret_hash: Keyword.fetch!(opts, :link_secret_hash),
-       room_code: Keyword.get(opts, :room_code),
-       host_public_key: Keyword.get(opts, :host_public_key),
-       avatar: nil
-     }}
+    code = Keyword.get(opts, :room_code)
+
+    # The code names the room in the registry, so a guest can find the room with the code only.
+    case code && Registry.register(Relay.Registry, {:code, code}, nil) do
+      {:error, _taken} ->
+        {:stop, {:shutdown, :room_code_taken}}
+
+      _registered ->
+        {:ok,
+         %{
+           id: Keyword.fetch!(opts, :id),
+           host_secret: Keyword.fetch!(opts, :host_secret),
+           participants: %{Keyword.fetch!(opts, :host_id) => host},
+           pcs: %{},
+           channel_refs: %{},
+           link_secret_hash: Keyword.fetch!(opts, :link_secret_hash),
+           room_code: code,
+           host_public_key: Keyword.get(opts, :host_public_key),
+           avatar: nil
+         }}
+    end
   end
 
   @impl true
-  def handle_call({:knock, name, public_key}, _from, state) do
-    if map_size(state.participants) >= Fanout.room_cap() do
-      {:reply, {:error, :room_full}, state}
-    else
-      id = random_id()
+  def handle_call({:knock, name, public_key, proof}, _from, state) do
+    cond do
+      not proof_ok?(proof, state) ->
+        {:reply, {:error, :forbidden}, state}
 
-      participant = %{
-        name: name,
-        role: :guest,
-        status: :pending,
-        secret: nil,
-        knocked_at: System.system_time(:millisecond),
-        public_key: public_key,
-        wait_secret: random_id(),
-        wrapped_key: nil
-      }
+      # A request that ended does not hold a place in the room.
+      Enum.count(state.participants, fn {_id, participant} -> not expired_knock?(participant) end) >=
+          Fanout.room_cap() ->
+        {:reply, {:error, :room_full}, state}
 
-      state = put_in(state, [:participants, id], participant)
-
-      reply = %{
-        "participantId" => id,
-        "status" => "pending",
-        "hostPublicKey" => encode_key(state.host_public_key),
-        "waitSecret" => participant.wait_secret
-      }
-
-      {:reply, {:ok, reply}, state}
+      true ->
+        knock_reply(name, public_key, state)
     end
   end
 
@@ -339,6 +348,41 @@ defmodule Relay.RoomServer do
   end
 
   defp find_by_secret(_state, _secret), do: nil
+
+  defp proof_ok?(:code, _state), do: true
+
+  defp proof_ok?({:link, secret}, state) when is_binary(secret) do
+    Plug.Crypto.secure_compare(Relay.Collab.hash_secret(secret), state.link_secret_hash)
+  end
+
+  defp proof_ok?(_proof, _state), do: false
+
+  defp knock_reply(name, public_key, state) do
+    id = random_id()
+
+    participant = %{
+      name: name,
+      role: :guest,
+      status: :pending,
+      secret: nil,
+      knocked_at: System.system_time(:millisecond),
+      public_key: public_key,
+      wait_secret: random_id(),
+      wrapped_key: nil
+    }
+
+    state = put_in(state, [:participants, id], participant)
+
+    reply = %{
+      "roomId" => state.id,
+      "participantId" => id,
+      "status" => "pending",
+      "hostPublicKey" => encode_key(state.host_public_key),
+      "waitSecret" => participant.wait_secret
+    }
+
+    {:reply, {:ok, reply}, state}
+  end
 
   defp random_id do
     :crypto.strong_rand_bytes(16) |> Base.url_encode64(padding: false)

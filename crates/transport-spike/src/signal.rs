@@ -2,6 +2,8 @@ use serde_json::{json, Value};
 
 pub struct RoomCreds {
     pub room_id: String,
+    /// The secret of the invite link. A join request by room ID must send it.
+    pub link_secret: String,
     pub host_secret: String,
     #[allow(dead_code)]
     pub participant_id: String,
@@ -33,6 +35,7 @@ impl Http {
             .await?;
         Ok(RoomCreds {
             room_id: text(&body, "roomId")?,
+            link_secret: text(&body, "linkSecret")?,
             host_secret: text(&body, "hostSecret")?,
             participant_id: text(&body, "participantId")?,
             participant_secret: text(&body, "participantSecret")?,
@@ -43,24 +46,25 @@ impl Http {
         let body = self.post("/api/rooms", json!({"name": name})).await?;
         Ok(RoomCreds {
             room_id: text(&body, "roomId")?,
+            link_secret: text(&body, "linkSecret")?,
             host_secret: text(&body, "hostSecret")?,
             participant_id: text(&body, "participantId")?,
             participant_secret: text(&body, "participantSecret")?,
         })
     }
 
-    pub async fn knock_with_key(&self, room_id: &str, name: &str, public_key: &str) -> Result<Value, String> {
+    pub async fn knock_with_key(&self, room: &RoomCreds, name: &str, public_key: &str) -> Result<Value, String> {
         self.post(
-            &format!("/api/rooms/{room_id}/knock"),
-            json!({"name": name, "publicKey": public_key}),
+            &format!("/api/rooms/{}/knock", room.room_id),
+            json!({"name": name, "publicKey": public_key, "linkSecret": room.link_secret}),
         )
         .await
     }
 
-    pub async fn knock(&self, room_id: &str, name: &str) -> Result<Value, String> {
+    pub async fn knock(&self, room: &RoomCreds, name: &str) -> Result<Value, String> {
         self.post(
-            &format!("/api/rooms/{room_id}/knock"),
-            json!({"name": name}),
+            &format!("/api/rooms/{}/knock", room.room_id),
+            json!({"name": name, "linkSecret": room.link_secret}),
         )
         .await
     }

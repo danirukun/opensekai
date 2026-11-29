@@ -17,12 +17,27 @@ defmodule RelayWeb.RoomController do
 
   def knock(conn, %{"id" => id, "name" => name} = params) do
     case Relay.Collab.public_key(Map.get(params, "publicKey")) do
-      {:ok, key} -> reply(conn, Relay.RoomServer.knock(id, name, key))
+      {:ok, key} -> reply(conn, Relay.RoomServer.knock(id, name, key, Map.get(params, "linkSecret")))
       :error -> error(conn, 400, :bad_public_key)
     end
   end
 
   def knock(conn, _params), do: error(conn, 400, :bad_request)
+
+  def knock_code(conn, %{"code" => code, "name" => name} = params)
+      when is_binary(code) and is_binary(name) do
+    code = String.upcase(code)
+
+    with true <- Relay.Collab.room_code_ok?(code),
+         {:ok, key} <- Relay.Collab.public_key(Map.get(params, "publicKey")) do
+      reply(conn, Relay.RoomServer.knock_by_code(code, name, key))
+    else
+      false -> error(conn, 404, :not_found)
+      :error -> error(conn, 400, :bad_public_key)
+    end
+  end
+
+  def knock_code(conn, _params), do: error(conn, 400, :bad_request)
 
   def knocks(conn, %{"id" => id, "hostSecret" => secret}) do
     reply(conn, Relay.RoomServer.knocks(id, secret))

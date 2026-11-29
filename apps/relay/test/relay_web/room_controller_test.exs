@@ -12,7 +12,7 @@ defmodule RelayWeb.RoomControllerTest do
     assert created["participantSecret"]
     refute Map.has_key?(created, "poseKey")
 
-    knocked = post_json(conn, "/api/rooms/#{created["roomId"]}/knock", %{"name" => "guest"})
+    knocked = post_json(conn, "/api/rooms/#{created["roomId"]}/knock", %{"name" => "guest", "linkSecret" => created["linkSecret"]})
     assert knocked["status"] == "pending"
     refute Map.has_key?(knocked, "participantSecret")
 
@@ -44,7 +44,7 @@ defmodule RelayWeb.RoomControllerTest do
     conn = build_conn()
     created = post_json(conn, "/api/rooms", %{"name" => "host"})
 
-    knocked = post_json(conn, "/api/rooms/#{created["roomId"]}/knock", %{"name" => "guest"})
+    knocked = post_json(conn, "/api/rooms/#{created["roomId"]}/knock", %{"name" => "guest", "linkSecret" => created["linkSecret"]})
 
     approved =
       post_json(conn, "/api/rooms/#{created["roomId"]}/approve", %{
@@ -81,7 +81,7 @@ defmodule RelayWeb.RoomControllerTest do
   test "an avatar stays until the room is gone and a guest can wait for approval" do
     conn = build_conn()
     created = post_json(conn, "/api/rooms", %{"name" => "host"})
-    knocked = post_json(conn, "/api/rooms/#{created["roomId"]}/knock", %{"name" => "guest"})
+    knocked = post_json(conn, "/api/rooms/#{created["roomId"]}/knock", %{"name" => "guest", "linkSecret" => created["linkSecret"]})
     waiting = post_json(conn, "/api/rooms/#{created["roomId"]}/wait", %{
       "participantId" => knocked["participantId"],
       "waitSecret" => knocked["waitSecret"]
@@ -105,6 +105,52 @@ defmodule RelayWeb.RoomControllerTest do
     assert stored["stored"] == true
     read = post_json(conn, "/api/rooms/#{created["roomId"]}/avatar/read", %{"hostSecret" => created["hostSecret"]})
     assert Base.decode64!(read["bytes"]) == "cipher"
+  end
+
+  test "a join request with the invite link needs the link secret" do
+    conn = build_conn()
+    created = post_json(conn, "/api/rooms", %{"name" => "host"})
+    room = "/api/rooms/#{created["roomId"]}/knock"
+
+    assert post_json(conn, room, %{"name" => "guest"}).status == 403
+    assert post_json(conn, room, %{"name" => "guest", "linkSecret" => String.duplicate("0", 32)}).status == 403
+
+    knocked = post_json(conn, room, %{"name" => "guest", "linkSecret" => created["linkSecret"]})
+    assert knocked["status"] == "pending"
+    assert knocked["roomId"] == created["roomId"]
+  end
+
+  test "a join request with the room code finds the room and waits for the host" do
+    conn = build_conn()
+    created = post_json(conn, "/api/rooms", %{"name" => "host", "roomCode" => "QA7Z"})
+    assert created["roomCode"] == "QA7Z"
+
+    # A person types the code, so the case does not matter.
+    knocked = post_json(conn, "/api/rooms/code/qa7z/knock", %{"name" => "guest"})
+    assert knocked["status"] == "pending"
+    assert knocked["roomId"] == created["roomId"]
+    refute Map.has_key?(knocked, "participantSecret")
+
+    listed = post_json(conn, "/api/rooms/#{created["roomId"]}/knocks", %{"hostSecret" => created["hostSecret"]})
+    assert Enum.map(listed["knocks"], & &1["participantId"]) == [knocked["participantId"]]
+
+    assert post_json(conn, "/api/rooms/code/ZZZ9/knock", %{"name" => "guest"}).status == 404
+    assert post_json(conn, "/api/rooms/code/toolong/knock", %{"name" => "guest"}).status == 404
+  end
+
+  test "each room has its own code" do
+    conn = build_conn()
+    first = post_json(conn, "/api/rooms", %{"name" => "host", "roomCode" => "DUPE"})
+    second = post_json(conn, "/api/rooms", %{"name" => "host", "roomCode" => "DUPE"})
+    none = post_json(conn, "/api/rooms", %{"name" => "host"})
+
+    assert first["roomCode"] == "DUPE"
+    assert Relay.Collab.room_code_ok?(second["roomCode"])
+    assert second["roomCode"] != "DUPE"
+    assert Relay.Collab.room_code_ok?(none["roomCode"])
+
+    knocked = post_json(conn, "/api/rooms/code/DUPE/knock", %{"name" => "guest"})
+    assert knocked["roomId"] == first["roomId"]
   end
 
   defp post_json(conn, path, body) do

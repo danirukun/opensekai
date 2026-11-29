@@ -15,6 +15,15 @@ defmodule Relay.Collab do
 
   def room_code_ok?(_), do: false
 
+  @room_code_alphabet ~c"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+  @doc "A random room code: 4 characters, A-Z and 0-9."
+  def room_code do
+    for <<byte <- :crypto.strong_rand_bytes(4)>>, into: "" do
+      <<Enum.at(@room_code_alphabet, rem(byte, length(@room_code_alphabet)))>>
+    end
+  end
+
   def hash_secret(secret) when is_binary(secret) do
     :crypto.hash(:sha256, secret)
   end
