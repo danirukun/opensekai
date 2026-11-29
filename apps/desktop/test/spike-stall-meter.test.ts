@@ -130,4 +130,25 @@ describe('spike stall meter', () => {
     expect(result.stages.parse?.maxBlockMs).toBeGreaterThanOrEqual(70);
     expect(result.stages.idle?.maxBlockMs ?? 0).toBeLessThan(70);
   });
+
+  it('flushes a pending trailing rAF gap on stop after a final-stage stall', () => {
+    let time = 0;
+    const meter = createStallMeter({
+      now: () => time,
+      requestFrame: () => 1,
+      cancelFrame: () => {},
+      scheduleTimer: () => 1,
+      clearTimer: () => {},
+    });
+
+    meter.start();
+    meter.beginStage('install');
+    time = 95;
+    meter.endStage('install');
+
+    const result = meter.stop();
+    expect(result.maxRafGapMs).toBe(95);
+    expect(result.rafGapsOver50Ms).toBe(1);
+    expect(result.stages.install?.maxBlockMs).toBeGreaterThanOrEqual(90);
+  });
 });

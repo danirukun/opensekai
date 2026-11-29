@@ -167,6 +167,10 @@ export function createStallMeter(clock: StallMeterClock = defaultClock()): Stall
     stop(): StallSummary {
       if (running) {
         const now = clock.now();
+        if (lastRafAt !== null) {
+          const trailingRafGap = Math.max(0, now - lastRafAt);
+          if (trailingRafGap > 0) rafGaps.push(trailingRafGap);
+        }
         const drift = Math.max(0, now - lastTimerAt - TIMER_INTERVAL_MS);
         if (drift >= LONG_BLOCK_RECORD_THRESHOLD_MS) {
           pushBlock(stageForTimerDrift(now), drift, now - startedAt);
