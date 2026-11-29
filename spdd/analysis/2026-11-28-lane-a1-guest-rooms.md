@@ -178,4 +178,10 @@ After Accept, the host got the motion of the guest, but no character moved: the 
 - The rest of the time is the network: about 15 s up and 30 s down for 92 MB in that run.
 - In the next run the host could not reach the relay for about 2 minutes: TCP connections from the Windows VM to the shared address of the relay timed out, while the dedicated address of the relay and other hosts answered. The Mac on the same network reached the shared address in that time. The cause is not known. The app opened a new TCP and TLS connection for each read of the room state, each 1 s to 2 s for each app, which a router or an edge can read as a flood. The app now uses one HTTP client and one open connection for the relay. A send or a take that fails starts again, 3 times at most, because a host that missed one read had no avatar and no second try.
 
+**The relay ran out of memory (2026-11-29).** The third transfer of the 92 MB model ended the relay: the kernel killed it at 381 MB.
+
+- The room process kept the bytes of an avatar after the host had the model. The state no longer named them, but a process that only passes poses does not run a full collection for a long time. The store counted the bytes as free. The room now hibernates after each call that drops bytes, which runs the collection at once. A test reads the binary data that the room process holds.
+- A host app that stopped without Stop hosting left its room on the relay until the next start of the relay, with those bytes. The relay now ends a room whose host did not read the join requests for 5 minutes. The host reads them each 2 s, so 5 minutes is a host that is gone, not a short network fault.
+- After the restart of the relay, the host of an open room gets "The relay closed the room. Start hosting again." (R39).
+
 **Not in this change.** The avatar of the host on the guest side (the issue has it as a later step). Object storage. A progress value for the transfer. The avatar of one guest on the side of another guest.

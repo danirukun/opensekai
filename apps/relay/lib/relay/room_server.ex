@@ -6,6 +6,13 @@ defmodule Relay.RoomServer do
   alias Relay.AvatarStore
   alias Relay.Fanout
 
+  # A room without a host has no use. The host reads the join requests each 2 s while it has the room.
+  # When no read came for this time, the host app is gone, and the room ends with its avatars and connections.
+  @host_ttl_ms 5 * 60 * 1000
+  @host_check_ms 60 * 1000
+
+  def host_ttl_ms, do: @host_ttl_ms
+
   def start_link(opts) do
     id = Keyword.fetch!(opts, :id)
     GenServer.start_link(__MODULE__, opts, name: via(id))
@@ -166,8 +173,11 @@ defmodule Relay.RoomServer do
         {:stop, {:shutdown, :room_code_taken}}
 
       _registered ->
+        Process.send_after(self(), :check_host, @host_check_ms)
+
         {:ok,
          %{
+           host_seen_at: System.monotonic_time(:millisecond),
            id: Keyword.fetch!(opts, :id),
            host_secret: Keyword.fetch!(opts, :host_secret),
            participants: %{Keyword.fetch!(opts, :host_id) => host},
@@ -229,6 +239,7 @@ defmodule Relay.RoomServer do
             into: %{},
             do: {id, avatar_id}
 
+      state = %{state | host_seen_at: System.monotonic_time(:millisecond)}
       {:reply, {:ok, %{"knocks" => knocks, "guests" => guests, "avatars" => avatars}}, state}
     end
   end
@@ -236,7 +247,7 @@ defmodule Relay.RoomServer do
   def handle_call({:leave, participant_id, wait_secret}, _from, state) do
     case state.participants do
       %{^participant_id => %{role: :guest, wait_secret: ^wait_secret}} ->
-        {:reply, {:ok, %{"left" => true}}, drop_participant(state, participant_id)}
+        {:reply, {:ok, %{"left" => true}}, drop_participant(state, participant_id), :hibernate}
 
       _ ->
         {:reply, {:error, :forbidden}, state}
@@ -249,7 +260,7 @@ defmodule Relay.RoomServer do
         {:reply, {:error, :forbidden}, state}
 
       match?(%{role: :guest}, state.participants[participant_id]) ->
-        {:reply, {:ok, %{"removed" => true}}, drop_participant(state, participant_id)}
+        {:reply, {:ok, %{"removed" => true}}, drop_participant(state, participant_id), :hibernate}
 
       true ->
         {:reply, {:error, :not_found}, state}
@@ -360,6 +371,9 @@ defmodule Relay.RoomServer do
     {:reply, match?({_id, %{role: :guest, status: :approved}}, find_by_secret(state, secret)), state}
   end
 
+  # The room drops the bytes of an avatar in the calls below. The state no longer names the bytes, but the
+  # process keeps them until its next full collection, which can be far away for a room that only passes
+  # poses. `:hibernate` runs that collection at once, so the memory is free when the store says that it is.
   def handle_call({:put_avatar, secret, blob}, _from, state) do
     case find_by_secret(state, secret) do
       {id, %{role: :guest, status: :approved} = participant} ->
@@ -367,7 +381,7 @@ defmodule Relay.RoomServer do
         AvatarStore.delete(participant.avatar && participant.avatar.blob)
         avatar = %{id: random_id(), blob: blob, stored_at: System.system_time(:millisecond)}
         Process.send_after(self(), :sweep_avatars, AvatarStore.ttl_ms() + 1000)
-        {:reply, {:ok, %{"stored" => true, "avatarId" => avatar.id}}, put_in(state, [:participants, id, :avatar], avatar)}
+        {:reply, {:ok, %{"stored" => true, "avatarId" => avatar.id}}, put_in(state, [:participants, id, :avatar], avatar), :hibernate}
 
       _ ->
         {:reply, {:error, :not_approved}, state}
@@ -378,7 +392,7 @@ defmodule Relay.RoomServer do
     case find_by_secret(state, secret) do
       {id, %{role: :guest} = participant} ->
         AvatarStore.delete(participant.avatar && participant.avatar.blob)
-        {:reply, {:ok, %{"removed" => true}}, put_in(state, [:participants, id, :avatar], nil)}
+        {:reply, {:ok, %{"removed" => true}}, put_in(state, [:participants, id, :avatar], nil), :hibernate}
 
       _ ->
         {:reply, {:error, :not_approved}, state}
@@ -408,7 +422,7 @@ defmodule Relay.RoomServer do
           # The guest still shares this avatar. Only the bytes go.
           %{avatar: %{id: ^avatar_id, blob: blob} = avatar} ->
             AvatarStore.delete(blob)
-            {:reply, {:ok, %{"done" => true}}, put_in(state, [:participants, participant_id, :avatar], %{avatar | blob: nil})}
+            {:reply, {:ok, %{"done" => true}}, put_in(state, [:participants, participant_id, :avatar], %{avatar | blob: nil}), :hibernate}
 
           _ ->
             {:reply, {:error, :not_found}, state}
@@ -465,7 +479,16 @@ defmodule Relay.RoomServer do
           other
       end)
 
-    {:noreply, %{state | participants: participants}}
+    {:noreply, %{state | participants: participants}, :hibernate}
+  end
+
+  def handle_info(:check_host, state) do
+    if System.monotonic_time(:millisecond) - state.host_seen_at >= @host_ttl_ms do
+      {:stop, :normal, state}
+    else
+      Process.send_after(self(), :check_host, @host_check_ms)
+      {:noreply, state}
+    end
   end
 
   @impl true

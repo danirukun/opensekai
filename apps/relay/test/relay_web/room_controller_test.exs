@@ -176,6 +176,50 @@ defmodule RelayWeb.RoomControllerTest do
     assert Relay.AvatarStore.put("") == {:error, :avatar_too_large}
   end
 
+  test "the room does not keep the bytes of an avatar that the host has" do
+    conn = build_conn()
+    {created, guest, secret} = room_with_guest(conn)
+    room = "/api/rooms/#{created["roomId"]}"
+    host = %{"hostSecret" => created["hostSecret"]}
+    [{pid, _}] = Registry.lookup(Relay.Registry, created["roomId"])
+    held = fn ->
+      {:binary, binaries} = Process.info(pid, :binary)
+      Enum.reduce(binaries, 0, fn {_id, size, _refs}, total -> total + size end)
+    end
+
+    stored = put_avatar(conn, room, secret, :crypto.strong_rand_bytes(4 * 1024 * 1024))
+    assert held.() >= 4 * 1024 * 1024
+    done = post_json(conn, "#{room}/avatar/done", Map.merge(host, %{"participantId" => guest, "avatarId" => stored["avatarId"]}))
+    assert done["done"] == true
+    # The room process has no more hold of the 4 MiB, not only the count of the store.
+    assert held.() < 1024 * 1024
+
+    put_avatar(conn, room, secret, :crypto.strong_rand_bytes(4 * 1024 * 1024))
+    assert post_json(conn, "#{room}/avatar/remove", %{"participantSecret" => secret})["removed"] == true
+    assert held.() < 1024 * 1024
+  end
+
+  test "a room that its host does not read any more ends" do
+    conn = build_conn()
+    {created, _guest, secret} = room_with_guest(conn)
+    room = "/api/rooms/#{created["roomId"]}"
+    assert put_avatar(conn, room, secret, "cipher")["stored"] == true
+    [{pid, _}] = Registry.lookup(Relay.Registry, created["roomId"])
+    ref = Process.monitor(pid)
+
+    # A host that read the join requests a moment ago keeps the room.
+    assert post_json(conn, "#{room}/knocks", %{"hostSecret" => created["hostSecret"]})["guests"] != nil
+    send(pid, :check_host)
+    refute_receive {:DOWN, ^ref, :process, ^pid, _reason}, 100
+
+    # No read for the host time: the room ends, with its code and the avatar bytes.
+    :sys.replace_state(pid, fn state -> %{state | host_seen_at: state.host_seen_at - Relay.RoomServer.host_ttl_ms()} end)
+    send(pid, :check_host)
+    assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 1000
+    assert post_json(conn, "#{room}/knocks", %{"hostSecret" => created["hostSecret"]}).status == 404
+    assert Relay.AvatarStore.used_bytes() == 0
+  end
+
   test "the relay reads an avatar only when it knows the size and the size is the size of the body" do
     conn = build_conn()
     {created, guest, secret} = room_with_guest(conn)
