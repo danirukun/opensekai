@@ -199,6 +199,20 @@ defmodule RelayWeb.RoomControllerTest do
     assert held.() < 1024 * 1024
   end
 
+  test "a participant that sends a new offer loses its old connection and its channel" do
+    # The connection process of "a" is gone, as after a failed try. The close of it must not stop the room.
+    gone = spawn(fn -> :ok end)
+    ref = Process.monitor(gone)
+    assert_receive {:DOWN, ^ref, :process, ^gone, _reason}
+    other = self()
+    channel_a = make_ref()
+    channel_b = make_ref()
+    state = %{pcs: %{"a" => gone, "b" => other}, channel_refs: %{channel_a => "a", channel_b => "b"}}
+
+    assert Relay.Transport.ExWebRTC.drop_connection(state, "a") == %{pcs: %{"b" => other}, channel_refs: %{channel_b => "b"}}
+    assert Relay.Transport.ExWebRTC.drop_connection(state, "none") == state
+  end
+
   test "a room that its host does not read any more ends" do
     conn = build_conn()
     {created, _guest, secret} = room_with_guest(conn)

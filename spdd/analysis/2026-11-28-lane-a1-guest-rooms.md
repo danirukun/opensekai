@@ -184,4 +184,10 @@ After Accept, the host got the motion of the guest, but no character moved: the 
 - A host app that stopped without Stop hosting left its room on the relay until the next start of the relay, with those bytes. The relay now ends a room whose host did not read the join requests for 5 minutes. The host reads them each 2 s, so 5 minutes is a host that is gone, not a short network fault.
 - After the restart of the relay, the host of an open room gets "The relay closed the room. Start hosting again." (R39).
 
+**A join again that stayed at "Waiting for the host" (2026-11-29).** The host had accepted, but the guest side showed "Waiting for the host" with no end.
+
+- The motion channel of the guest did not open at its first try. The cause of that first failure is not known: 24 later tries from the same machine opened, and each pose port of the relay answered.
+- The relay kept the failed connection of that participant and gave each later offer to it, so each later try failed too. An offer is a new session of the client. The relay now closes the old connection and makes a new one for each offer. A relay test joins, leaves, and joins again 3 times, each time with one lost first try.
+- The guest side kept the failure to itself. It now shows "The motion channel did not open. Trying again" while it tries, and one try waits 8 s, not 20 s.
+
 **Not in this change.** The avatar of the host on the guest side (the issue has it as a later step). Object storage. A progress value for the transfer. The avatar of one guest on the side of another guest.

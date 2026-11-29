@@ -83,6 +83,15 @@ impl Http {
         .await
     }
 
+    /// A guest leaves the room, or takes back a join request.
+    pub async fn leave(&self, room_id: &str, participant_id: &str, wait_secret: &str) -> Result<Value, String> {
+        self.post(
+            &format!("/api/rooms/{room_id}/leave"),
+            json!({"participantId": participant_id, "waitSecret": wait_secret}),
+        )
+        .await
+    }
+
     pub async fn wait(&self, room_id: &str, participant_id: &str, wait_secret: &str) -> Result<Value, String> {
         self.post(
             &format!("/api/rooms/{room_id}/wait"),

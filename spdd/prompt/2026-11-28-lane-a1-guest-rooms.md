@@ -161,6 +161,8 @@ R54. A send or a take of an avatar that fails starts again, `AVATAR_TRIES` times
 
 R55. When the relay drops the bytes of an avatar, the room process frees them at once, so the memory of the relay agrees with the count of the store. A room whose host did not read the join requests for `HOST_TTL_MS` ends, with its code, its connections, and its avatar bytes.
 
+R56. An offer of a participant always gets a new connection on the relay, and the relay closes the connection that the participant had. When the motion channel of a guest does not open, the guest side tries again each second and shows the reason while it waits.
+
 R53. While the host takes the avatar of a guest, the row of that guest in the panel shows "Loading avatar…", and the start of the take gives one toast. A large model needs a minute or more, and the host sees the scene, not the panel.
 
 R29. The guest shares the first character of the scene, or the character that the Character control names. Without a character, or without a pose for it in the frame, no pose goes out.

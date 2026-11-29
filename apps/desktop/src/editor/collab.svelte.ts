@@ -175,7 +175,9 @@ async function watchSeat(run:number){
   const body=response.body as {status?:string;participantSecret?:string;wrappedKey?:string|null};
   if(guest.phase==='waiting'&&body.status==='approved'&&body.participantSecret){
    if(body.wrappedKey)await invoke('pose',{action:'unwrap',payload:{wrappedKey:body.wrappedKey}});
-   await invoke('pose',{action:'connect',payload:{relayUrl:current.relayUrl,roomId:current.roomId,participantSecret:body.participantSecret}});
+   try{await invoke('pose',{action:'connect',payload:{relayUrl:current.relayUrl,roomId:current.roomId,participantSecret:body.participantSecret}});}
+   // The host accepted, but the motion channel did not open. The next read tries again, and the guest sees why it waits.
+   catch(cause){if(run===waitRun)guest={...guest,error:failure('The motion channel did not open. Trying again',cause)};throw cause;}
    if(run!==waitRun)return;
    current.participantSecret=body.participantSecret;
    guest={...guest,phase:'connected',error:null};

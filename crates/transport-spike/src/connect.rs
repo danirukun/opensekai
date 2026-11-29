@@ -38,7 +38,8 @@ pub async fn connect_pose(base: &str, room_id: &str, secret: &str, routed: bool)
         })
         .unwrap_or_default();
     let mut session = Session::accept(offer, &answer, &remote)?;
-    if !session.wait_open(Duration::from_secs(20))? {
+    // A channel opens in 2 s or less. The caller tries again after a failure, so a long wait only makes the try late.
+    if !session.wait_open(Duration::from_secs(8))? {
         return Err("pose channel did not open".to_string());
     }
     Ok(session)
@@ -138,6 +139,41 @@ pub fn relay_is_routed(base: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Real relay boundary: a guest that left and joined again must get a pose channel in the same room.
+    #[tokio::test]
+    async fn a_guest_joins_again_in_the_same_room_when_a_relay_is_set() {
+        let Ok(base) = std::env::var("RELAY_URL") else {
+            return;
+        };
+        let http = Http::new(&base);
+        let routed = relay_is_routed(&base);
+        let room = http.create("host").await.expect("room");
+        let mut host = connect_pose(&base, &room.room_id, &room.participant_secret, routed).await.expect("host channel");
+        for round in 1..=3 {
+            let knocked = http.knock(&room, "guest").await.expect("knock");
+            let id = knocked["participantId"].as_str().expect("participantId").to_string();
+            let wait_secret = knocked["waitSecret"].as_str().expect("waitSecret").to_string();
+            let secret = http.approve(&room.room_id, &room.host_secret, &id).await.expect("approve");
+            // The first connection of the guest is lost, as after a failed try. The second try of the same guest must open.
+            drop(connect_pose(&base, &room.room_id, &secret, routed).await);
+            let mut guest = connect_pose(&base, &room.room_id, &secret, routed)
+                .await
+                .unwrap_or_else(|err| panic!("guest channel in round {round}: {err}"));
+            // The guest sends poses for a moment, as the app does, and the host reads them.
+            let mut got = 0;
+            for _ in 0..60 {
+                guest.send(b"pose").expect("send");
+                guest.poll_once().expect("guest poll");
+                host.poll_once().expect("host poll");
+                got += host.drain_inbound().len();
+                std::thread::sleep(Duration::from_millis(16));
+            }
+            assert!(got > 0, "no pose in round {round}");
+            http.leave(&room.room_id, &id, &wait_secret).await.expect("leave");
+            drop(guest);
+        }
+    }
 
     #[tokio::test]
     async fn one_guest_exchanges_a_pose_when_a_relay_is_set() {

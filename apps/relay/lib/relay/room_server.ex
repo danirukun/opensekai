@@ -520,15 +520,9 @@ defmodule Relay.RoomServer do
 
   # The participant, its pose connection, and its channel leave the room.
   defp drop_participant(state, id) do
-    close_pc(state.pcs[id])
     drop_avatar(state.participants[id])
-
-    %{
-      state
-      | participants: Map.delete(state.participants, id),
-        pcs: Map.delete(state.pcs, id),
-        channel_refs: Map.reject(state.channel_refs, fn {_ref, owner} -> owner == id end)
-    }
+    state = Relay.Transport.ExWebRTC.drop_connection(state, id)
+    %{state | participants: Map.delete(state.participants, id)}
   end
 
   defp drop_avatar(%{avatar: %{blob: blob}}), do: AvatarStore.delete(blob)
