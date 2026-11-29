@@ -18,7 +18,7 @@ const ITEMS:AddMenuEntry[]=[
  {kind:'ifacialmocap',label:'iFacialMocap Receiver',group:'tracking'},
  {kind:'openseeface',label:'OpenSeeFace Receiver',group:'tracking'},
  {kind:'mediapipe',label:'MediaPipe Tracker',group:'tracking'},
- {kind:'remote',label:'Remote',group:'tracking'}
+ {kind:'remote',label:'Guest',group:'tracking'}
 ];
 const FACEKIT:AddMenuEntry={kind:'facekit',label:'FaceKit Tracker',group:'tracking'};
 // FaceKit runs only in the macOS host (TRK-24 B33 R18).

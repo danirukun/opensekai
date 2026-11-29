@@ -24,7 +24,7 @@ export interface NativeBootstrap {
 }
 export interface PreviewFrameProbe { begin(): boolean; end(): void }
 export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?: EditorOptions, previewProbe?: PreviewFrameProbe, counterHost?: HTMLElement, webLayers?: { back: HTMLElement; front: HTMLElement }): Promise<{
- client: BrowserClient; outputUrl: string; assets: AssetRecord[]; canEdit:boolean; fixtureMode:boolean; editor?:EditorHandle; tracking:{submit(update:TrackingUpdate):void;submitRemote(sourceId:string,frame:unknown):void;now():number|null;onClock(listener:()=>void):()=>void}; onLoadStatus(listener:(entries:AssetLoadStatus[])=>void):()=>void;onPlayback(listener:(state:PlaybackState)=>void):()=>void;dismissLoad(entityId:string):void; modelInfo(assetId:string):AssetDebug|null; setPreviewEnabled(enabled:boolean):void; stop(): Promise<void>;
+ client: BrowserClient; outputUrl: string; assets: AssetRecord[]; canEdit:boolean; fixtureMode:boolean; editor?:EditorHandle; tracking:{submit(update:TrackingUpdate):void;submitRemote(sourceId:string,frame:unknown):void;now():number|null;onClock(listener:()=>void):()=>void;onTick(listener:(elapsedMs:number)=>void):()=>void}; onLoadStatus(listener:(entries:AssetLoadStatus[])=>void):()=>void;onPlayback(listener:(state:PlaybackState)=>void):()=>void;dismissLoad(entityId:string):void; modelInfo(assetId:string):AssetDebug|null; setPreviewEnabled(enabled:boolean):void; stop(): Promise<void>;
 }> {
  const info = await invoke<NativeBootstrap>('bootstrap_session');
  let worker: Worker | undefined;
@@ -33,12 +33,14 @@ export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?
  let stopRecords = () => {};
  let stopped = false;
  let clockAnchor:{native:number;local:number}|undefined;
- const clockListeners=new Set<()=>void>();
+ const clockListeners=new Set<()=>void>(),tickListeners=new Set<(elapsedMs:number)=>void>();
  const tracking={
   submit(update:TrackingUpdate){if(!stopped)worker?.postMessage({kind:'tracking',update:TrackingUpdateSchema.parse(update)});},
   submitRemote(sourceId:string,frame:unknown){if(!stopped)worker?.postMessage({kind:'remote',sourceId,frame});},
   now(){return clockAnchor?clockAnchor.native+Math.max(0,performance.now()-clockAnchor.local):null;},
   onClock(listener:()=>void){clockListeners.add(listener);if(clockAnchor)listener();return()=>{clockListeners.delete(listener);};},
+  // One call for each session clock, about 60 each second. It keeps that rate when the window is covered or minimized.
+  onTick(listener:(elapsedMs:number)=>void){tickListeners.add(listener);return()=>{tickListeners.delete(listener);};},
  };
  const stop = async () => {
   if (stopped) return;
@@ -46,6 +48,7 @@ export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?
   closePreview();
   stopRecords();
   clockListeners.clear();
+  tickListeners.clear();
   clockAnchor=undefined;
   for (const client of clients) client.close();
   worker?.postMessage({ kind: 'stop' });
@@ -55,7 +58,9 @@ export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?
  try {
   worker = new SessionWorker();
   worker.addEventListener('message',event=>{
-   const value=event.data;if(stopped||!value||value.kind!=='clockSync'||!Number.isSafeInteger(value.elapsedMs)||value.elapsedMs<0)return;
+   const value=event.data;if(stopped||!value||!Number.isSafeInteger(value.elapsedMs)||value.elapsedMs<0)return;
+   if(value.kind==='clockTick'){for(const listener of tickListeners)listener(value.elapsedMs);return;}
+   if(value.kind!=='clockSync')return;
    if(clockAnchor&&value.elapsedMs<clockAnchor.native)return;
    clockAnchor={native:value.elapsedMs,local:performance.now()};for(const listener of clockListeners)listener();
   });

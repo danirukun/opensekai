@@ -1,0 +1,51 @@
+<script lang="ts">
+ import {Button,Input,Select} from '@oshi-connect/ui';
+ import {collab} from '../editor/collab.svelte';
+ import type {RoomGuest} from '../editor/guest-room';
+ let {relayUrl,disabled=false,onadmit,ondelay}:{relayUrl?:string|null;disabled?:boolean;onadmit?:(guest:RoomGuest)=>void;ondelay?:(ms:number)=>void}=$props();
+ const room=$derived(collab.room),guest=$derived(collab.guest);
+ let copied=$state(false);
+ async function copy(){try{await navigator.clipboard.writeText(room.link??'');copied=true;}catch{copied=false;}}
+ async function letIn(id:string){const admitted=await collab.letIn(id);if(admitted)onadmit?.(admitted);}
+</script>
+<section class="collab-panel">
+ <div class="panel-heading"><h2>Collab · Beta</h2></div>
+ {#if guest.phase==='idle'}
+  <h3>Host</h3>
+  <fieldset {disabled}>
+   {#if !collab.hosting}
+    <div><Button type="button" variant={collab.link.trim()?'secondary':'primary'} disabled={collab.starting} onclick={()=>{void collab.start(relayUrl);}}>Start hosting</Button></div>
+   {:else}
+    <div class="invite"><span class="link" title={room.link}>{room.link}</span><Button type="button" variant={room.knocks.length?'secondary':'primary'} onclick={copy}>{copied?'Copied':'Copy link'}</Button></div>
+    {#if room.knocks.length||room.guests.length}
+     <ul aria-label="Guests">
+      {#each room.knocks as knock (knock.id)}<li><span class="who">{knock.name} wants to join</span>{#if knock.words}<span class="words">{knock.words.join(' ')}</span>{/if}<Button type="button" variant="primary" onclick={()=>{void letIn(knock.id);}}>Let in</Button></li>{/each}
+      {#each room.guests as member (member.id)}<li><span class="who">{member.name}</span></li>{/each}
+     </ul>
+     {#if room.knocks.some(knock=>knock.words)}<p class="status">Let a guest in only when the guest tells you the same words.</p>{/if}
+    {/if}
+    {#if room.guests.length}<label class="option">Delay<input type="range" min="0" max="2000" step="100" value={room.offsetMs} oninput={event=>{collab.setDelay(Number(event.currentTarget.value));}} onchange={()=>ondelay?.(room.offsetMs)}/><span>{room.offsetMs} ms</span></label>{/if}
+   {/if}
+   {#if collab.hostError}<p class="status" role="alert">{collab.hostError}</p>{/if}
+  </fieldset>
+ {/if}
+ {#if !collab.hosting}
+  <h3>Join</h3>
+  <form onsubmit={event=>{event.preventDefault();void collab.join(relayUrl);}}><fieldset {disabled}>
+   {#if guest.phase==='idle'}
+    <Input label="Invite link" bind:value={collab.link}/>
+    <Input label="Name" bind:value={collab.name}/>
+   {/if}
+   <label class="option"><input type="checkbox" checked={room.sendMotion} onchange={event=>collab.setSendMotion(event.currentTarget.checked)}/>Send my motion</label>
+   {#if room.sendMotion}
+    <label class="option"><input type="checkbox" checked={room.rememberMotion} onchange={event=>collab.setRemember(event.currentTarget.checked)}/>Remember</label>
+    <Select label="Rate" value={String(room.rate)} options={[{value:'60',label:'60 Hz'},{value:'30',label:'30 Hz'}]} onchange={event=>collab.setRate(event.currentTarget.value==='30'?30:60)}/>
+   {/if}
+   {#if guest.phase==='idle'}<div><Button type="submit" variant={collab.link.trim()?'primary':'secondary'}>Join</Button></div>
+   {:else if guest.phase==='waiting'}<p class="status" role="status">Waiting for the host{#if guest.words}. Tell the host these words: <span class="words">{guest.words.join(' ')}</span>{/if}</p>
+   {:else}<p class="status" role="status"><span class="status-positive">Connected</span></p>{/if}
+   {#if guest.error}<p class="status" role="alert">{guest.error}</p>{/if}
+  </fieldset></form>
+ {/if}
+</section>
+<style>.collab-panel{padding:24px;flex:1;width:100%;max-width:560px;min-width:0;overflow:auto;box-sizing:border-box}.collab-panel .panel-heading{margin-bottom:24px}.collab-panel h3{font-size:11px;color:var(--ds-color-text-muted);margin-bottom:12px}fieldset{display:grid;gap:10px;border:0;padding:0;margin:0 0 28px;min-width:0;max-width:100%}.invite{display:flex;gap:8px;align-items:center;min-width:0}.link{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:text}.status{margin:0;font-size:12px;color:var(--ds-color-text-muted);overflow-wrap:anywhere}.status-positive{background:var(--ds-color-lime);color:var(--ds-color-on-lime);padding:0 4px}.words{font-weight:600;color:var(--ds-color-text)}.option{display:flex;gap:8px;align-items:center;font-size:12px;min-width:0}ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;min-width:0}li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;min-width:0}.who{flex:1;min-width:0}</style>

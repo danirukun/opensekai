@@ -1,4 +1,8 @@
-import { joinLink, knockOpen, offsetMs, parseJoinLink, roomCode, roomCodeOk, safetyWords } from '@opensekai/contracts'
+import { DEFAULT_RELAY_URL, joinLink, knockOpen, offsetMs, parseJoinLink, roomCode, roomCodeOk, safetyWords } from '@opensekai/contracts'
+
+// Time between two reads of the join requests while the host has a room.
+export const REQUEST_POLL_MS = 2000
+export const GUEST_PREFS_KEY = 'opensekai.collab.guest'
 
 export interface GuestKnock {
   id: string
@@ -6,6 +10,12 @@ export interface GuestKnock {
   knockedAtMs: number
   publicKey: string | null
   words: readonly [string, string, string] | null
+}
+
+/** A guest that the host let in. */
+export interface RoomGuest {
+  id: string
+  name: string
 }
 
 export interface GuestRoom {
@@ -17,6 +27,7 @@ export interface GuestRoom {
   offsetMs: number
   rate: 30 | 60
   knocks: GuestKnock[]
+  guests: RoomGuest[]
   shareAvatar: boolean
   sendMotion: boolean
   rememberAvatar: boolean
@@ -25,13 +36,13 @@ export interface GuestRoom {
 }
 
 export const emptyGuestRoom = (relayUrl = ''): GuestRoom => ({
-  relayUrl, roomId: null, hostSecret: null, code: null, link: null, offsetMs: 0, rate: 60, knocks: [],
+  relayUrl, roomId: null, hostSecret: null, code: null, link: null, offsetMs: 0, rate: 60, knocks: [], guests: [],
   shareAvatar: false, sendMotion: false, rememberAvatar: false, rememberMotion: false, license: null,
 })
 
 export function hostRoom(room: GuestRoom, created: { roomId: string; hostSecret: string; linkSecret: string; roomCode: string | null }, codeBytes: Uint8Array): GuestRoom {
   const code = created.roomCode && roomCodeOk(created.roomCode) ? created.roomCode : roomCode(codeBytes)
-  return { ...room, roomId: created.roomId, hostSecret: created.hostSecret, code, link: joinLink(created.roomId, created.linkSecret), knocks: [] }
+  return { ...room, roomId: created.roomId, hostSecret: created.hostSecret, code, link: joinLink(created.roomId, created.linkSecret), knocks: [], guests: [] }
 }
 
 export function knocksFromRelay(rows: { participantId: string; name: string; knockedAt: number; publicKey: string | null }[], hostKey: Uint8Array | null, nowMs: number): GuestKnock[] {
@@ -39,12 +50,38 @@ export function knocksFromRelay(rows: { participantId: string; name: string; kno
     if (!knockOpen(row.knockedAt, nowMs)) return []
     const guest = row.publicKey ? decodeKey(row.publicKey) : null
     const words = hostKey && guest ? safetyWords(hostKey, guest) : null
-    return [{ id: row.participantId, name: row.name, knockedAtMs: row.knockedAt, publicKey: row.publicKey, words }]
+    return [{ id: row.participantId, name: guestName(row.name), knockedAtMs: row.knockedAt, publicKey: row.publicKey, words }]
   })
 }
 
+/** The open requests of a relay read. A guest that is already in the room is not a request. */
+export function withKnocks(room: GuestRoom, knocks: GuestKnock[]): GuestRoom {
+  return { ...room, knocks: knocks.filter(knock => !room.guests.some(guest => guest.id === knock.id)) }
+}
+
+/** The requests that the last read did not have. Each one gets one toast. */
+export function newKnocks(previous: readonly GuestKnock[], next: readonly GuestKnock[]): GuestKnock[] {
+  return next.filter(knock => !previous.some(old => old.id === knock.id))
+}
+
+/** The name that another person typed. It is display text only: no control characters, 64 characters at most. */
+export function guestName(name: unknown): string {
+  return (typeof name === 'string' ? name : '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 64) || 'Guest'
+}
+
+/** The name of the source that Let in adds: the guest's name, with a number when the scene has that name. */
+export function guestSourceName(name: string, taken: readonly { name: string }[]): string {
+  const base = guestName(name)
+  const names = new Set(taken.map(item => item.name))
+  let n = 2
+  while (names.has(`${base} ${n}`)) n++
+  return names.has(base) ? `${base} ${n}` : base
+}
+
 export function approveKnock(room: GuestRoom, id: string): GuestRoom {
-  return { ...room, knocks: room.knocks.filter(knock => knock.id !== id) }
+  const knock = room.knocks.find(item => item.id === id)
+  if (!knock) return room
+  return { ...room, knocks: room.knocks.filter(item => item.id !== id), guests: [...room.guests.filter(guest => guest.id !== id), { id, name: knock.name }] }
 }
 
 export function setDelay(room: GuestRoom, value: number): GuestRoom {
@@ -56,16 +93,21 @@ export function setRate(room: GuestRoom, rate: 30 | 60): GuestRoom {
 }
 
 export function consentReady(room: GuestRoom, kind: 'avatar' | 'motion'): boolean {
-  if (kind === 'avatar') return room.rememberAvatar || room.shareAvatar
-  return room.rememberMotion || room.sendMotion
+  // Remember only stores the choice. A cleared choice stops the share at once.
+  return kind === 'avatar' ? room.shareAvatar : room.sendMotion
 }
 
 export function pastedJoin(value: string): { roomId: string; secret: string } | null {
   return parseJoinLink(value.trim())
 }
 
+/** The relay of Settings, or the hosted relay when Settings has none (R25). */
+export function relayBase(relayUrl: string | null | undefined): string {
+  return ((relayUrl ?? '').trim() || DEFAULT_RELAY_URL).replace(/\/$/, '')
+}
+
 export function relayRoot(relayUrl: string): string {
-  return `${relayUrl.replace(/\/$/, '')}/api/rooms`
+  return `${relayBase(relayUrl)}/api/rooms`
 }
 
 export function createRoomBody(name: string, codeBytes: Uint8Array, hostPublicKey: string) {
@@ -87,4 +129,31 @@ function decodeKey(value: string): Uint8Array | null {
   } catch {
     return null
   }
+}
+
+export interface GuestPrefs {
+  name: string
+  sendMotion: boolean
+}
+
+type PrefStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+/** The remembered name and motion consent. Without a stored value there is no consent. */
+export function readGuestPrefs(storage: PrefStorage | null): GuestPrefs {
+  try {
+    const value: unknown = JSON.parse(storage?.getItem(GUEST_PREFS_KEY) ?? 'null')
+    if (value && typeof value === 'object') {
+      const { name, sendMotion } = value as Record<string, unknown>
+      return { name: typeof name === 'string' ? name.slice(0, 64) : '', sendMotion: sendMotion === true }
+    }
+  } catch { /* A bad value is no value. */ }
+  return { name: '', sendMotion: false }
+}
+
+/** Remember stores the name and the consent. Without Remember, the stored value goes. */
+export function writeGuestPrefs(storage: PrefStorage | null, prefs: GuestPrefs, remember: boolean) {
+  try {
+    if (remember) storage?.setItem(GUEST_PREFS_KEY, JSON.stringify(prefs))
+    else storage?.removeItem(GUEST_PREFS_KEY)
+  } catch { /* The storage is a convenience only. */ }
 }

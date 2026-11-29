@@ -5,7 +5,7 @@ import type { RemotePoseFrame } from "./remote-playout";
 import { isSessionMethod, sessionApi } from "./session-api";
 export interface WorkerPorts {
     connect(descriptor: ConnectionDescriptor): Promise<PublisherClient>;
-    post?(message:{kind:"clockSync";elapsedMs:number}):void;
+    post?(message:{kind:"clockSync"|"clockTick";elapsedMs:number}):void;
 }
 export type SessionWorkerMessage = {
     descriptor: ConnectionDescriptor;
@@ -98,6 +98,8 @@ export function createWorkerHost(ports: WorkerPorts) {
                     origin ??= elapsedMs;
                     last = elapsedMs;
                     if(tracking)session.ingestTracking(filterTracking(tracking,false));
+                    // Each clock gives the window one tick. A window timer slows to 1 Hz when the window is covered; this message does not.
+                    ports.post?.({kind:'clockTick',elapsedMs});
                     if(syncedAt===undefined||elapsedMs-syncedAt>=100){ports.post?.({kind:'clockSync',elapsedMs});syncedAt=elapsedMs;}
                     const frame=session.advance(elapsedMs - origin,elapsedMs,input);
                     client.publishFrame(frame);

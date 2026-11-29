@@ -11,6 +11,12 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | D3 | The offset slider is 0 to 2000 ms, step 100 ms. The default is 0 | Invent a different range |
 | D4 | Visemes, spectators, accounts, and the https landing page are out of this change | Build the landing page in this pull request |
 | D5 | A missing sequence does not hold a later pose. Playout uses send time | Wait for the next sequence number |
+| D6 | The room controls are a rail panel, Collab. Settings keeps only the relay URL | Keep the controls in Settings |
+| D7 | The panel uses the words of a game server for friends: host, invite link, join, let in, guests. See the term table in the analysis | Show the relay API words (knock, approve, participant) |
+| D8 | The room state is module state of the Editor window (`collab.svelte.ts`). A panel shows it and does not own it | Keep the state in the panel component |
+| D9 | The pose pump and the MediaPipe capture step run on the session clock tick | A window timer, which WebKit slows to 1 Hz for a covered window |
+| D10 | A missing relay URL means the hosted relay, `DEFAULT_RELAY_URL` | Stop until the operator types a URL |
+| D11 | The panel does not show avatar sharing, the room code, deny, remove, leave, or stop hosting until the path exists | Show controls that do nothing |
 
 ## Constants
 
@@ -28,6 +34,8 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | `OFFSET_MAX_MS` | 2000 | Slider maximum |
 | `OFFSET_STEP_MS` | 100 | Slider step |
 | `SAFETY_WORD_COUNT` | 3 | Words from `packages/contracts/src/safety-words.ts` |
+| `DEFAULT_RELAY_URL` | `https://opensekai-relay.fly.dev` | The relay when Settings has no URL |
+| `REQUEST_POLL_MS` | 2000 | Time between two reads of the join requests while the host has a room |
 
 ## R — Requirements
 
@@ -63,10 +71,33 @@ R15. The relay stores avatar ciphertext in memory until the room process stops. 
 
 R16. The settings file can store a relay URL. A YouTube save does not delete that URL.
 
+R17. A change of the rail panel does not change the room state. The host keeps the invite link, the host secret, and the join requests. The guest keeps the participant ID, the words, the consent, and the connection.
+
+R18. The words `knock`, `approve`, and `participant` do not show in the panel. The panel shows the terms of the analysis table.
+
+R19. While the host has a room, the Editor reads the join requests each `REQUEST_POLL_MS`. A request that was not in the last read gives one toast.
+
+R20. **Let in** approves the request and adds one enabled `remote` source with the guest's name and participant ID. A participant that already has a source gets no second source.
+
+R21. The guest sends motion only while **Send my motion** is set and the host let the guest in. A clear stops the motion at once. **Remember** stores the consent and the name in the Editor window storage. Without it, the next start has no consent.
+
+R22. A covered or minimized Editor window does not change the pose rate or the MediaPipe capture rate. The two steps run on each session clock tick.
+
+R23. The hierarchy shows `remote` sources in a `Guests` group.
+
+R24. The status of a `remote` source counts each accepted pose in `packets`.
+
+R25. When Settings has no relay URL, the room calls use `DEFAULT_RELAY_URL`.
+
+R26. The delay control writes the scene one time for each release of the slider, not for each step of a drag.
+
 ## E — Entities
 
 - `packages/session/src/remote-playout.ts`: buffer delay and playout.
 - `packages/session/test/remote-playout.test.ts`: R1–R8.
+- `apps/desktop/src/editor/collab.svelte.ts`: the room state and the relay calls (R17, R19, R21, R25).
+- `apps/desktop/src/components/CollabPanel.svelte`: the panel (R18, R20, R26).
+- `packages/session/src/worker.ts` and `apps/desktop/src/bootstrap.ts`: the `clockTick` message and `tracking.onTick` (R22).
 
 ## A — Approach
 
