@@ -22,12 +22,13 @@
     {#if room.code}<p class="status">Room code <span class="words code">{room.code}</span></p>{/if}
     {#if room.knocks.length||room.guests.length}
      <ul aria-label="Guests">
-      {#each room.knocks as knock (knock.id)}<li><span class="who">{knock.name} wants to join</span>{#if knock.words}<span class="words">{knock.words.join(' ')}</span>{/if}<Button type="button" variant="primary" onclick={()=>{void accept(knock.id);}}>Accept</Button></li>{/each}
-      {#each room.guests as member (member.id)}<li><span class="who">{member.name}</span></li>{/each}
+      {#each room.knocks as knock (knock.id)}<li><span class="who">{knock.name} wants to join</span>{#if knock.words}<span class="words">{knock.words.join(' ')}</span>{/if}<Button type="button" variant="primary" onclick={()=>{void accept(knock.id);}}>Accept</Button><Button type="button" variant="ghost" onclick={()=>{void collab.remove(knock.id);}}>Decline</Button></li>{/each}
+      {#each room.guests as member (member.id)}<li><span class="who">{member.name}</span><Button type="button" variant="ghost" onclick={()=>{void collab.remove(member.id);}}>Remove</Button></li>{/each}
      </ul>
      {#if room.knocks.some(knock=>knock.words)}<p class="status">Accept a guest only when the guest tells you the same words.</p>{/if}
     {/if}
     {#if room.guests.length}<label class="option">Delay<input type="range" min="0" max="2000" step="100" value={room.offsetMs} oninput={event=>{collab.setDelay(Number(event.currentTarget.value));}} onchange={()=>ondelay?.(room.offsetMs)}/><span>{room.offsetMs} ms</span></label>{/if}
+    <div><Button type="button" variant="secondary" onclick={()=>{void collab.stop();}}>Stop hosting</Button></div>
    {/if}
    {#if collab.hostError}<p class="status" role="alert">{collab.hostError}</p>{/if}
   </fieldset>
@@ -47,7 +48,8 @@
     {:else if !characters.length}<p class="status">Add a character to send its motion.</p>{/if}
     <Select label="Rate" value={String(room.rate)} options={[{value:'60',label:'60 Hz'},{value:'30',label:'30 Hz'}]} onchange={event=>collab.setRate(event.currentTarget.value==='30'?30:60)}/>
    {/if}
-   {#if guest.phase==='idle'}<div><Button type="submit" variant={collab.link.trim()?'primary':'secondary'}>Join</Button></div>{/if}
+   {#if guest.phase==='idle'}<div><Button type="submit" variant={collab.link.trim()?'primary':'secondary'}>Join</Button></div>
+   {:else}<div><Button type="button" variant="secondary" onclick={()=>{void collab.leave();}}>{guest.phase==='waiting'?'Cancel':'Leave'}</Button></div>{/if}
    {#if guest.error}<p class="status" role="alert">{guest.error}</p>{/if}
   </fieldset></form>
  {/if}

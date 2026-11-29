@@ -211,6 +211,31 @@ pub async fn pose(action: &str, payload: &Value) -> Result<Value, AppError> {
                 .collect::<Vec<_>>();
             Ok(json!({ "frames": frames }))
         }
+        // Leave, Stop hosting, and a room that ended: the channel, the identity, and the room key go.
+        "close" => {
+            *lock() = None;
+            Ok(json!({ "closed": true }))
+        }
         _ => Err(invalid("Invalid pose call")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn close_drops_the_identity_and_the_room_key() {
+        tauri::async_runtime::block_on(async {
+            let key = json!({ "publicKey": STANDARD.encode([7u8; 32]) });
+            pose("prepare", &json!({ "role": "host" })).await.unwrap();
+            assert!(pose("wrap", &key).await.is_ok());
+            assert_eq!(pose("close", &json!({})).await.unwrap(), json!({ "closed": true }));
+            // After Leave or Stop hosting, no call can use the old room key.
+            assert!(pose("wrap", &key).await.is_err());
+            assert!(pose("take", &json!({})).await.is_err());
+            // A second close is not an error: the room can end from the two sides at one time.
+            assert!(pose("close", &json!({})).await.is_ok());
+        });
     }
 }

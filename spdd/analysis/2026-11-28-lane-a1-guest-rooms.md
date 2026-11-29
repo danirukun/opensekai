@@ -76,7 +76,6 @@ The operator already knows this model from games such as Minecraft. One person h
 ### What the panel does not show yet
 
 - Avatar sharing. The relay stores the ciphertext, but the desktop app does not send or read it. A control that does nothing is worse than no control.
-- Deny, remove, leave, and stop hosting. The relay has no call for them.
 
 ### Other findings of that QA run
 
@@ -115,3 +114,21 @@ The owner tested the panel and found that the join flow did not match ADR 0001. 
 - A room code is short. A person who guesses a code can send a join request, and the host sees a name that it does not expect and words that do not match. A rate limit on the code route is a later change (ADR 0001, decision 8).
 - The link starts the join request with no more input, because the person opened the link to join. It sends the name and the public key of the guest. It does not set the motion consent. **Remember** still sets it: a guest who stored the consent sends motion after the host of that room accepts. This is a difference from the text of ADR 0001, which says that the link opens a dialog only.
 - The `https://` landing page is not in this change (D4), and the link host has no address yet. Until the page exists, the guest can paste the invite link in the join field, and `OPENSEKAI_OPEN_LINK` gives a link to the app at the start. Windows does not register the `opensekai://` scheme yet.
+
+## Ending a room (2026-11-29)
+
+The owner found that no side could disconnect. A guest that was in a room stayed there until the app stopped, and a host could not close a room or take a guest out.
+
+| Who | Control | Relay call | Other side sees |
+| --- | --- | --- | --- |
+| Guest in the room | **Leave** | `POST /api/rooms/<room>/leave` with its wait secret | Toast "`name` left". The guest row and the guest source go |
+| Guest that waits | **Cancel** | the same call | The request row goes |
+| Host | **Decline** on a request | `POST /api/rooms/<room>/remove` with the host secret | "The host did not accept the request" |
+| Host | **Remove** on a guest | the same call | "The host removed you from the room" |
+| Host | **Stop hosting** | `POST /api/rooms/<room>/close` with the host secret | "The host ended the room" |
+
+- The relay has no push channel to the apps, so each side sees the change at its next relay read: the guest reads its place each 2 s (each second while it waits), and the host reads the requests and the guest list each 2 s.
+- The motion stops before the relay call. A relay that does not answer cannot keep a guest in a room that the guest left.
+- **Stop hosting** has no confirm step. A new room has a new link and a new code, and each guest must join again.
+- A guest source goes out of the scene with its guest. The character that used it has no tracking source after that.
+- The app does not close its room when the app stops. The relay keeps that room until the relay starts again. A heartbeat is a later change.

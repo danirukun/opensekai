@@ -85,6 +85,32 @@ export function approveKnock(room: GuestRoom, id: string): GuestRoom {
   return { ...room, knocks: room.knocks.filter(item => item.id !== id), guests: [...room.guests.filter(guest => guest.id !== id), { id, name: knock.name }] }
 }
 
+/** The room without one guest or one join request: the host removed the guest, or refused the request. */
+export function withoutGuest(room: GuestRoom, id: string): GuestRoom {
+  return { ...room, knocks: room.knocks.filter(knock => knock.id !== id), guests: room.guests.filter(guest => guest.id !== id) }
+}
+
+/**
+ * The guests that left. `before` is the guest list at the start of a relay read, and `present` is the list of that
+ * read. A guest that the host accepted during the read is not in `before`, so the read cannot remove it.
+ */
+export function guestsGone(before: readonly RoomGuest[], present: readonly string[]): RoomGuest[] {
+  return before.filter(guest => !present.includes(guest.id))
+}
+
+/** The guest side after the host closed the room, removed the guest, or refused the request. */
+export function endMessage(status: number, connected: boolean): string | null {
+  if (status === 404) return 'The host ended the room'
+  if (status === 403) return connected ? 'The host removed you from the room' : 'The host did not accept the request'
+  if (status === 410) return 'The request ended. Join again.'
+  return null
+}
+
+/** A new host room keeps the choices of the person: the consent, the rate, and the delay. */
+export function closedRoom(room: GuestRoom): GuestRoom {
+  return { ...emptyGuestRoom(), offsetMs: room.offsetMs, rate: room.rate, shareAvatar: room.shareAvatar, sendMotion: room.sendMotion, rememberAvatar: room.rememberAvatar, rememberMotion: room.rememberMotion }
+}
+
 export function setDelay(room: GuestRoom, value: number): GuestRoom {
   return { ...room, offsetMs: offsetMs(value) }
 }

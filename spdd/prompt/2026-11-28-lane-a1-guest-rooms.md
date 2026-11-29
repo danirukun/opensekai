@@ -16,7 +16,9 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | D8 | The room state is module state of the Editor window (`collab.svelte.ts`). A panel shows it and does not own it | Keep the state in the panel component |
 | D9 | The pose pump and the MediaPipe capture step run on the session clock tick | A window timer, which WebKit slows to 1 Hz for a covered window |
 | D10 | A missing relay URL means the hosted relay, `DEFAULT_RELAY_URL` | Stop until the operator types a URL |
-| D11 | The panel does not show avatar sharing, deny, remove, leave, or stop hosting until the path exists | Show controls that do nothing |
+| D11 | The panel does not show avatar sharing until the path exists | Show controls that do nothing |
+| D14 | Each side can end its part. The guest leaves, or takes back its request. The host removes a guest, refuses a request, or stops hosting. The other side sees it in 2 s or less, from its relay read | A push message from the relay, which needs a new channel |
+| D15 | A guest source goes out of the scene when its guest is no longer in the room. A guest that comes back has a new participant ID, so the old source has no use | Keep the source and its character links |
 | D12 | A guest joins in one of two ways, as in ADR 0001. The guest types the room code in the app, or the guest opens the invite link and the link starts the join request in the running app. The two ways need the host approval | A join field for the link only, and no room code |
 | D13 | A join request by room ID must send the link secret. A join request by room code has no secret, because a person types the code | Accept a join request that has only the room ID |
 
@@ -108,6 +110,16 @@ R32. The join field of the guest accepts a room code in any letter case, or an i
 R33. An `opensekai://join/<room>#<secret>` link that the OS gives to the app opens the Collab panel and starts the join request at once, with the stored name. It does not set the motion consent. When the app is in a room, the link gives a toast and no join request.
 
 R34. The relay finds a room by its code. Each room has its own code: when a room has the code that a host sent, the relay makes a new code. A join request with an unknown code gives 404. A join request by room ID without the correct link secret gives 403. A join request that ended does not count in the room size.
+
+R35. **Leave** (and **Cancel** while the guest waits) stops the motion at once, closes the pose channel, and tells the relay. The guest side goes back to the join form.
+
+R36. **Stop hosting** closes the room on the relay and the pose channel of the host. **Remove** takes one guest out of the room, and **Decline** refuses one join request. The relay closes the pose connection of a guest that is no longer in the room.
+
+R37. While a guest is in a room or waits, it reads its place each `REQUEST_POLL_MS` (each second while it waits). When the room is gone, or its place is gone, the guest side stops the motion, closes the pose channel, and shows why. While a host has a room, its relay read gives the guests in the room; a guest that is no longer there gives one toast.
+
+R38. When a guest is no longer in the room of a host, for each reason, the host removes the `remote` source of that guest from the scene.
+
+R39. When the relay does not know the room of a host (a relay restart), the host side closes the room and shows a message.
 
 R29. The guest shares the first character of the scene, or the character that the Character control names. Without a character, or without a pose for it in the frame, no pose goes out.
 

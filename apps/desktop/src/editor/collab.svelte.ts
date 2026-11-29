@@ -1,13 +1,15 @@
 import {invoke} from '@tauri-apps/api/core';
 import {toasts} from '@oshi-connect/ui';
 import {joinLink,safetyWords} from '@opensekai/contracts';
-import {approveKnock,consentReady,createRoomBody,emptyGuestRoom,guestName,hostRoom,knockCall,knocksFromRelay,newKnocks,pastedJoin,readGuestPrefs,relayBase,relayRoot,REQUEST_POLL_MS,setDelay,setRate,withKnocks,writeGuestPrefs,type GuestRoom,type RoomGuest} from './guest-room';
+import {approveKnock,closedRoom,consentReady,createRoomBody,emptyGuestRoom,endMessage,guestName,guestsGone,hostRoom,knockCall,knocksFromRelay,newKnocks,pastedJoin,readGuestPrefs,relayBase,relayRoot,REQUEST_POLL_MS,setDelay,setRate,withKnocks,withoutGuest,writeGuestPrefs,type GuestRoom,type RoomGuest} from './guest-room';
 import {setPoseRate,setPoseSending,setRoomOffset} from './pose-link';
 
 // The room belongs to the app run, not to a panel: a rail change must not end it (R17).
 type Words=readonly [string,string,string];
 export type GuestPhase='idle'|'waiting'|'connected';
 interface GuestState {phase:GuestPhase;id:string;words:Words|null;error:string|null}
+// What the guest needs to read its state in the room and to leave it.
+interface GuestSeat {relayUrl:string;roomId:string;participantId:string;waitSecret:string}
 const storage=(()=>{try{return globalThis.localStorage??null;}catch{return null;}})();
 const prefs=readGuestPrefs(storage);
 const idle=(error:string|null=null):GuestState=>({phase:'idle',id:'',words:null,error});
@@ -18,25 +20,40 @@ let guest=$state<GuestState>(idle());
 let name=$state(prefs.name),link=$state('');
 // The character whose motion the guest sends. Null is the first character of the scene.
 let characterId=$state<string|null>(null);
-let hostKey:Uint8Array|null=null,requestTimer:ReturnType<typeof setTimeout>|undefined,waitRun=0;
+let hostKey:Uint8Array|null=null,requestTimer:ReturnType<typeof setTimeout>|undefined,seat:GuestSeat|null=null,waitRun=0;
+const goneListeners=new Set<(participantIds:string[])=>void>();
 
 const keyBytes=(text:string)=>Uint8Array.from(atob(text),char=>char.charCodeAt(0));
 const post=(url:string,body:unknown)=>invoke<{status:number;body:Record<string,unknown>}>('relay_call',{url,body});
 // A failed host call gives `{message}`. The text says which step failed, and why when the host said it.
 const failure=(what:string,cause:unknown)=>{const why=cause&&typeof cause==='object'&&'message' in cause&&typeof cause.message==='string'?cause.message:typeof cause==='string'?cause:'';return why?`${what}: ${why.slice(0,120)}`:what;};
 const remember=()=>writeGuestPrefs(storage,{name:name.trim(),sendMotion:room.sendMotion},room.rememberMotion);
+const closePose=()=>{void invoke('pose',{action:'close',payload:{}}).catch(()=>{});};
+// The sources of guests that are no longer in the room have no use: the scene owner removes them.
+const tellGone=(guests:readonly RoomGuest[])=>{if(guests.length)for(const listener of goneListeners)listener(guests.map(item=>item.id));};
 function syncPose(){
  setPoseRate(room.rate);
  setPoseSending({sending:guest.phase==='connected'&&consentReady(room,'motion'),participantId:guest.id,hz:room.rate});
 }
+// The host side ends: the timer, the key, and the pose channel go, and the guest sources with them.
+function endHosting(message:string|null=null){
+ clearTimeout(requestTimer);
+ const guests=room.guests;
+ room=closedRoom(room);hostKey=null;hostError=message;
+ closePose();
+ tellGone(guests);
+}
 async function readRequests(){
- const {roomId,hostSecret,relayUrl}=room;
+ const {roomId,hostSecret,relayUrl}=room,before=room.guests;
  if(!roomId||!hostSecret||!hostKey)return;
  const response=await post(`${relayRoot(relayUrl)}/${roomId}/knocks`,{hostSecret});
+ if(room.roomId!==roomId)return;
+ // The relay keeps rooms in memory. After a relay restart the room is not there.
+ if(response.status===404){endHosting('The relay closed the room. Start hosting again.');return;}
  if(response.status!==200){hostError='Could not read the join requests';return;}
- const rows=(response.body as {knocks:{participantId:string;name:string;knockedAt:number;publicKey:string|null}[]}).knocks;
- const next=withKnocks(room,knocksFromRelay(rows,hostKey,Date.now()));
- const added=newKnocks(room.knocks,next.knocks);
+ const body=response.body as {knocks:{participantId:string;name:string;knockedAt:number;publicKey:string|null}[];guests?:string[]};
+ const requests=knocksFromRelay(body.knocks,hostKey,Date.now());
+ const added=newKnocks(room.knocks,withKnocks(room,requests).knocks);
  // The guest reads the pose key only after Accept, so one wrap for each new request is enough.
  for(const knock of added){
   if(!knock.publicKey)continue;
@@ -44,29 +61,47 @@ async function readRequests(){
   await post(`${relayRoot(relayUrl)}/${roomId}/wrap`,{hostSecret,participantId:knock.id,wrappedKey:wrapped.wrappedKey});
  }
  if(room.roomId!==roomId)return;
- room={...room,knocks:next.knocks};hostError=null;
+ const gone=body.guests?guestsGone(before,body.guests).filter(item=>room.guests.some(current=>current.id===item.id)):[];
+ // The room can have a new guest since the read started, so the lists come from the room as it is now.
+ room=withKnocks({...room,guests:room.guests.filter(item=>!gone.some(left=>left.id===item.id))},requests);hostError=null;
  for(const knock of added)toasts.push({variant:'info',message:`${knock.name} wants to join`},8000);
+ for(const left of gone)toasts.push({variant:'info',message:`${left.name} left`},8000);
+ tellGone(gone);
 }
 function pollRequests(){
  clearTimeout(requestTimer);
+ if(room.roomId===null)return;
  requestTimer=setTimeout(()=>{void readRequests().catch(cause=>{hostError=failure('Could not read the join requests',cause);}).finally(pollRequests);},REQUEST_POLL_MS);
 }
-async function waitForHost(relayUrl:string,roomId:string,participantId:string,waitSecret:string,run:number){
- if(run!==waitRun)return;
+// The guest side ends: no more reads, no pose, no channel.
+function endGuest(message:string|null=null){
+ waitRun++;seat=null;
+ guest=idle(message);
+ syncPose();
+ closePose();
+}
+// While the guest waits, this reads the answer of the host each second. In the room, it reads each
+// `REQUEST_POLL_MS` whether the room and the place of the guest are still there.
+async function watchSeat(run:number){
+ const current=seat;
+ if(run!==waitRun||!current)return;
+ let delay=1000;
  try{
-  const response=await post(`${relayRoot(relayUrl)}/${roomId}/wait`,{participantId,waitSecret});
+  const response=await post(`${relayRoot(current.relayUrl)}/${current.roomId}/wait`,{participantId:current.participantId,waitSecret:current.waitSecret});
   if(run!==waitRun)return;
-  if(response.status===410){guest=idle('The request ended. Join again.');return;}
+  const ended=endMessage(response.status,guest.phase==='connected');
+  if(ended){endGuest(ended);return;}
   const body=response.body as {status?:string;participantSecret?:string;wrappedKey?:string|null};
-  if(body.status==='approved'&&body.participantSecret){
+  if(guest.phase==='waiting'&&body.status==='approved'&&body.participantSecret){
    if(body.wrappedKey)await invoke('pose',{action:'unwrap',payload:{wrappedKey:body.wrappedKey}});
-   await invoke('pose',{action:'connect',payload:{relayUrl,roomId,participantSecret:body.participantSecret}});
+   await invoke('pose',{action:'connect',payload:{relayUrl:current.relayUrl,roomId:current.roomId,participantSecret:body.participantSecret}});
+   if(run!==waitRun)return;
    guest={...guest,phase:'connected',error:null};
    syncPose();
-   return;
   }
+  if(guest.phase==='connected')delay=REQUEST_POLL_MS;
  }catch{/* The next read tries again. */}
- setTimeout(()=>{void waitForHost(relayUrl,roomId,participantId,waitSecret,run);},1000);
+ setTimeout(()=>{void watchSeat(run);},delay);
 }
 
 export const collab={
@@ -83,6 +118,8 @@ export const collab={
  set name(value:string){name=value;remember();},
  get link(){return link;},
  set link(value:string){link=value;if(guest.phase==='idle'&&guest.error)guest=idle();},
+ /** Calls the listener with the participant IDs of guests that left the room of this host, for each reason. */
+ onGone(listener:(participantIds:string[])=>void){goneListeners.add(listener);return()=>{goneListeners.delete(listener);};},
  /** An `opensekai://` join link that the OS gave to the app. It starts the join request at once: the person opened the link to join. */
  openLink(join:{roomId:string;secret:string},relayUrl:string|null|undefined){
   if(room.roomId!==null||guest.phase!=='idle'){toasts.push({variant:'info',message:'You are in a room. The invite link did not join.'},8000);return;}
@@ -105,6 +142,14 @@ export const collab={
    pollRequests();
   }catch(cause){hostError=failure('Could not start hosting',cause);}finally{starting=false;}
  },
+ /** Closes the room of this host. Each guest sees that the host ended the room. */
+ async stop(){
+  const {roomId,hostSecret,relayUrl}=room;
+  if(!roomId||!hostSecret)return;
+  endHosting();
+  // The room is closed for this app already. A relay that did not get the call drops the room at its next start.
+  try{await post(`${relayRoot(relayUrl)}/${roomId}/close`,{hostSecret});}catch{/* see above */}
+ },
  /** Approves one join request. Returns the guest, so the caller can add its source (R20). */
  async accept(id:string):Promise<RoomGuest|null>{
   const knock=room.knocks.find(item=>item.id===id);
@@ -115,6 +160,18 @@ export const collab={
   }catch(cause){hostError=failure('Could not accept the guest',cause);return null;}
   room=approveKnock(room,id);hostError=null;
   return {id,name:knock.name};
+ },
+ /** Removes a guest from the room, or refuses a join request. */
+ async remove(id:string){
+  const {roomId,hostSecret,relayUrl}=room,left=room.guests.filter(item=>item.id===id);
+  if(!roomId||!hostSecret)return;
+  try{
+   const response=await post(`${relayRoot(relayUrl)}/${roomId}/remove`,{hostSecret,participantId:id});
+   // 404: the guest left a moment ago. The result for the host is the same.
+   if(response.status!==200&&response.status!==404){hostError='Could not remove the guest';return;}
+  }catch(cause){hostError=failure('Could not remove the guest',cause);return;}
+  room=withoutGuest(room,id);hostError=null;
+  tellGone(left);
  },
  async join(relayUrl:string|null|undefined){
   if(guest.phase!=='idle')return;
@@ -130,8 +187,16 @@ export const collab={
    if(response.status!==200||!body.roomId||!body.participantId||!body.waitSecret){guest=idle(target.kind==='code'?'Could not find the room. Check the code.':'Could not find the room. Ask for a new link.');return;}
    const host=body.hostPublicKey?keyBytes(body.hostPublicKey):null;
    guest={phase:'waiting',id:body.participantId,words:host?safetyWords(keyBytes(prepared.publicKey),host):null,error:null};
-   void waitForHost(relay,body.roomId,body.participantId,body.waitSecret,++waitRun);
+   seat={relayUrl:relay,roomId:body.roomId,participantId:body.participantId,waitSecret:body.waitSecret};
+   void watchSeat(++waitRun);
   }catch(cause){guest=idle(failure('Could not join',cause));}
+ },
+ /** The guest leaves the room, or takes back a join request. The motion stops at once. */
+ async leave(){
+  const current=seat;
+  if(!current)return;
+  endGuest();
+  try{await post(`${relayRoot(current.relayUrl)}/${current.roomId}/leave`,{participantId:current.participantId,waitSecret:current.waitSecret});}catch{/* The host removes a guest that does not answer. */}
  },
  setSendMotion(value:boolean){room={...room,sendMotion:value,rememberMotion:value&&room.rememberMotion};remember();syncPose();},
  setRemember(value:boolean){room={...room,rememberMotion:value};remember();},

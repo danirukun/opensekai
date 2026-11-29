@@ -236,6 +236,14 @@ import { createEditorMemory } from './blueprints/editor-memory';
   if(entity.kind!=='tracking'||entity.config.kind!=='remote')return;
   await model.createEntity({...entity,name:guestSourceName(guest.name,scene.entities),config:{...entity.config,participantId:guest.id}},scene.revision);
  }
+ // A guest that left has a new participant ID when it comes back, so its source has no more use.
+ async function removeGuestSources(participantIds:string[]){
+  if(!model)return;
+  for(const entity of model.read().scene?.entities??[]){
+   if(entity.kind!=='tracking'||entity.config.kind!=='remote'||!participantIds.includes(entity.config.participantId))continue;
+   await model.removeEntity(entity.id,model.read().scene?.revision);
+  }
+ }
  async function applyGuestDelay(ms:number){
   setRoomOffset(ms);
   const scene=model?.read().scene;
@@ -312,6 +320,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
   // The scene pane keeps at least 320 px beside the 320 px Inspector (R3).
   const resize=new ResizeObserver(()=>{maxWidth=Math.max(160,Math.min(360,shell.clientWidth-320-320));width=Math.min(width,maxWidth);});resize.observe(shell);
   const timer=setInterval(()=>{void poll?.poll();void debugFeed?.poll();},500);
+  const offGone=collab.onGone(ids=>{void removeGuestSources(ids);});
   void getCurrentWindow().listen<unknown>('show-command',event=>runShowCommand(event.payload)).then(stop=>{if(disposed)stop();else offMenu=stop;});
   void takeJoin();
   void getCurrentWindow().listen<unknown>('app-link',()=>{linkWanted=true;void takeJoin();}).then(stop=>{if(disposed)stop();else offLink=stop;});
@@ -347,7 +356,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
    off=model.subscribe(next=>{const previous=view;view=next;if(previous.scene?.revision!==next.scene?.revision)draft=null;syncViewport();reconcileTracking();});
    poll=createEditorPoll(value.client.api,model,next=>{status=next;available=next.revision!==null;error=null;if(!available)cancelDrag();if(!savedMark&&next.revision!==null){savedMark={name:showName,revision:next.revision,blueprintRevision:next.blueprintRevision};startMark=savedMark;}syncViewport();},code=>{available=false;error=code;cancelDrag();syncViewport();},sync,()=>panel==='blueprints');await poll.poll();syncViewport();
   }).catch(cause=>{if(!disposed)error=cause instanceof Error?cause.message:'Session startup failed';});
-  return()=>{disposed=true;clearInterval(timer);offToasts();resize.disconnect();tracker?.shutdown();offClock();offTick();offGuestPose();offLoads();offPlayback();liveTransform?.close();liveField?.close();poll?.close();off();offMenu();offLink();offGraphs();stats.dom.remove();void session?.stop().catch(()=>{});};
+  return()=>{disposed=true;clearInterval(timer);offGone();offToasts();resize.disconnect();tracker?.shutdown();offClock();offTick();offGuestPose();offLoads();offPlayback();liveTransform?.close();liveField?.close();poll?.close();off();offMenu();offLink();offGraphs();stats.dom.remove();void session?.stop().catch(()=>{});};
  });
 </script>
 <svelte:window onkeydown={key}/>
