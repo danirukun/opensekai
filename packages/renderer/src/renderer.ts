@@ -39,8 +39,9 @@ import { createCameraEffects, createDirtSource } from "./camera-effects";
 import { applySky, clearSky, restoreSky, saveSky, skyNeedsTexture, type SkyTextures } from "./sky";
 import { activeEffects, effectsKey } from "./camera-effects-math";
 import { createLensLook, lookChainKey, lookQuality, needsLook } from "./lens-look";
-import { createWebLayers, createWebQuad, webQuadWidth, webScreenPlan, type WebLayers } from "./web-screen";
-import { loadVideoSource, openScreenVideo, type ScreenVideoPlayer, type VideoSource } from "./video-screen";
+import { captureWebLayerSnapshot, createWebLayers, createWebQuad, webQuadWidth, webScreenPlan, type WebLayerSnapshot, type WebLayers } from "./web-screen";
+import { loadVideoSource, openScreenVideo, type ScreenVideoPlayer, type VideoScreenHost, type VideoSource } from "./video-screen";
+import type { ViewportSurface } from "./viewport-surface";
 import { createCaptureScreens, probeVideoDecoder, type CaptureHost } from "./capture-screen";
 import type { VideoDecoderSupport } from "@opensekai/contracts";
 export interface RendererHandle {
@@ -71,7 +72,9 @@ export interface RendererHandle {
 }
 export interface RendererOptions {
     editor?: EditorOptions;
-    canvas: HTMLCanvasElement;
+    canvas: HTMLCanvasElement | OffscreenCanvas;
+    /** Optional input surface adapter when `canvas` is an OffscreenCanvas in a worker (ADR 0002). */
+    viewportSurface?: ViewportSurface;
     outputId: Id;
     mode: "auto" | "force-webgl2";
     resources: ResourceHost;
@@ -79,6 +82,12 @@ export interface RendererOptions {
     quality: QualityProfile;
     /** The page layers behind and in front of the canvas (B30 R5). Without them, the instance shows no web pages. */
     webLayers?: WebLayers;
+    /** Emits a serializable CSS3D transform snapshot after each rendered frame for main-thread web layers (ADR 0002). */
+    onWebLayerFrame?: (snapshot: WebLayerSnapshot) => void;
+    /** Injectable video host for OffscreenCanvas workers where HTMLVideoElement lives on the main thread (ADR 0002). */
+    videoHost?: VideoScreenHost;
+    /** Notifies a worker host when avatar model debug metadata is extracted. */
+    onModelInfo?: (assetId: string, debug: AssetDebug) => void;
     /** Only the OBS page plays video sound (B29 R16). Without it, each video element is muted. */
     audio?: boolean;
     /** The capture status and the capture route of the renderer client (B31 R14). Without it, a capture screen draws nothing. */
@@ -204,6 +213,15 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
     };
     const build = async (request: LoadRequest, report: (r: LoadReport) => void, cancelled: () => boolean): Promise<Ready> => {
         if (request.kind === "video") {
+            if (options.videoHost) {
+                const player = await options.videoHost.open(request.assetId, { loop: true, volume: 1 });
+                if (cancelled() || disposed) { player.dispose(); throw failure("CANCELLED", "Asset load cancelled"); }
+                const quad = createScreenMesh(player);
+                const release = () => { quad.dispose(); player.dispose(); };
+                try { await prepare(quad.root, report, cancelled); }
+                catch (error) { release(); throw error; }
+                return { root: quad.root, video: player, assetId: request.assetId, instanceDispose: release, lit: 0, warnings: [], dispose: release };
+            }
             const lease = await videos.acquire(request.assetId);
             if (cancelled() || disposed) { lease.release(); throw failure("CANCELLED", "Asset load cancelled"); }
             let player: ScreenVideoPlayer;
@@ -232,6 +250,7 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
             debugs.delete(request.assetId);
             debugs.set(request.assetId, asset.debug);
             for (const id of [...debugs.keys()].slice(0, -8)) debugs.delete(id);
+            options.onModelInfo?.(request.assetId, asset.debug);
             try {
                 if (!asset.vrm) throw failure("INVALID_INPUT", "Avatar asset has no VRM");
                 const avatar = createAvatarBinding(asset.vrm);
@@ -291,9 +310,11 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
         sphere?: CasterSphere | null;
         warnings?: AppError[];
     }>();
-    const editor = options.editor ? createEditorViewport(options.canvas, camera, scene, objects, options.editor) : null;
+    const isOffscreen = typeof OffscreenCanvas !== "undefined" && options.canvas instanceof OffscreenCanvas;
+    if (options.editor && isOffscreen && !options.viewportSurface) throw new Error("Editor on OffscreenCanvas requires viewportSurface");
+    const editor = options.editor ? createEditorViewport(options.viewportSurface ?? (options.canvas as HTMLCanvasElement), camera, scene, objects, options.editor) : null;
     const webLayers = options.webLayers ? createWebLayers(options.webLayers) : null;
-    let disposed = false, cleaned = false, accepted: RuntimeFrame | null = null, displayed: FrameApplied | null = null, displayFrame: RuntimeFrame | null = null;
+    let disposed = false, cleaned = false, hadWebPlans = false, accepted: RuntimeFrame | null = null, displayed: FrameApplied | null = null, displayFrame: RuntimeFrame | null = null;
     // Autofocus (#343 R7): the smoothed focus distance of each camera, and the elapsed time of the last frame it saw.
     const focusDistances = new Map<Id, number>();
     let previousElapsedMs: number | null = null;
@@ -725,7 +746,14 @@ export async function createRenderer(options: RendererOptions): Promise<Renderer
         if (disposed)
             throw failure("CANCELLED", "Renderer disposed");
         // The pages follow the camera that drew the canvas, in the logical output size stretched as the canvas is (B30 R7).
-        webLayers?.render({ plans: webPlans, root: id => objects.get(id)?.root, camera, width: output.width, height: output.height, cssWidth: options.canvas.clientWidth, cssHeight: options.canvas.clientHeight, selectedId: editor?.selectedId() ?? null });
+        if (webLayers && !isOffscreen) {
+            const domCanvas = options.canvas as HTMLCanvasElement;
+            webLayers.render({ plans: webPlans, root: id => objects.get(id)?.root, camera, width: output.width, height: output.height, cssWidth: domCanvas.clientWidth, cssHeight: domCanvas.clientHeight, selectedId: editor?.selectedId() ?? null });
+        }
+        if (options.onWebLayerFrame && (webPlans.length > 0 || hadWebPlans)) {
+            hadWebPlans = webPlans.length > 0;
+            options.onWebLayerFrame(captureWebLayerSnapshot({ plans: webPlans, root: id => objects.get(id)?.root, camera, width: output.width, height: output.height, selectedId: editor?.selectedId() ?? null }));
+        }
         displayFrame = frame;
         displayed = { outputId: options.outputId, sessionId: frame.sessionId, sequence: frame.sequence, tick: frame.tick, revision: frame.scene.revision, cameraId: cameraEntity.id, backend, cpuMs: performance.now() - started, gpuMs: applied ? gpuTimer.take() : null, warnings, qualityProfile: quality.id };
         for (const waiter of [...revisionWaiters]) waiter.check(frame.scene.revision);

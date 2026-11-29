@@ -1,8 +1,8 @@
 import { WebGPURenderer } from "three/webgpu";
 import type { Backend, GpuTimerSupport } from "@opensekai/contracts";
-export async function initializeBackend(canvas: HTMLCanvasElement, mode: "auto" | "force-webgl2", msaaSamples: 0 | 4 = 4) {
+export async function initializeBackend(canvas: HTMLCanvasElement | OffscreenCanvas, mode: "auto" | "force-webgl2", msaaSamples: 0 | 4 = 4) {
     // three keeps timestamps on WebGPU only when the device has `timestamp-query` (light scale R1).
-    const renderer = new WebGPURenderer({ canvas, alpha: true, antialias: msaaSamples > 0, samples: msaaSamples, forceWebGL: mode === "force-webgl2", trackTimestamp: true });
+    const renderer = new WebGPURenderer({ canvas: canvas as HTMLCanvasElement, alpha: true, antialias: msaaSamples > 0, samples: msaaSamples, forceWebGL: mode === "force-webgl2", trackTimestamp: true });
     try {
         await renderer.init();
     }

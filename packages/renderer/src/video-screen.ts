@@ -352,6 +352,10 @@ export interface ScreenVideoPlayer {
     settled(): Promise<void>;
     dispose(): void;
 }
+/** Injectable video player host so a worker renderer can receive transferred ImageBitmaps from the main thread (ADR 0002). */
+export interface VideoScreenHost {
+    open(assetId: string, options: { loop: boolean; volume: number }): Promise<ScreenVideoPlayer>;
+}
 type VideoElement = Pick<HTMLVideoElement, "playsInline" | "preload" | "loop" | "muted" | "volume" | "src" | "currentTime" | "duration" | "paused" | "seeking" | "error" | "readyState" | "videoWidth" | "videoHeight" | "play" | "pause" | "addEventListener" | "removeEventListener" | "removeAttribute" | "load"> & Partial<Pick<HTMLVideoElement, "requestVideoFrameCallback" | "cancelVideoFrameCallback">>;
 export interface PlayerOptions { audio: boolean; loop: boolean; volume: number; upload: VideoUpload; timeoutMs?: number; element?: () => VideoElement; bitmap?: (source: VideoElement) => Promise<ImageBitmap> }
 
