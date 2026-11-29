@@ -44,3 +44,14 @@ With a face source only, the head moves and the body stays still. Warudo moves t
 ## Out of scope
 
 Imported idle clips, the look-at-camera layer, the idle head animation, root and head translation from the head position, Blink Receptors, named pendulum profiles.
+
+
+## A graph for another character (2026-11-29)
+
+The template makes its graph for the selected character, or for the first character of the scene. The Blueprint panel does not show which character that is, and the scene selection is on another tab. With two characters, the owner got the graph on the wrong one, and the only way to change it was the Character field of each node: 29 nodes in this template.
+
+- The panel now shows the character of the selected graph in its toolbar, as a **Character** control. A change points each node at the new character in one step.
+- The control is for each graph, not only for this template: a graph from a file, a copy, or a graph made by hand has the same need.
+- It shows only when the graph has one character and the scene has more than one. A graph for a camera, or a graph that mixes two characters, has no single character to change, and a scene with one character has no choice to make.
+- The same motion on two characters is two graphs: **Duplicate blueprint**, then **Character** on the copy. One graph for a list of characters needs a node input for the character, which is a larger change of the node model.
+- Settings that hold names of one model (an expression, a mesh, a material) stay as they are. A name that the new character does not have fails on that node, as it does when a person changes the Character field of one node.
