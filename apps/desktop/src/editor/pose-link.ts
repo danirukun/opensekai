@@ -1,6 +1,5 @@
-import type { TrackingSample } from '@opensekai/contracts'
+import type { GuestPose } from '@opensekai/session'
 
-let latest: TrackingSample | null = null
 let sequence = 0
 let nextDueMs = Number.NEGATIVE_INFINITY
 // A clock tick that comes this much before the due time still sends.
@@ -10,18 +9,11 @@ let allow = false
 let participantId = ''
 let roomOffset = 0
 
-export function noteSample(sample: TrackingSample) {
-  latest = sample
-}
-
 export function setPoseSending(next: { sending: boolean; participantId: string; hz?: 30 | 60 }) {
   allow = next.sending
   participantId = next.participantId
   if (next.hz) hz = next.hz
-  if (!next.sending) {
-    latest = null
-    nextDueMs = Number.NEGATIVE_INFINITY
-  }
+  if (!next.sending) nextDueMs = Number.NEGATIVE_INFINITY
 }
 
 export function setPoseRate(next: 30 | 60) {
@@ -44,29 +36,19 @@ export function poseIntervalMs(rate: 30 | 60) {
   return 1000 / rate
 }
 
-/** The pose for this clock tick, or null when none is due. `nowMs` is the sender session clock. */
-export function poseTick(nowMs: number) {
-  if (!allow || !latest || !participantId || nowMs < nextDueMs - DUE_SLACK_MS) return null
+/** The frame for the pose of this clock tick, or null when none is due. `nowMs` is the sender session clock. */
+export function poseTick(nowMs: number, pose: GuestPose) {
+  if (!allow || !participantId || nowMs < nextDueMs - DUE_SLACK_MS) return null
   const step = poseIntervalMs(hz)
   // The schedule keeps its phase, so a tick that is a little early or late does not lose a pose. A long gap starts a new schedule.
   nextDueMs = nowMs - nextDueMs < step ? nextDueMs + step : nowMs + step
   sequence += 1
-  return frameFromSample(latest, participantId, sequence, nowMs)
+  return poseFrame(pose, participantId, sequence, nowMs)
 }
 
-export function frameFromSample(sample: TrackingSample, senderId: string, seq = sequence, sendAtMs = sample.receivedAtMs) {
-  const bones = Object.fromEntries(Object.entries(sample.bones).map(([name, bone]) => [name, {
-    rotation: bone.rotation,
-    ...(bone.position ? { position: bone.position } : {}),
-  }]))
-  return {
-    participantId: senderId,
-    seq,
-    sendAtMs,
-    bones,
-    expressions: sample.expressions,
-    ...(sample.root ? { root: sample.root } : {}),
-  }
+/** The frame of the pose channel: the final pose of the shared character, with the sender and the send time. */
+export function poseFrame(pose: GuestPose, senderId: string, seq: number, sendAtMs: number) {
+  return { participantId: senderId, seq, sendAtMs, bones: pose.bones, expressions: pose.expressions, ...(pose.root ? { root: pose.root } : {}) }
 }
 
 /** Receipt uses the host session clock, the same clock as `playRemote`'s `nowMs`. */

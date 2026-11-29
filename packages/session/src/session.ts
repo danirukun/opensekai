@@ -17,6 +17,7 @@ import { applyOverrides, dropOverrides, EMPTY_OVERRIDES, evaluatedEntity, materi
 import { advanceTweens, dropGraphTweens, dropTweens, EMPTY_TWEENS, transitionStart, tweenOwners, tweening, writeOrbit, writeTransitioned, type PropertyLayers, type TransitionEnd, type TweenLayer } from './tweens';
 import { advanceBlendShapes, blendShapeOwners, composeBlendShapes, dropGraphBlendShapes, EMPTY_BLEND_SHAPES, setBlendShape, type BlendShapeStates } from './blend-shapes';
 import { vmcPosesFor, withSendersStopped } from './vmc-send';
+import { guestPoseFor, type GuestPose } from './guest-pose';
 import { dropGraphLookAts, EMPTY_LOOK_AT, lookAtOwners, sceneLookup, setLookAt, stepLookAt, type LookAtStates } from './look-at';
 import { advanceSpringResets, type SpringResetState } from './spring-resets';
 import { advanceSnowCover, type SnowCoverState } from './snow-cover';
@@ -46,6 +47,8 @@ export interface Session {
     advance(elapsedMs: number, trackingNowMs?:number, input?: InputUpdate): RuntimeFrame;
     // The poses of the enabled VMC senders for a frame of this session, or null when no sender qualifies (B21 R8).
     vmcPoses(frame: RuntimeFrame): VmcPosesEnvelope | null;
+    /** The final pose of the character that a guest shares with a host. `avatarId` null means the first character. */
+    guestPose(frame: RuntimeFrame, avatarId: Id | null): GuestPose | null;
     editBlueprints(batch: unknown): Reply<{ revision: number; keystrokes: string[]; heldKeys?: string[]; devices?: DeviceKind[]; youtube?: true }>;
     inspectBlueprints(sinceRevision?: number): BlueprintInspect;
     debugBlueprints(since?: number): BlueprintDebug;
@@ -529,6 +532,7 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
             const poses = vmcPosesFor(persistent, frame.avatarPoses ?? [], record);
             return poses.length ? { kind: 'vmcPoses', sessionId, tick: frame.tick, poses } : null;
         },
+        guestPose: (frame, avatarId) => guestPoseFor(persistent, frame.avatarPoses ?? [], avatarId, record),
         setAssetRecords: storeRecords,
         meshList(avatarId) {
             const entity = persistent.entities.find(item => item.id === avatarId);

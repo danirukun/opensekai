@@ -2,11 +2,13 @@
  import {Button,Input,Select} from '@oshi-connect/ui';
  import {collab} from '../editor/collab.svelte';
  import type {RoomGuest} from '../editor/guest-room';
- let {relayUrl,disabled=false,onadmit,ondelay}:{relayUrl?:string|null;disabled?:boolean;onadmit?:(guest:RoomGuest)=>void;ondelay?:(ms:number)=>void}=$props();
+ let {relayUrl,characters=[],disabled=false,onadmit,ondelay}:{relayUrl?:string|null;characters?:{id:string;name:string}[];disabled?:boolean;onadmit?:(guest:RoomGuest)=>void;ondelay?:(ms:number)=>void}=$props();
  const room=$derived(collab.room),guest=$derived(collab.guest);
  let copied=$state(false);
  async function copy(){try{await navigator.clipboard.writeText(room.link??'');copied=true;}catch{copied=false;}}
- async function letIn(id:string){const admitted=await collab.letIn(id);if(admitted)onadmit?.(admitted);}
+ async function accept(id:string){const admitted=await collab.accept(id);if(admitted)onadmit?.(admitted);}
+ // The stored choice can name a character that is gone. Then the first character sends, as in the session.
+ const character=$derived(characters.find(item=>item.id===collab.characterId)?.id??characters[0]?.id??'');
 </script>
 <section class="collab-panel">
  <div class="panel-heading"><h2>Collab · Beta</h2></div>
@@ -19,10 +21,10 @@
     <div class="invite"><span class="link" title={room.link}>{room.link}</span><Button type="button" variant={room.knocks.length?'secondary':'primary'} onclick={copy}>{copied?'Copied':'Copy link'}</Button></div>
     {#if room.knocks.length||room.guests.length}
      <ul aria-label="Guests">
-      {#each room.knocks as knock (knock.id)}<li><span class="who">{knock.name} wants to join</span>{#if knock.words}<span class="words">{knock.words.join(' ')}</span>{/if}<Button type="button" variant="primary" onclick={()=>{void letIn(knock.id);}}>Let in</Button></li>{/each}
+      {#each room.knocks as knock (knock.id)}<li><span class="who">{knock.name} wants to join</span>{#if knock.words}<span class="words">{knock.words.join(' ')}</span>{/if}<Button type="button" variant="primary" onclick={()=>{void accept(knock.id);}}>Accept</Button></li>{/each}
       {#each room.guests as member (member.id)}<li><span class="who">{member.name}</span></li>{/each}
      </ul>
-     {#if room.knocks.some(knock=>knock.words)}<p class="status">Let a guest in only when the guest tells you the same words.</p>{/if}
+     {#if room.knocks.some(knock=>knock.words)}<p class="status">Accept a guest only when the guest tells you the same words.</p>{/if}
     {/if}
     {#if room.guests.length}<label class="option">Delay<input type="range" min="0" max="2000" step="100" value={room.offsetMs} oninput={event=>{collab.setDelay(Number(event.currentTarget.value));}} onchange={()=>ondelay?.(room.offsetMs)}/><span>{room.offsetMs} ms</span></label>{/if}
    {/if}
@@ -40,6 +42,8 @@
    <label class="option"><input type="checkbox" checked={room.sendMotion} onchange={event=>collab.setSendMotion(event.currentTarget.checked)}/>Send my motion</label>
    {#if room.sendMotion}
     <label class="option"><input type="checkbox" checked={room.rememberMotion} onchange={event=>collab.setRemember(event.currentTarget.checked)}/>Remember</label>
+    {#if characters.length>1}<Select label="Character" value={character} options={characters.map(item=>({value:item.id,label:item.name}))} onchange={event=>{collab.characterId=event.currentTarget.value;}}/>
+    {:else if !characters.length}<p class="status">Add a character to send its motion.</p>{/if}
     <Select label="Rate" value={String(room.rate)} options={[{value:'60',label:'60 Hz'},{value:'30',label:'30 Hz'}]} onchange={event=>collab.setRate(event.currentTarget.value==='30'?30:60)}/>
    {/if}
    {#if guest.phase==='idle'}<div><Button type="submit" variant={collab.link.trim()?'primary':'secondary'}>Join</Button></div>{/if}

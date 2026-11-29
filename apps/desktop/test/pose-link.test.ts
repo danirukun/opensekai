@@ -1,15 +1,11 @@
 import { expect, it } from 'vitest'
-import type { TrackingSample } from '@opensekai/contracts'
-import { noteSample, poseIntervalMs, poseTick, receivePose, setPoseSending } from '../src/editor/pose-link'
-import { JITTER_MIN_MS, playRemote } from '@opensekai/session'
+import { poseFrame, poseIntervalMs, poseTick, receivePose, setPoseSending } from '../src/editor/pose-link'
+import { JITTER_MIN_MS, playRemote, type GuestPose } from '@opensekai/session'
 
-const sample = {
-  sourceId: 'cam',
-  generation: 1,
-  receivedAtMs: 0,
+const pose = {
   bones: { hips: { rotation: [0, 0, 0, 1] as [number, number, number, number] } },
-  expressions: {},
-} satisfies TrackingSample
+  expressions: { aa: 0.5 },
+} satisfies GuestPose
 
 it('sends one pose each interval at 60 Hz and at 30 Hz', () => {
   expect(poseIntervalMs(60)).toBeCloseTo(1000 / 60)
@@ -17,8 +13,7 @@ it('sends one pose each interval at 60 Hz and at 30 Hz', () => {
   // `times` are the clock ticks of one second. The count is the poses that go out.
   const scan = (rate: 30 | 60, times: number[]) => {
     setPoseSending({ sending: true, participantId: 'guest', hz: rate })
-    noteSample(sample)
-    const sent = times.filter(time => poseTick(time)).length
+    const sent = times.filter(time => poseTick(time, pose)).length
     setPoseSending({ sending: false, participantId: 'guest' })
     return sent
   }
@@ -33,6 +28,18 @@ it('sends one pose each interval at 60 Hz and at 30 Hz', () => {
   const clock = Array.from({ length: 60 }, (_, i) => Math.round(i * poseIntervalMs(60)) + jitter[i % jitter.length]!)
   expect(scan(60, clock)).toBe(60)
   expect(scan(30, clock)).toBe(30)
+})
+
+it('sends the pose with the sender, a rising sequence, and the send time, and nothing without the consent', () => {
+  expect(poseTick(0, pose)).toBeNull()
+  setPoseSending({ sending: true, participantId: 'guest', hz: 60 })
+  const first = poseTick(100, pose), second = poseTick(117, pose)
+  expect(first).toMatchObject({ participantId: 'guest', sendAtMs: 100, bones: pose.bones, expressions: pose.expressions })
+  expect(second!.seq).toBe(first!.seq + 1)
+  expect(first).not.toHaveProperty('root')
+  expect(poseFrame({ ...pose, root: { position: [0, 0, 1], rotation: [0, 0, 0, 1] } }, 'guest', 7, 5).root).toEqual({ position: [0, 0, 1], rotation: [0, 0, 0, 1] })
+  setPoseSending({ sending: false, participantId: 'guest' })
+  expect(poseTick(200, pose)).toBeNull()
 })
 
 it('plays a pose when arrival uses the session clock', () => {

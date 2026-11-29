@@ -12,7 +12,7 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | D4 | Visemes, spectators, accounts, and the https landing page are out of this change | Build the landing page in this pull request |
 | D5 | A missing sequence does not hold a later pose. Playout uses send time | Wait for the next sequence number |
 | D6 | The room controls are a rail panel, Collab. Settings keeps only the relay URL | Keep the controls in Settings |
-| D7 | The panel uses the words of a game server for friends: host, invite link, join, let in, guests. See the term table in the analysis | Show the relay API words (knock, approve, participant) |
+| D7 | The panel uses the words of a game server for friends: host, invite link, join, accept, guests. See the term table in the analysis | Show the relay API words (knock, approve, participant) |
 | D8 | The room state is module state of the Editor window (`collab.svelte.ts`). A panel shows it and does not own it | Keep the state in the panel component |
 | D9 | The pose pump and the MediaPipe capture step run on the session clock tick | A window timer, which WebKit slows to 1 Hz for a covered window |
 | D10 | A missing relay URL means the hosted relay, `DEFAULT_RELAY_URL` | Stop until the operator types a URL |
@@ -36,6 +36,7 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | `SAFETY_WORD_COUNT` | 3 | Words from `packages/contracts/src/safety-words.ts` |
 | `DEFAULT_RELAY_URL` | `https://opensekai-relay.fly.dev` | The relay when Settings has no URL |
 | `REQUEST_POLL_MS` | 2000 | Time between two reads of the join requests while the host has a room |
+| `GUEST_EXPRESSION_LIMIT` | 64 | Expression weights in one guest pose. The pose channel carries no more |
 
 ## R — Requirements
 
@@ -77,7 +78,7 @@ R18. The words `knock`, `approve`, and `participant` do not show in the panel. T
 
 R19. While the host has a room, the Editor reads the join requests each `REQUEST_POLL_MS`. A request that was not in the last read gives one toast.
 
-R20. **Let in** approves the request and adds one enabled `remote` source with the guest's name and participant ID. A participant that already has a source gets no second source.
+R20. **Accept** approves the request and adds one enabled `remote` source with the guest's name and participant ID. A participant that already has a source gets no second source.
 
 R21. The guest sends motion only while **Send my motion** is set and the host let the guest in. A clear stops the motion at once. **Remember** stores the consent and the name in the Editor window storage. Without it, the next start has no consent.
 
@@ -93,6 +94,10 @@ R26. The delay control writes each guest source one time for each release of the
 
 R27. The panel lists the join requests oldest first. A new request goes below the rows that show.
 
+R28. The guest sends the final pose of one character from the session frame: the idle base, the tracking of each source kind by its weight, the bone offsets, and the bone translations, as normalized rotations with the VRM 1 axes. A raw bone goes out only on a rig with identity rest rotations. Expression weights above 0 go out, `GUEST_EXPRESSION_LIMIT` at most, the largest first.
+
+R29. The guest shares the first character of the scene, or the character that the Character control names. Without a character, or without a pose for it in the frame, no pose goes out.
+
 ## E — Entities
 
 - `packages/session/src/remote-playout.ts`: buffer delay and playout.
@@ -100,6 +105,7 @@ R27. The panel lists the join requests oldest first. A new request goes below th
 - `apps/desktop/src/editor/collab.svelte.ts`: the room state and the relay calls (R17, R19, R21, R25).
 - `apps/desktop/src/components/CollabPanel.svelte`: the panel (R18, R20, R26).
 - `packages/session/src/worker.ts` and `apps/desktop/src/bootstrap.ts`: the `clockTick` message and `tracking.onTick` (R22).
+- `packages/session/src/guest-pose.ts` and `packages/session/test/guest-pose.test.ts`: the final pose of the shared character (R28, R29).
 
 ## A — Approach
 

@@ -57,7 +57,7 @@ The operator already knows this model from games such as Minecraft. One person h
 | join link | **Invite link**, with **Copy link** |
 | knock (the action) | **Join** |
 | knock (the list row) | "`name` wants to join" |
-| approve | **Let in** |
+| approve | **Accept** |
 | approved participant | a row in **Guests**, and a source in the **Guests** group of the hierarchy |
 | safety words | "Words", with one line that tells both people to compare them |
 | `sendMotion` consent | **Send my motion** |
@@ -68,8 +68,8 @@ The operator already knows this model from games such as Minecraft. One person h
 
 1. Host: Collab, **Start hosting**. The invite link shows. **Copy link**.
 2. Guest: opens the link, or pastes it in Collab. Types a name. Ticks **Send my motion**. **Join**.
-3. Guest sees "Waiting for the host" and 3 words. Host gets a toast and a row: "`name` wants to join", the same 3 words, **Let in**.
-4. Host: **Let in**. A `remote` source with the guest's name appears in the hierarchy. The host selects it as the tracking source of a character.
+3. Guest sees "Waiting for the host" and 3 words. Host gets a toast and a row: "`name` wants to join", the same 3 words, **Accept**.
+4. Host: **Accept**. A `remote` source with the guest's name appears in the hierarchy. The host selects it as the tracking source of a character.
 5. Guest sees "Connected". Unticking **Send my motion** stops the motion at once.
 
 ### What the panel does not show yet
@@ -81,4 +81,14 @@ The operator already knows this model from games such as Minecraft. One person h
 ### Other findings of that QA run
 
 - A covered window slowed the pose timer and the MediaPipe capture timer to 1 Hz (WebKit timer alignment for a hidden page). Both now run on the session clock tick, which comes from the host over the WebSocket and is not a window timer.
-- The guest sends the newest MediaPipe sample only. A guest with a VMC, iFacialMocap, OpenSeeFace, or FaceKit source sends nothing, and the pose is not the final evaluated pose that issue 366 asks for. This stays open. The correct place is the session worker, on the path that `vmcPoses` already uses.
+- The guest sent the newest MediaPipe sample only. A guest with a VMC, iFacialMocap, OpenSeeFace, or FaceKit source sent nothing, and the pose was not the final evaluated pose that issue 366 asks for. See the next section.
+
+## Final evaluated pose (2026-11-29)
+
+The guest now sends the final pose of one character, not a tracking sample. The session worker makes it from the frame that the renderers get (`guest-pose.ts`): the idle base, the tracking of each source kind by its weight, the bone offsets, and the bone translations. The host plays it as the tracking input of a character, so the host sees the idle motion, the arms, and the body of the guest, and not only the head.
+
+- **Space.** The pose is normalized local rotations with the VRM 1 axes. A normalized value does not depend on the model, so the host can play it on a different model.
+- **Raw bones.** A VMC receiver gives raw rotations. They convert to the normalized space only on a rig with identity rest rotations (the same rule as the VMC sender). On other rigs the raw bones stay out. The asset record has no rest rotations, so a full conversion is not possible in the session.
+- **Expressions.** The weights are the final weights of the guest's character, with its expression names. Only weights above 0 go out, 64 at most, the largest first: the pose channel carries 64, and the host reads a missing name as 0. A host character with other expression names shows only the names that it has.
+- **Character.** The guest shares the first character of the scene. With 2 or more characters, the panel has a Character control.
+- **Path.** The session posts the pose to the Editor window for each clock while the guest sends. The window calls the `pose` command, as before. The pose does not go on the publisher WebSocket, so the host router and the wire protocol do not change. This keeps the window on the pose path; a move to the host router is a possible later change.

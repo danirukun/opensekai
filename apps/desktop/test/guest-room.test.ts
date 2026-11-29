@@ -8,7 +8,7 @@ const memory = () => {
   return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) }, removeItem: (key: string) => { values.delete(key) }, values }
 }
 
-it('moves a request to the guests on Let in and keeps the other requests', () => {
+it('moves a request to the guests on Accept and keeps the other requests', () => {
   const room = approveKnock({ ...emptyGuestRoom(), knocks: [knock('a', 'Aki'), knock('b', 'Xiu')] }, 'a')
   expect(room.knocks.map(item => item.id)).toEqual(['b'])
   expect(room.guests).toEqual([{ id: 'a', name: 'Aki' }])

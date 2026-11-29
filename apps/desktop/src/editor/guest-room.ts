@@ -12,7 +12,7 @@ export interface GuestKnock {
   words: readonly [string, string, string] | null
 }
 
-/** A guest that the host let in. */
+/** A guest that the host accepted. */
 export interface RoomGuest {
   id: string
   name: string
@@ -51,7 +51,7 @@ export function knocksFromRelay(rows: { participantId: string; name: string; kno
     const guest = row.publicKey ? decodeKey(row.publicKey) : null
     const words = hostKey && guest ? safetyWords(hostKey, guest) : null
     return [{ id: row.participantId, name: guestName(row.name), knockedAtMs: row.knockedAt, publicKey: row.publicKey, words }]
-    // Oldest first: a new request goes below the rows that show, so a Let in button does not move under the pointer.
+    // Oldest first: a new request goes below the rows that show, so an Accept button does not move under the pointer.
   }).sort((a, b) => a.knockedAtMs - b.knockedAtMs || a.id.localeCompare(b.id))
 }
 
@@ -70,7 +70,7 @@ export function guestName(name: unknown): string {
   return (typeof name === 'string' ? name : '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 64) || 'Guest'
 }
 
-/** The name of the source that Let in adds: the guest's name, with a number when the scene has that name. */
+/** The name of the source that Accept adds: the guest's name, with a number when the scene has that name. */
 export function guestSourceName(name: string, taken: readonly { name: string }[]): string {
   const base = guestName(name)
   const names = new Set(taken.map(item => item.name))

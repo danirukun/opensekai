@@ -5,6 +5,8 @@ export type { SessionWorkerMessage } from "./worker";
 
 export {bufferDelayMs,playRemote,JITTER_MIN_MS,JITTER_MAX_MS,EXTRAPOLATE_MS,STALE_AFTER_MS} from './remote-playout';
 export type {RemotePoseFrame,RemotePlayout,RemoteBone,ShownPose} from './remote-playout';
+export {guestPoseOf,guestPoseFor,GUEST_EXPRESSION_LIMIT} from './guest-pose';
+export type {GuestPose,GuestBone} from './guest-pose';
 export {createOneEuroFilter,createOneEuroVec3Filter,createOneEuroQuaternionFilter,DEFAULT_ONE_EURO_OPTIONS} from './one-euro-filter';
 export type {OneEuroOptions,SignalFilter} from './one-euro-filter';
 export {createTrackingSampleFilter} from './tracking-filter';

@@ -8,7 +8,7 @@
  import { Radio, PackageOpen, Workflow, FolderOpen, Save, Settings, Users } from '@lucide/svelte';
  import Stats from 'stats.js';
  import {createMediaPipeTracker} from './tracking/mediapipe';
- import {noteSample,poseTick,receivePose,setRoomOffset} from './editor/pose-link';
+ import {poseTick,receivePose,setRoomOffset} from './editor/pose-link';
  import {fitDevices} from './tracking/hidden-cameras';
  import { bootstrapDesktop } from './bootstrap';
  import { createEditorModel, type EditorModel, type EditorView } from './editor/model';
@@ -221,7 +221,10 @@ import { createEditorMemory } from './blueprints/editor-memory';
    }
   }catch{/* The pose channel is closed until a room is open. */}
  }
- // Let in gives the guest a source, so the guest shows in the hierarchy without a typed ID (R20).
+ // Accept gives the guest a source, so the guest shows in the hierarchy without a typed ID (R20).
+ const characters=$derived((view.scene?.entities??[]).filter(entity=>entity.kind==='avatar').map(({id,name})=>({id,name})));
+ // The session makes guest poses only while the guest is in a room and gave the consent.
+ $effect(()=>{session?.tracking.setGuestSend(collab.sending?collab.characterId:undefined);});
  async function admitGuest(guest:RoomGuest){
   const scene=model?.read().scene;
   if(!scene||!model)return;
@@ -298,7 +301,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
  const showCommands={open:()=>openShow(),save:()=>saveShow(),saveAs:()=>saveShow(true)};
  function runShowCommand(command:unknown){if(canEdit&&available&&typeof command==='string'&&Object.hasOwn(showCommands,command))void showCommands[command as keyof typeof showCommands]();}
  onMount(()=>{
-  let disposed=false,off=()=>{},offMenu=()=>{},offLink=()=>{},offGraphs=()=>{},offLoads=()=>{},offPlayback=()=>{},offClock=()=>{},offTick=()=>{},poll:ReturnType<typeof createEditorPoll>|undefined;
+  let disposed=false,off=()=>{},offMenu=()=>{},offLink=()=>{},offGraphs=()=>{},offLoads=()=>{},offPlayback=()=>{},offClock=()=>{},offTick=()=>{},offGuestPose=()=>{},poll:ReturnType<typeof createEditorPoll>|undefined;
   let tracker:ReturnType<typeof createMediaPipeTracker>|undefined;
   const stats=new Stats();stats.showPanel(0);stats.dom.style.position='static';monitorHost!.appendChild(stats.dom);
   try{perfVisible=localStorage.getItem('opensekai.scene.perfMonitor')==='true';}catch{}
@@ -325,20 +328,23 @@ import { createEditorMemory } from './blueprints/editor-memory';
    if(value.canEdit){void refreshRecent();void invoke<unknown>('show_template_list').then(list=>{templates=ShowTemplateSchema.array().max(16).parse(list);}).catch(()=>{});}
    offLoads=value.onLoadStatus(entries=>{loads=entries;});modelInfo=value.modelInfo;offPlayback=value.onPlayback(next=>{playback=next;});
    model=createEditorModel(value.client.api);sync=createBlueprintSync(value.client.api);debugFeed=createDebugFeed(value.client.api,showDebugToasts);liveTransform=createLiveTransform(model,code=>{transformError=code;},pending=>{livePending=pending;});liveField=createLiveEdit(model,()=>{},pending=>{fieldPending=pending;});
-   tracker=createMediaPipeTracker({now:()=>value.tracking.now()??0,onSample:sample=>{value.tracking.submit({samples:[sample],statuses:[]});noteSample(sample);},onStatus:status=>value.tracking.submit({samples:[],statuses:[status]}),onDevices:choices=>{devices=fitDevices(choices.map(device=>({deviceId:device.deviceId.slice(0,512),label:device.label.slice(0,128)})));}});
+   tracker=createMediaPipeTracker({now:()=>value.tracking.now()??0,onSample:sample=>{value.tracking.submit({samples:[sample],statuses:[]});},onStatus:status=>value.tracking.submit({samples:[],statuses:[status]}),onDevices:choices=>{devices=fitDevices(choices.map(device=>({deviceId:device.deviceId.slice(0,512),label:device.label.slice(0,128)})));}});
    offClock=value.tracking.onClock(reconcileTracking);
-   // The camera capture and the pose pump run on the session clock tick, so a covered window keeps their rate (R22).
+   // The camera capture and the pose pump run on the session clock, so a covered window keeps their rate (R22).
    offTick=value.tracking.onTick(now=>{
     tracker?.pump();
-    const frame=poseTick(now);
-    if(frame)void invoke('pose',{action:'send',payload:{frame}});
     if(collab.hosting)void takePoses(now);
+   });
+   // The session gives the final pose of the shared character for each clock while the guest sends (R28).
+   offGuestPose=value.tracking.onGuestPose((now,pose)=>{
+    const frame=poseTick(now,pose);
+    if(frame)void invoke('pose',{action:'send',payload:{frame}});
    });
    offGraphs=sync.subscribe(next=>{graphCount=next.length;});void sync.load().then(()=>{graphCount=sync!.view().length;blueprintsLoaded=true;});
    off=model.subscribe(next=>{const previous=view;view=next;if(previous.scene?.revision!==next.scene?.revision)draft=null;syncViewport();reconcileTracking();});
    poll=createEditorPoll(value.client.api,model,next=>{status=next;available=next.revision!==null;error=null;if(!available)cancelDrag();if(!savedMark&&next.revision!==null){savedMark={name:showName,revision:next.revision,blueprintRevision:next.blueprintRevision};startMark=savedMark;}syncViewport();},code=>{available=false;error=code;cancelDrag();syncViewport();},sync,()=>panel==='blueprints');await poll.poll();syncViewport();
   }).catch(cause=>{if(!disposed)error=cause instanceof Error?cause.message:'Session startup failed';});
-  return()=>{disposed=true;clearInterval(timer);offToasts();resize.disconnect();tracker?.shutdown();offClock();offTick();offLoads();offPlayback();liveTransform?.close();liveField?.close();poll?.close();off();offMenu();offLink();offGraphs();stats.dom.remove();void session?.stop().catch(()=>{});};
+  return()=>{disposed=true;clearInterval(timer);offToasts();resize.disconnect();tracker?.shutdown();offClock();offTick();offGuestPose();offLoads();offPlayback();liveTransform?.close();liveField?.close();poll?.close();off();offMenu();offLink();offGraphs();stats.dom.remove();void session?.stop().catch(()=>{});};
  });
 </script>
 <svelte:window onkeydown={key}/>
@@ -366,7 +372,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
    {:else if panel==='output'}<section class="output-panel panel-swap" in:panelIn out:panelOut><div class="panel-heading"><h2>Output</h2><HelpButton topic="output"/></div>{#if model}<OutputControls {model} {view} {status} {outputUrl} disabled={!canEdit||!available||livePending||fieldPending}/>{/if}</section>
    {:else if panel==='blueprints'}<div class="panel-swap" in:panelIn out:panelOut>{#if sync}<BlueprintPanel {api} {sync} debug={debugFeed} {memory} {status} {assets} scene={view.scene} selectedEntityId={view.selectedId} disabled={!canEdit||!available||view.pending} onrun={()=>{void model?.load();}} arrival={linkArrival}/>{/if}</div>
    {:else if panel==='settings'}<div class="panel-swap" in:panelIn out:panelOut><SettingsPanel {api} youtube={status?.youtube} relayUrl={status?.relayUrl} disabled={!canEdit} onchange={youtube=>{if(status)status={...status,youtube};}}/></div>
-   {:else if panel==='collab'}<div class="panel-swap" in:panelIn out:panelOut><CollabPanel relayUrl={status?.relayUrl} disabled={!canEdit||!available} onadmit={guest=>{void admitGuest(guest);}} ondelay={ms=>{void applyGuestDelay(ms);}}/></div>
+   {:else if panel==='collab'}<div class="panel-swap" in:panelIn out:panelOut><CollabPanel relayUrl={status?.relayUrl} characters={characters} disabled={!canEdit||!available} onadmit={guest=>{void admitGuest(guest);}} ondelay={ms=>{void applyGuestDelay(ms);}}/></div>
    {:else}<div class="panel-swap" in:panelIn out:panelOut><AssetList {assets} {warnings}/></div>{/if}
   </div>
  </div>

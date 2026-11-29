@@ -16,6 +16,8 @@ let room=$state<GuestRoom>({...emptyGuestRoom(),sendMotion:prefs.sendMotion,reme
 let starting=$state(false),hostError=$state<string|null>(null);
 let guest=$state<GuestState>(idle());
 let name=$state(prefs.name),link=$state('');
+// The character whose motion the guest sends. Null is the first character of the scene.
+let characterId=$state<string|null>(null);
 let hostKey:Uint8Array|null=null,requestTimer:ReturnType<typeof setTimeout>|undefined,waitRun=0;
 
 const keyBytes=(text:string)=>Uint8Array.from(atob(text),char=>char.charCodeAt(0));
@@ -35,7 +37,7 @@ async function readRequests(){
  const rows=(response.body as {knocks:{participantId:string;name:string;knockedAt:number;publicKey:string|null}[]}).knocks;
  const next=withKnocks(room,knocksFromRelay(rows,hostKey,Date.now()));
  const added=newKnocks(room.knocks,next.knocks);
- // The guest reads the pose key only after Let in, so one wrap for each new request is enough.
+ // The guest reads the pose key only after Accept, so one wrap for each new request is enough.
  for(const knock of added){
   if(!knock.publicKey)continue;
   const wrapped=await invoke<{wrappedKey:string}>('pose',{action:'wrap',payload:{publicKey:knock.publicKey}});
@@ -73,6 +75,10 @@ export const collab={
  get starting(){return starting;},
  get hostError(){return hostError;},
  get guest(){return guest;},
+ /** True while the guest is in a room and gave the motion consent. */
+ get sending(){return guest.phase==='connected'&&consentReady(room,'motion');},
+ get characterId(){return characterId;},
+ set characterId(value:string|null){characterId=value;},
  get name(){return name;},
  set name(value:string){name=value;remember();},
  get link(){return link;},
@@ -96,13 +102,13 @@ export const collab={
   }catch(cause){hostError=failure('Could not start hosting',cause);}finally{starting=false;}
  },
  /** Approves one join request. Returns the guest, so the caller can add its source (R20). */
- async letIn(id:string):Promise<RoomGuest|null>{
+ async accept(id:string):Promise<RoomGuest|null>{
   const knock=room.knocks.find(item=>item.id===id);
   if(!knock||!room.roomId||!room.hostSecret)return null;
   try{
    const response=await post(`${relayRoot(room.relayUrl)}/${room.roomId}/approve`,{hostSecret:room.hostSecret,participantId:id});
-   if(response.status!==200){hostError='Could not let the guest in';return null;}
-  }catch(cause){hostError=failure('Could not let the guest in',cause);return null;}
+   if(response.status!==200){hostError='Could not accept the guest';return null;}
+  }catch(cause){hostError=failure('Could not accept the guest',cause);return null;}
   room=approveKnock(room,id);hostError=null;
   return {id,name:knock.name};
  },
