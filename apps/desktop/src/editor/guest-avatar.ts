@@ -62,6 +62,9 @@ export function sharedAvatar(state: { connected: boolean; shareAvatar: boolean; 
   return state.connected && state.shareAvatar && state.assetId && !isGuestAsset(state.assetId) ? state.assetId : null
 }
 
+/** The tries of one avatar transfer before the app stops and shows the failure. */
+export const AVATAR_TRIES = 3
+
 /**
  * What one read of the guest list means for the avatars on the host. `avatars` gives the avatar ID of each
  * guest that shares one. `take` has the guests with an avatar that the host does not have. `gone` has the

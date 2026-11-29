@@ -1,7 +1,7 @@
 import {invoke} from '@tauri-apps/api/core';
 import {toasts} from '@oshi-connect/ui';
 import {AssetRecordSchema,joinLink,safetyWords,type AssetRecord} from '@opensekai/contracts';
-import {avatarChanges,sharedAvatar,withAvatars} from './guest-avatar';
+import {AVATAR_TRIES,avatarChanges,sharedAvatar,withAvatars} from './guest-avatar';
 import {approveKnock,closedRoom,createRoomBody,emptyGuestRoom,endMessage,guestName,guestsGone,hostRoom,knockCall,knocksFromRelay,newKnocks,pastedJoin,poseSender,readGuestPrefs,relayBase,relayRoot,REQUEST_POLL_MS,setDelay,setRate,withKnocks,withoutGuest,writeGuestPrefs,type GuestRoom,type RoomGuest} from './guest-room';
 import {setPoseRate,setPoseSending,setRoomOffset} from './pose-link';
 
@@ -25,7 +25,9 @@ let name=$state(prefs.name),link=$state('');
 // The character whose motion the guest sends. Null is the first character of the scene.
 let characterId=$state<string|null>(null);
 // The model of that character, and what the guest gave to the relay: the asset that it sent or sends now.
-let avatarAssetId:string|null=null,sentAvatar:string|null=null,avatarRun=0;
+let avatarAssetId:string|null=null,sentAvatar:string|null=null,avatarRun=0,sendTries=0;
+// The tries of the host to take one avatar, by avatar ID.
+const takeTries=new Map<string,number>();
 let avatar=$state<AvatarState>({phase:'idle',error:null});
 // The guests whose avatar the host takes now. A large model needs a minute or more, so the panel shows it.
 let avatarLoading=$state<string[]>([]);
@@ -50,9 +52,10 @@ function syncPose(){
 // The guest gives the model of its character to the host, or takes it back (R45, R46).
 function syncAvatar(){
  const wanted=sharedAvatar({connected:guest.phase==='connected',shareAvatar:room.shareAvatar,assetId:avatarAssetId}),current=seat;
- if(wanted===sentAvatar)return;
+ // No change. A send that waits for its next try ends here when the guest cleared the consent.
+ if(wanted===sentAvatar){if(!wanted&&avatar.phase==='sending')avatar={phase:'idle',error:null};return;}
  const run=++avatarRun,had=sentAvatar;
- sentAvatar=wanted;
+ sentAvatar=wanted;sendTries++;
  if(!current?.participantSecret){avatar={phase:'idle',error:null};return;}
  const url=`${relayRoot(current.relayUrl)}/${current.roomId}/avatar`,participantSecret=current.participantSecret;
  const takeBack=()=>{void post(`${url}/remove`,{participantSecret}).catch(()=>{/* The relay drops the avatar with the guest. */});};
@@ -62,16 +65,25 @@ function syncAvatar(){
   if(run===avatarRun)avatar={phase:'sent',error:null};
   // The guest cleared the consent while the model was on its way. The relay has it now, so it goes back.
   else if(sentAvatar===null&&seat===current)takeBack();
- },cause=>{if(run===avatarRun)avatar={phase:'failed',error:failure('Could not send the avatar',cause)};});
+ },cause=>{
+  if(run!==avatarRun)return;
+  // A relay that the app did not reach can be there a moment later, so the send starts again.
+  if(sendTries<AVATAR_TRIES){sentAvatar=null;setTimeout(()=>{if(run===avatarRun)syncAvatar();},5000);return;}
+  avatar={phase:'failed',error:failure('Could not send the avatar',cause)};
+ });
 }
+// A new choice of the guest starts the count of the tries again.
+function shareAgain(){sendTries=0;syncAvatar();}
 const tellAvatarGone=(guests:readonly RoomGuest[])=>{if(guests.length)for(const listener of avatarGoneListeners)listener(guests.map(item=>item.id));};
 // The host takes the avatar of one guest: the host process downloads it, opens it, and checks it (R48).
 async function takeAvatar(owner:RoomGuest,avatarId:string){
  const {roomId,hostSecret,relayUrl}=room;
  if(!roomId||!hostSecret)return;
  const current=()=>room.roomId===roomId&&room.guests.some(item=>item.id===owner.id&&item.avatarId===avatarId);
+ const tries=(takeTries.get(avatarId)??0)+1;
+ takeTries.set(avatarId,tries);
  avatarLoading=[...avatarLoading.filter(id=>id!==owner.id),owner.id];
- toasts.push({variant:'info',message:`Loading the avatar of ${owner.name}`},8000);
+ if(tries===1)toasts.push({variant:'info',message:`Loading the avatar of ${owner.name}`},8000);
  try{
   const reply=await invoke<{record:unknown}>('guest_avatar',{action:'take',payload:{url:`${relayRoot(relayUrl)}/${roomId}/avatar/read`,hostSecret,participantId:owner.id}});
   const record=AssetRecordSchema.parse(reply.record);
@@ -80,7 +92,12 @@ async function takeAvatar(owner:RoomGuest,avatarId:string){
   for(const listener of avatarListeners)listener({guest:owner,record});
   // The host has the model, so the relay can drop the bytes.
   await post(`${relayRoot(relayUrl)}/${roomId}/avatar/done`,{hostSecret,participantId:owner.id,avatarId});
- }catch{if(current())toasts.push({variant:'error',message:`Could not load the avatar of ${owner.name}`},8000);}
+ }catch{
+  if(!current())return;
+  // The next read of the guest list takes the avatar again, because the host does not have it.
+  if(tries<AVATAR_TRIES)room={...room,guests:room.guests.map(item=>item.id===owner.id?{...item,avatarId:null}:item)};
+  else toasts.push({variant:'error',message:`Could not load the avatar of ${owner.name}`},8000);
+ }
  // A newer avatar of the same guest has its own take, which keeps the mark.
  finally{if(!room.guests.some(item=>item.id===owner.id&&item.avatarId&&item.avatarId!==avatarId))avatarLoading=avatarLoading.filter(id=>id!==owner.id);}
 }
@@ -89,6 +106,7 @@ function endHosting(message:string|null=null){
  clearTimeout(requestTimer);
  const guests=room.guests;
  room=closedRoom(room);hostKey=null;hostError=message;
+ takeTries.clear();avatarLoading=[];
  syncPose();
  closePose();
  tellGone(guests);
@@ -136,7 +154,7 @@ function endGuest(message:string|null=null){
  const host=guest.hostId;
  waitRun++;seat=null;
  // The relay drops the avatar with the place of the guest.
- avatarRun++;sentAvatar=null;avatar={phase:'idle',error:null};
+ avatarRun++;sentAvatar=null;sendTries=0;avatar={phase:'idle',error:null};
  guest=idle(message);
  // The source that showed the motion of the host has no more use.
  if(host)tellGone([{id:host,name:''}]);
@@ -189,7 +207,7 @@ export const collab={
  set characterId(value:string|null){characterId=value;},
  /** The model of the shared character. The scene owner sets it. A change in a room sends the new model (R46). */
  get avatarAssetId(){return avatarAssetId;},
- set avatarAssetId(value:string|null){avatarAssetId=value;syncAvatar();},
+ set avatarAssetId(value:string|null){if(value===avatarAssetId)return;avatarAssetId=value;shareAgain();},
  /** The avatar of the guest on its way to the host. */
  get avatar(){return avatar;},
  /** The participant IDs of the guests whose avatar the host takes now. */
@@ -287,7 +305,7 @@ export const collab={
  },
  setSendMotion(value:boolean){room={...room,sendMotion:value,remember:(value||room.shareAvatar)&&room.remember};remember();syncPose();},
  /** The guest gives the model of its character to the host, or takes it back. */
- setShareAvatar(value:boolean){room={...room,shareAvatar:value,remember:(value||room.sendMotion)&&room.remember};remember();syncAvatar();},
+ setShareAvatar(value:boolean){room={...room,shareAvatar:value,remember:(value||room.sendMotion)&&room.remember};remember();shareAgain();},
  setRemember(value:boolean){room={...room,remember:value};remember();},
  /** The host shares the motion of its character with each guest of the room, or stops that. */
  setShareMotion(value:boolean){room={...room,shareMotion:value};syncPose();},

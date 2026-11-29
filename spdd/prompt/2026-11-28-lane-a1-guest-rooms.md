@@ -48,6 +48,7 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | `GUEST_EXPRESSION_LIMIT` | 64 | Expression weights in one guest pose. The pose channel carries no more |
 | `DEFAULT_REMOTE_SMOOTHING` | min cutoff 10 Hz, beta 0.5, derivative cutoff 1 Hz | Smoothing of a guest source without stored values. A local source has min cutoff 5 Hz |
 | `GUEST_AVATAR_MAX_BYTES` | 268435456 | The largest model that a guest can share (256 MiB). It is the import limit of the app, so a guest can share each model that it can import |
+| `AVATAR_TRIES` | 3 | The tries of one send or one take of an avatar |
 | `AVATAR_TTL_MS` | 600000 | The time that the relay keeps a sealed avatar that the host did not take |
 | `AVATAR_BUDGET_BYTES` | 301989888 | The sealed avatar bytes that one relay keeps in all rooms (288 MiB): one model of the largest size, and some models of a common size. The relay reads the environment variable of the same name |
 
@@ -154,6 +155,8 @@ R50. For each avatar that the host took, the host adds one character with the na
 R51. When a guest is no longer in the room, for each reason, or takes its avatar back, the host removes the character of that guest and drops the memory asset. When the host has no room, it has no memory asset.
 
 R52. **Save Show** writes no character that uses a memory asset.
+
+R54. A send or a take of an avatar that fails starts again, `AVATAR_TRIES` times at most. After the last failure, the guest sees the reason in the panel, and the host gets one toast. The room calls and the avatar calls of one app use one HTTP client, so the reads of the room state use one open connection.
 
 R53. While the host takes the avatar of a guest, the row of that guest in the panel shows "Loading avatar…", and the start of the take gives one toast. A large model needs a minute or more, and the host sees the scene, not the panel.
 

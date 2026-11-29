@@ -634,15 +634,9 @@ async fn relay_call(
             ids: vec![],
         });
     }
-    let response = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .build()
-        .map_err(|_| AppError {
-            code: ErrorCode::Unavailable,
-            message: "Relay call failed".into(),
-            ids: vec![],
-        })?
+    let response = relay_client()
         .post(target)
+        .timeout(std::time::Duration::from_secs(20))
         .header("content-type", "application/json")
         .body(bytes)
         .send()
@@ -658,6 +652,12 @@ async fn relay_call(
         .await
         .unwrap_or(serde_json::Value::Null);
     Ok(serde_json::json!({ "status": status, "body": body }))
+}
+/// The one HTTP client for the relay. A room reads its state each 1 s to 2 s. One client keeps one
+/// connection open for these reads; a client for each call opened a TCP and TLS connection each time.
+pub(crate) fn relay_client() -> &'static reqwest::Client {
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    CLIENT.get_or_init(reqwest::Client::new)
 }
 pub(crate) fn relay_https_rooms(raw: &str) -> Result<reqwest::Url, AppError> {
     let url = reqwest::Url::parse(raw).map_err(|_| AppError {

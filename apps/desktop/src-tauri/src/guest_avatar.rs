@@ -48,13 +48,6 @@ fn text<'a>(payload: &'a Value, key: &str) -> Result<&'a str, AppError> {
         .ok_or_else(|| fail(ErrorCode::InvalidInput, "Invalid avatar call"))
 }
 
-fn client() -> Result<reqwest::Client, AppError> {
-    reqwest::Client::builder()
-        .timeout(TRANSFER_TIMEOUT)
-        .build()
-        .map_err(|_| fail(ErrorCode::Unavailable, "Relay call failed"))
-}
-
 /// The message for the guest when the relay did not take the avatar.
 fn send_failure(status: u16) -> &'static str {
     match status {
@@ -110,8 +103,9 @@ pub async fn guest_avatar(ports: &ServicePorts, action: &str, payload: &Value) -
             })
             .await?;
             let bytes = sealed.len();
-            let response = client()?
+            let response = crate::relay_client()
                 .post(url)
+                .timeout(TRANSFER_TIMEOUT)
                 .header("content-type", "application/octet-stream")
                 .header("x-participant-secret", secret)
                 .body(sealed)
@@ -131,8 +125,9 @@ pub async fn guest_avatar(ports: &ServicePorts, action: &str, payload: &Value) -
             let participant = text(payload, "participantId")?.to_string();
             let body = json!({ "hostSecret": text(payload, "hostSecret")?, "participantId": participant });
             let key = crate::pose::room_key().ok_or_else(|| fail(ErrorCode::Unavailable, "No room key"))?;
-            let mut response = client()?
+            let mut response = crate::relay_client()
                 .post(url)
+                .timeout(TRANSFER_TIMEOUT)
                 .json(&body)
                 .send()
                 .await
