@@ -35,7 +35,7 @@ describe('spike stall meter', () => {
     expect(summary.stages.prepare?.maxBlockMs).toBe(140);
   });
 
-  it('attributes timer drift blocks and rAF gaps to the active stage', () => {
+  it('attributes timer drift blocks to the active stage and measures rAF gaps', () => {
     let time = 0;
     let nextRafId = 1;
     let nextTimerId = 1;
@@ -87,5 +87,47 @@ describe('spike stall meter', () => {
     expect(result.stages.prepare?.maxBlockMs).toBeGreaterThanOrEqual(122);
     expect(rafs.size).toBe(0);
     expect(timers.size).toBe(0);
+  });
+
+  it('attributes synchronous stalls that end before the timer fires to the ended stage', () => {
+    let time = 0;
+    let nextTimerId = 1;
+    const timers = new Map<number, () => void>();
+
+    const meter = createStallMeter({
+      now: () => time,
+      requestFrame: () => 1,
+      cancelFrame: () => {},
+      scheduleTimer: cb => {
+        const id = nextTimerId++;
+        timers.set(id, cb);
+        return id;
+      },
+      clearTimer: id => {
+        timers.delete(id);
+      },
+    });
+
+    const fireTimers = () => {
+      for (const [id, cb] of [...timers]) {
+        timers.delete(id);
+        cb();
+      }
+    };
+
+    meter.start();
+    time = 4;
+    fireTimers();
+
+    meter.beginStage('parse');
+    time += 80;
+    meter.endStage('parse');
+
+    time += 4;
+    fireTimers();
+
+    const result = meter.stop();
+    expect(result.stages.parse?.maxBlockMs).toBeGreaterThanOrEqual(70);
+    expect(result.stages.idle?.maxBlockMs ?? 0).toBeLessThan(70);
   });
 });

@@ -73,6 +73,9 @@ export function createStallMeter(clock: StallMeterClock = defaultClock()): Stall
   let rafId: number | null = null;
   let timerId: number | null = null;
   let activeStage = 'idle';
+  const stageStack: string[] = [];
+  let lastEndedStage: string | null = null;
+  let lastEndedAt = 0;
 
   const rafGaps: number[] = [];
   const blocks: LongBlockSample[] = [];
@@ -106,13 +109,20 @@ export function createStallMeter(clock: StallMeterClock = defaultClock()): Stall
     rafId = clock.requestFrame(onRaf);
   };
 
+  const stageForTimerDrift = (now: number): string => {
+    if (activeStage !== 'idle') return activeStage;
+    if (lastEndedStage !== null && lastEndedAt >= lastTimerAt) return lastEndedStage;
+    return 'idle';
+  };
+
   const onTimer = () => {
     if (!running) return;
     const now = clock.now();
     const drift = Math.max(0, now - lastTimerAt - TIMER_INTERVAL_MS);
     if (drift >= LONG_BLOCK_RECORD_THRESHOLD_MS) {
-      pushBlock(activeStage, drift, now - startedAt);
+      pushBlock(stageForTimerDrift(now), drift, now - startedAt);
     }
+    lastEndedStage = null;
     lastTimerAt = now;
     timerId = clock.scheduleTimer(onTimer, TIMER_INTERVAL_MS);
   };
@@ -128,24 +138,36 @@ export function createStallMeter(clock: StallMeterClock = defaultClock()): Stall
       timerId = clock.scheduleTimer(onTimer, TIMER_INTERVAL_MS);
     },
     beginStage(name: string) {
+      stageStack.push(activeStage);
       activeStage = name;
       ensureStage(name);
       stageStarts.set(name, clock.now());
     },
     endStage(name: string) {
+      const now = clock.now();
       const start = stageStarts.get(name);
       if (start !== undefined) {
         const stat = ensureStage(name);
-        stat.durationMs += Math.max(0, clock.now() - start);
+        stat.durationMs += Math.max(0, now - start);
         stageStarts.delete(name);
       }
-      if (activeStage === name) activeStage = 'idle';
+      lastEndedStage = name;
+      lastEndedAt = now;
+      if (activeStage === name) {
+        const parent = stageStack.pop();
+        activeStage = parent ?? 'idle';
+      }
     },
     recordBlock(stage: string, durationMs: number) {
       pushBlock(stage, Math.max(0, durationMs), Math.max(0, clock.now() - startedAt));
     },
     stop(): StallSummary {
       if (running) {
+        const now = clock.now();
+        const drift = Math.max(0, now - lastTimerAt - TIMER_INTERVAL_MS);
+        if (drift >= LONG_BLOCK_RECORD_THRESHOLD_MS) {
+          pushBlock(stageForTimerDrift(now), drift, now - startedAt);
+        }
         running = false;
         if (rafId !== null) { clock.cancelFrame(rafId); rafId = null; }
         if (timerId !== null) { clock.clearTimer(timerId); timerId = null; }
