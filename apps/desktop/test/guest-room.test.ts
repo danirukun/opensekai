@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { DEFAULT_RELAY_URL } from '@opensekai/contracts'
-import { approveKnock, closedRoom, consentReady, emptyGuestRoom, endMessage, guestsGone, withoutGuest, GUEST_PREFS_KEY, guestName, guestSourceName, knockCall, knocksFromRelay, newKnocks, pastedJoin, readGuestPrefs, relayBase, relayRoot, withKnocks, writeGuestPrefs, type GuestKnock } from '../src/editor/guest-room'
+import { approveKnock, closedRoom, consentReady, hostRoom, poseRate, poseSender, emptyGuestRoom, endMessage, guestsGone, withoutGuest, GUEST_PREFS_KEY, guestName, guestSourceName, knockCall, knocksFromRelay, newKnocks, pastedJoin, readGuestPrefs, relayBase, relayRoot, withKnocks, writeGuestPrefs, type GuestKnock } from '../src/editor/guest-room'
 
 const knock = (id: string, name = id): GuestKnock => ({ id, name, knockedAtMs: 0, publicKey: null, words: null })
 const memory = () => {
@@ -62,6 +62,32 @@ it('tells the guest why the room ended, and keeps the choices of the person for 
   expect(endMessage(200, true)).toBeNull()
   const hosted = { ...emptyGuestRoom(), roomId: 'r', hostSecret: 's', code: 'QA7Z', link: 'l', sendMotion: true, rememberMotion: true, rate: 30 as const, offsetMs: 300, guests: [{ id: 'a', name: 'Aki' }] }
   expect(closedRoom(hosted)).toEqual({ ...emptyGuestRoom(), sendMotion: true, rememberMotion: true, rate: 30, offsetMs: 300 })
+  // The host shares its motion for one room only: the next room starts without it.
+  expect(closedRoom({ ...hosted, hostId: 'h', shareMotion: true })).toMatchObject({ hostId: null, shareMotion: false })
+})
+
+it('gives the pose rate between two reads of the channel counts', () => {
+  expect(poseRate(100, 160, 1000)).toBe(60)
+  expect(poseRate(100, 130, 500)).toBe(60)
+  expect(poseRate(100, 100, 1000)).toBe(0)
+  // A new channel starts its counts at 0.
+  expect(poseRate(100, 5, 1000)).toBe(0)
+  expect(poseRate(0, 60, 0)).toBe(0)
+})
+
+it('sends motion as the guest with the consent, or as the host that shares its motion', () => {
+  const created = { roomId: 'room-id-1', hostSecret: 's', linkSecret: '0123456789abcdef0123456789abcdef', roomCode: 'QA7Z', participantId: 'host-1' }
+  const hosting = hostRoom(emptyGuestRoom(), created, new Uint8Array(4))
+  const out = { connected: false, id: '' }
+  expect(hosting.hostId).toBe('host-1')
+  expect(poseSender(hosting, out)).toBeNull()
+  expect(poseSender({ ...hosting, shareMotion: true }, out)).toBe('host-1')
+  // The choice of the host does nothing without a room, and the consent of the guest does nothing for a host.
+  expect(poseSender({ ...emptyGuestRoom(), shareMotion: true }, out)).toBeNull()
+  expect(poseSender({ ...hosting, sendMotion: true }, out)).toBeNull()
+  const joined = { connected: true, id: 'guest-1' }
+  expect(poseSender({ ...emptyGuestRoom(), sendMotion: true }, joined)).toBe('guest-1')
+  expect(poseSender({ ...emptyGuestRoom(), shareMotion: true }, joined)).toBeNull()
 })
 
 it('sends motion only while Send my motion is set', () => {

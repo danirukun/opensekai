@@ -18,6 +18,7 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | D10 | A missing relay URL means the hosted relay, `DEFAULT_RELAY_URL` | Stop until the operator types a URL |
 | D11 | The panel does not show avatar sharing until the path exists | Show controls that do nothing |
 | D14 | Each side can end its part. The guest leaves, or takes back its request. The host removes a guest, refuses a request, or stops hosting. The other side sees it in 2 s or less, from its relay read | A push message from the relay, which needs a new channel |
+| D16 | The host can share the motion of its character with each guest of the room. It is one room option, off at the start of each room. The poses use the path of the guest poses: the relay already gives the data of one participant to each other participant | A pose path for each guest, or a choice for each guest |
 | D15 | A guest source goes out of the scene when its guest is no longer in the room. A guest that comes back has a new participant ID, so the old source has no use | Keep the source and its character links |
 | D12 | A guest joins in one of two ways, as in ADR 0001. The guest types the room code in the app, or the guest opens the invite link and the link starts the join request in the running app. The two ways need the host approval | A join field for the link only, and no room code |
 | D13 | A join request by room ID must send the link secret. A join request by room code has no secret, because a person types the code | Accept a join request that has only the room ID |
@@ -120,6 +121,12 @@ R37. While a guest is in a room or waits, it reads its place each `REQUEST_POLL_
 R38. When a guest is no longer in the room of a host, for each reason, the host removes the `remote` source of that guest from the scene.
 
 R39. When the relay does not know the room of a host (a relay restart), the host side closes the room and shows a message.
+
+R40. While a host has a room and **Share my motion with guests** is set, the host sends the final pose of its character (R28, R29) with its own participant ID, at the rate of R22. A clear stops the poses at once. Each new room starts with the option clear.
+
+R41. A guest in a room takes the poses that come in. The first pose with the participant ID of the host adds one `remote` source named `Host`. That source goes out of the scene when the guest is no longer in the room. Poses of other guests have no source on a guest and are not played.
+
+R42. The Collab panel has a Debug part, closed at the start. It shows the role, the relay, the room ID, the participant ID of this app, the host ID on a guest, the state of the pose channel, and the counts of the pose channel: poses, rate, and size sent and received, poses that the channel did not accept, and messages that did not open. It reads the counts each second only while it is open.
 
 R29. The guest shares the first character of the scene, or the character that the Character control names. Without a character, or without a pose for it in the frame, no pose goes out.
 

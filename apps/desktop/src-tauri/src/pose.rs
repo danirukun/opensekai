@@ -12,6 +12,22 @@ struct Link {
     identity: Identity,
     group: Option<[u8; 32]>,
     session: Option<Session>,
+    stats: PoseStats,
+}
+
+/// Counts of the pose channel since `prepare`, for the Debug part of the Collab panel.
+#[derive(Default)]
+struct PoseStats {
+    /// Poses that the channel accepted, and their sealed size.
+    tx_frames: u64,
+    tx_bytes: u64,
+    /// Poses that the channel did not accept: it was not open yet, or its buffer was full.
+    tx_dropped: u64,
+    /// Poses that came in and opened with the room key, and their sealed size.
+    rx_frames: u64,
+    rx_bytes: u64,
+    /// Messages that did not open with the room key, or were not a pose.
+    rx_rejected: u64,
 }
 
 static LINK: Mutex<Option<Link>> = Mutex::new(None);
@@ -143,7 +159,7 @@ pub async fn pose(action: &str, payload: &Value) -> Result<Value, AppError> {
             let public_key = STANDARD.encode(identity.public_bytes());
             let host = payload.get("role").and_then(Value::as_str) == Some("host");
             let group = host.then(random_room_key);
-            *lock() = Some(Link { identity, group, session: None });
+            *lock() = Some(Link { identity, group, session: None, stats: PoseStats::default() });
             Ok(json!({ "publicKey": public_key }))
         }
         "wrap" => {
@@ -195,21 +211,50 @@ pub async fn pose(action: &str, payload: &Value) -> Result<Value, AppError> {
             let link = link.as_mut().ok_or_else(|| unavailable("Pose channel is closed"))?;
             let group = link.group.ok_or_else(|| unavailable("No room key"))?;
             let session = link.session.as_mut().ok_or_else(|| unavailable("Pose channel is closed"))?;
-            session.send(&seal_pose(&group, &plain)).map_err(|_| unavailable("Pose send failed"))?;
-            Ok(json!({ "sent": true }))
+            let sealed = seal_pose(&group, &plain);
+            let accepted = session.send(&sealed).map_err(|_| unavailable("Pose send failed"))?;
+            if accepted {
+                link.stats.tx_frames += 1;
+                link.stats.tx_bytes += sealed.len() as u64;
+            } else {
+                link.stats.tx_dropped += 1;
+            }
+            Ok(json!({ "sent": accepted }))
         }
         "take" => {
             let mut link = lock();
             let link = link.as_mut().ok_or_else(|| unavailable("Pose channel is closed"))?;
             let group = link.group.ok_or_else(|| unavailable("No room key"))?;
-            let frames = link.session.as_mut().map(Session::drain_inbound).unwrap_or_default();
-            let frames = frames
-                .into_iter()
-                .filter_map(|(bytes, _at)| open_pose(&group, &bytes))
-                .filter_map(|plain| crate::tracking::osc_out::decode_guest_pose(&plain).ok())
-                .map(|frame| frame_json(&frame))
-                .collect::<Vec<_>>();
+            let inbound = link.session.as_mut().map(Session::drain_inbound).unwrap_or_default();
+            let mut frames = Vec::with_capacity(inbound.len());
+            for (bytes, _at) in inbound {
+                let pose = open_pose(&group, &bytes)
+                    .and_then(|plain| crate::tracking::osc_out::decode_guest_pose(&plain).ok());
+                match pose {
+                    Some(frame) => {
+                        link.stats.rx_frames += 1;
+                        link.stats.rx_bytes += bytes.len() as u64;
+                        frames.push(frame_json(&frame));
+                    }
+                    None => link.stats.rx_rejected += 1,
+                }
+            }
             Ok(json!({ "frames": frames }))
+        }
+        // The counts of the pose channel. `channel` is false before `connect` and after `close`.
+        "stats" => {
+            let link = lock();
+            let stats = link.as_ref().map(|link| &link.stats);
+            Ok(json!({
+                "channel": link.as_ref().is_some_and(|link| link.session.is_some()),
+                "roomKey": link.as_ref().is_some_and(|link| link.group.is_some()),
+                "txFrames": stats.map_or(0, |s| s.tx_frames),
+                "txBytes": stats.map_or(0, |s| s.tx_bytes),
+                "txDropped": stats.map_or(0, |s| s.tx_dropped),
+                "rxFrames": stats.map_or(0, |s| s.rx_frames),
+                "rxBytes": stats.map_or(0, |s| s.rx_bytes),
+                "rxRejected": stats.map_or(0, |s| s.rx_rejected),
+            }))
         }
         // Leave, Stop hosting, and a room that ended: the channel, the identity, and the room key go.
         "close" => {
@@ -230,7 +275,13 @@ mod tests {
             let key = json!({ "publicKey": STANDARD.encode([7u8; 32]) });
             pose("prepare", &json!({ "role": "host" })).await.unwrap();
             assert!(pose("wrap", &key).await.is_ok());
+            let stats = pose("stats", &json!({})).await.unwrap();
+            assert_eq!(stats["channel"], false);
+            assert_eq!(stats["roomKey"], true);
+            assert_eq!(stats["txFrames"], 0);
+            assert_eq!(stats["rxRejected"], 0);
             assert_eq!(pose("close", &json!({})).await.unwrap(), json!({ "closed": true }));
+            assert_eq!(pose("stats", &json!({})).await.unwrap()["roomKey"], false);
             // After Leave or Stop hosting, no call can use the old room key.
             assert!(pose("wrap", &key).await.is_err());
             assert!(pose("take", &json!({})).await.is_err());

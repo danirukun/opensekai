@@ -132,3 +132,15 @@ The owner found that no side could disconnect. A guest that was in a room stayed
 - **Stop hosting** has no confirm step. A new room has a new link and a new code, and each guest must join again.
 - A guest source goes out of the scene with its guest. The character that used it has no tracking source after that.
 - The app does not close its room when the app stops. The relay keeps that room until the relay starts again. A heartbeat is a later change.
+
+## Motion from the host, and the Debug part (2026-11-29)
+
+**Motion from the host.** Motion went from a guest to the host only. The owner wants the host to share the motion of its character with the guests, as one option for the room.
+
+- The relay already sends the pose data of one participant to each other approved participant. Thus the host needs no new path: it sends the final pose of its character with its own participant ID, as a guest does.
+- The option is **Share my motion with guests** in the host part of the panel, with the Character and Rate controls. It is off at the start of each room, so a host does not share by accident in a new room.
+- A guest learns the participant ID of the host from the join reply (`hostParticipantId`). The first pose from the host adds a `Host` source on the guest side, and the guest selects it as the tracking source of a character. Without the avatar transfer, that character is a model that the guest has.
+- A guest also gets the poses of the other guests, because the relay sends each pose to the room. They open with the room key. The guest side does not play them yet: it has no names for the other guests. This is the same data path, so a later change needs only the list of the guests.
+- The character that the host shares can be one that a guest drives. Then that guest gets its own motion back. The Character control is the tool against that.
+
+**Debug part.** For the test phase, the panel shows what the pose channel does: who this app is in the room, and the counts of poses sent and received. The host process counts them in the `pose` command, where the poses are sealed and sent, so a pose that the channel did not accept shows as dropped and not as sent.

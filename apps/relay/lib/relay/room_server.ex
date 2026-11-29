@@ -453,11 +453,17 @@ defmodule Relay.RoomServer do
       "roomId" => state.id,
       "participantId" => id,
       "status" => "pending",
+      # The guest needs the ID of the host to name the poses that the host shares.
+      "hostParticipantId" => host_id(state),
       "hostPublicKey" => encode_key(state.host_public_key),
       "waitSecret" => participant.wait_secret
     }
 
     {:reply, {:ok, reply}, state}
+  end
+
+  defp host_id(state) do
+    Enum.find_value(state.participants, fn {id, participant} -> participant.role == :host && id end)
   end
 
   defp random_id do

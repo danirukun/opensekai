@@ -213,6 +213,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
    if(entity?.kind==='avatar')await model.setAvatarIdle(entityId,{kind:'clip',enabled:entity.idleAnimation?.enabled??true,assetId:record.id},model.read().scene?.revision);
   }catch(cause){importError={entityId,message:importFailure(cause,'Could not import animation')};}finally{importingId=null;}
  }
+ let hostSourcePending=false;
  async function takePoses(now:number){
   try{
    const reply=await invoke<{frames:{participantId:string;sendAtMs:number}[]}>('pose',{action:'take',payload:{}});
@@ -221,6 +222,8 @@ import { createEditorMemory } from './blueprints/editor-memory';
    for(const frame of reply.frames){
     const source=scene.entities.find(entity=>entity.kind==='tracking'&&entity.config.kind==='remote'&&entity.config.participantId===frame.participantId);
     if(source)session.tracking.submitRemote(source.id,receivePose(frame,now));
+    // The first pose of the host adds its source on the guest side, as Accept does for a guest on the host side.
+    else if(frame.participantId===collab.guest.hostId&&!hostSourcePending){hostSourcePending=true;void admitGuest({id:frame.participantId,name:'Host'}).finally(()=>{hostSourcePending=false;});}
    }
   }catch{/* The pose channel is closed until a room is open. */}
  }
@@ -345,7 +348,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
    // The camera capture and the pose pump run on the session clock, so a covered window keeps their rate (R22).
    offTick=value.tracking.onTick(now=>{
     tracker?.pump();
-    if(collab.hosting)void takePoses(now);
+    if(collab.receiving)void takePoses(now);
    });
    // The session gives the final pose of the shared character for each clock while the guest sends (R28).
    offGuestPose=value.tracking.onGuestPose((now,pose)=>{

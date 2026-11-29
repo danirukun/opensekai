@@ -118,6 +118,8 @@ defmodule RelayWeb.RoomControllerTest do
     knocked = post_json(conn, room, %{"name" => "guest", "linkSecret" => created["linkSecret"]})
     assert knocked["status"] == "pending"
     assert knocked["roomId"] == created["roomId"]
+    # The guest learns which participant is the host, for the motion that the host shares.
+    assert knocked["hostParticipantId"] == created["participantId"]
   end
 
   test "a join request with the room code finds the room and waits for the host" do

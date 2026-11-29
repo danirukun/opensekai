@@ -21,6 +21,8 @@ export interface RoomGuest {
 export interface GuestRoom {
   relayUrl: string
   roomId: string | null
+  /** The participant ID of this host in its room. The poses that the host shares carry it. */
+  hostId: string | null
   hostSecret: string | null
   code: string | null
   link: string | null
@@ -29,20 +31,23 @@ export interface GuestRoom {
   knocks: GuestKnock[]
   guests: RoomGuest[]
   shareAvatar: boolean
+  /** The guest sends the motion of its character to the room. */
   sendMotion: boolean
+  /** The host sends the motion of its character to each guest of the room. */
+  shareMotion: boolean
   rememberAvatar: boolean
   rememberMotion: boolean
   license: string | null
 }
 
 export const emptyGuestRoom = (relayUrl = ''): GuestRoom => ({
-  relayUrl, roomId: null, hostSecret: null, code: null, link: null, offsetMs: 0, rate: 60, knocks: [], guests: [],
-  shareAvatar: false, sendMotion: false, rememberAvatar: false, rememberMotion: false, license: null,
+  relayUrl, roomId: null, hostId: null, hostSecret: null, code: null, link: null, offsetMs: 0, rate: 60, knocks: [], guests: [],
+  shareAvatar: false, sendMotion: false, shareMotion: false, rememberAvatar: false, rememberMotion: false, license: null,
 })
 
-export function hostRoom(room: GuestRoom, created: { roomId: string; hostSecret: string; linkSecret: string; roomCode: string | null }, codeBytes: Uint8Array): GuestRoom {
+export function hostRoom(room: GuestRoom, created: { roomId: string; hostSecret: string; linkSecret: string; roomCode: string | null; participantId?: string }, codeBytes: Uint8Array): GuestRoom {
   const code = created.roomCode && roomCodeOk(created.roomCode) ? created.roomCode : roomCode(codeBytes)
-  return { ...room, roomId: created.roomId, hostSecret: created.hostSecret, code, link: joinLink(created.roomId, created.linkSecret), knocks: [], guests: [] }
+  return { ...room, roomId: created.roomId, hostId: created.participantId ?? null, hostSecret: created.hostSecret, code, link: joinLink(created.roomId, created.linkSecret), knocks: [], guests: [] }
 }
 
 export function knocksFromRelay(rows: { participantId: string; name: string; knockedAt: number; publicKey: string | null }[], hostKey: Uint8Array | null, nowMs: number): GuestKnock[] {
@@ -104,6 +109,32 @@ export function endMessage(status: number, connected: boolean): string | null {
   if (status === 403) return connected ? 'The host removed you from the room' : 'The host did not accept the request'
   if (status === 410) return 'The request ended. Join again.'
   return null
+}
+
+/**
+ * Who sends motion from this app, and with which participant ID. A guest sends in a room when it gave the consent.
+ * A host sends to its guests when it shares its motion. Null when this app sends nothing.
+ */
+export function poseSender(room: GuestRoom, guest: { connected: boolean; id: string }): string | null {
+  if (guest.connected) return consentReady(room, 'motion') && guest.id ? guest.id : null
+  return room.roomId !== null && room.shareMotion && room.hostId ? room.hostId : null
+}
+
+/** The counts of the pose channel that the `pose` command gives (`stats`). */
+export interface PoseStats {
+  channel: boolean
+  roomKey: boolean
+  txFrames: number
+  txBytes: number
+  txDropped: number
+  rxFrames: number
+  rxBytes: number
+  rxRejected: number
+}
+
+/** Poses each second between two reads of a count. A count that went down is a new channel: the rate is 0. */
+export function poseRate(before: number, after: number, elapsedMs: number): number {
+  return elapsedMs > 0 && after >= before ? ((after - before) * 1000) / elapsedMs : 0
 }
 
 /** A new host room keeps the choices of the person: the consent, the rate, and the delay. */

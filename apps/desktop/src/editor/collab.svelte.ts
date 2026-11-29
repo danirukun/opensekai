@@ -1,18 +1,19 @@
 import {invoke} from '@tauri-apps/api/core';
 import {toasts} from '@oshi-connect/ui';
 import {joinLink,safetyWords} from '@opensekai/contracts';
-import {approveKnock,closedRoom,consentReady,createRoomBody,emptyGuestRoom,endMessage,guestName,guestsGone,hostRoom,knockCall,knocksFromRelay,newKnocks,pastedJoin,readGuestPrefs,relayBase,relayRoot,REQUEST_POLL_MS,setDelay,setRate,withKnocks,withoutGuest,writeGuestPrefs,type GuestRoom,type RoomGuest} from './guest-room';
+import {approveKnock,closedRoom,createRoomBody,emptyGuestRoom,endMessage,guestName,guestsGone,hostRoom,knockCall,knocksFromRelay,newKnocks,pastedJoin,poseSender,readGuestPrefs,relayBase,relayRoot,REQUEST_POLL_MS,setDelay,setRate,withKnocks,withoutGuest,writeGuestPrefs,type GuestRoom,type RoomGuest} from './guest-room';
 import {setPoseRate,setPoseSending,setRoomOffset} from './pose-link';
 
 // The room belongs to the app run, not to a panel: a rail change must not end it (R17).
 type Words=readonly [string,string,string];
 export type GuestPhase='idle'|'waiting'|'connected';
-interface GuestState {phase:GuestPhase;id:string;words:Words|null;error:string|null}
+// `hostId` is the participant ID of the host of the room that the guest is in. The host can share its motion with it.
+interface GuestState {phase:GuestPhase;id:string;hostId:string;words:Words|null;error:string|null}
 // What the guest needs to read its state in the room and to leave it.
 interface GuestSeat {relayUrl:string;roomId:string;participantId:string;waitSecret:string}
 const storage=(()=>{try{return globalThis.localStorage??null;}catch{return null;}})();
 const prefs=readGuestPrefs(storage);
-const idle=(error:string|null=null):GuestState=>({phase:'idle',id:'',words:null,error});
+const idle=(error:string|null=null):GuestState=>({phase:'idle',id:'',hostId:'',words:null,error});
 
 let room=$state<GuestRoom>({...emptyGuestRoom(),sendMotion:prefs.sendMotion,rememberMotion:prefs.sendMotion});
 let starting=$state(false),hostError=$state<string|null>(null);
@@ -31,15 +32,18 @@ const remember=()=>writeGuestPrefs(storage,{name:name.trim(),sendMotion:room.sen
 const closePose=()=>{void invoke('pose',{action:'close',payload:{}}).catch(()=>{});};
 // The sources of guests that are no longer in the room have no use: the scene owner removes them.
 const tellGone=(guests:readonly RoomGuest[])=>{if(guests.length)for(const listener of goneListeners)listener(guests.map(item=>item.id));};
+const sender=()=>poseSender(room,{connected:guest.phase==='connected',id:guest.id});
 function syncPose(){
+ const id=sender();
  setPoseRate(room.rate);
- setPoseSending({sending:guest.phase==='connected'&&consentReady(room,'motion'),participantId:guest.id,hz:room.rate});
+ setPoseSending({sending:id!==null,participantId:id??'',hz:room.rate});
 }
 // The host side ends: the timer, the key, and the pose channel go, and the guest sources with them.
 function endHosting(message:string|null=null){
  clearTimeout(requestTimer);
  const guests=room.guests;
  room=closedRoom(room);hostKey=null;hostError=message;
+ syncPose();
  closePose();
  tellGone(guests);
 }
@@ -75,8 +79,11 @@ function pollRequests(){
 }
 // The guest side ends: no more reads, no pose, no channel.
 function endGuest(message:string|null=null){
+ const host=guest.hostId;
  waitRun++;seat=null;
  guest=idle(message);
+ // The source that showed the motion of the host has no more use.
+ if(host)tellGone([{id:host,name:''}]);
  syncPose();
  closePose();
 }
@@ -110,8 +117,16 @@ export const collab={
  get starting(){return starting;},
  get hostError(){return hostError;},
  get guest(){return guest;},
- /** True while the guest is in a room and gave the motion consent. */
- get sending(){return guest.phase==='connected'&&consentReady(room,'motion');},
+ /** True while this app sends motion: a guest in a room with the consent, or a host that shares its motion. */
+ get sending(){return sender()!==null;},
+ /** Where this app is in a room, for the Debug part of the panel. */
+ get seat(){
+  if(room.roomId!==null)return {role:'host' as const,relayUrl:room.relayUrl,roomId:room.roomId,participantId:room.hostId??'',hostId:room.hostId??''};
+  if(guest.phase!=='idle'&&seat)return {role:'guest' as const,relayUrl:seat.relayUrl,roomId:seat.roomId,participantId:guest.id,hostId:guest.hostId};
+  return {role:null,relayUrl:'',roomId:'',participantId:'',hostId:''};
+ },
+ /** True while poses of other participants can come in: a host with a room, or a guest in a room. */
+ get receiving(){return room.roomId!==null||guest.phase==='connected';},
  get characterId(){return characterId;},
  set characterId(value:string|null){characterId=value;},
  get name(){return name;},
@@ -135,10 +150,11 @@ export const collab={
    const codeBytes=crypto.getRandomValues(new Uint8Array(4));
    const response=await post(relayRoot(relay),createRoomBody('host',codeBytes,prepared.publicKey));
    if(response.status!==200){hostError='Could not start hosting';return;}
-   const created=response.body as {roomId:string;hostSecret:string;participantSecret:string;linkSecret:string;roomCode:string|null};
+   const created=response.body as {roomId:string;hostSecret:string;participantId:string;participantSecret:string;linkSecret:string;roomCode:string|null};
    await invoke('pose',{action:'connect',payload:{relayUrl:relay,roomId:created.roomId,participantSecret:created.participantSecret}});
    hostKey=keyBytes(prepared.publicKey);
    room=hostRoom({...room,relayUrl:relay},created,codeBytes);
+   syncPose();
    pollRequests();
   }catch(cause){hostError=failure('Could not start hosting',cause);}finally{starting=false;}
  },
@@ -182,11 +198,11 @@ export const collab={
    const prepared=await invoke<{publicKey:string}>('pose',{action:'prepare',payload:{role:'guest'}});
    const call=knockCall(relay,target,guestName(name),prepared.publicKey);
    const response=await post(call.url,call.body);
-   const body=response.body as {roomId?:string;participantId?:string;waitSecret?:string;hostPublicKey?:string|null};
+   const body=response.body as {roomId?:string;participantId?:string;waitSecret?:string;hostParticipantId?:string|null;hostPublicKey?:string|null};
    if(response.status===409){guest=idle('The room is full');return;}
    if(response.status!==200||!body.roomId||!body.participantId||!body.waitSecret){guest=idle(target.kind==='code'?'Could not find the room. Check the code.':'Could not find the room. Ask for a new link.');return;}
    const host=body.hostPublicKey?keyBytes(body.hostPublicKey):null;
-   guest={phase:'waiting',id:body.participantId,words:host?safetyWords(keyBytes(prepared.publicKey),host):null,error:null};
+   guest={phase:'waiting',id:body.participantId,hostId:typeof body.hostParticipantId==='string'?body.hostParticipantId:'',words:host?safetyWords(keyBytes(prepared.publicKey),host):null,error:null};
    seat={relayUrl:relay,roomId:body.roomId,participantId:body.participantId,waitSecret:body.waitSecret};
    void watchSeat(++waitRun);
   }catch(cause){guest=idle(failure('Could not join',cause));}
@@ -200,6 +216,8 @@ export const collab={
  },
  setSendMotion(value:boolean){room={...room,sendMotion:value,rememberMotion:value&&room.rememberMotion};remember();syncPose();},
  setRemember(value:boolean){room={...room,rememberMotion:value};remember();},
+ /** The host shares the motion of its character with each guest of the room, or stops that. */
+ setShareMotion(value:boolean){room={...room,shareMotion:value};syncPose();},
  setRate(value:30|60){room=setRate(room,value);syncPose();},
  /** Moves the delay value. The caller writes the scene on release (R26). */
  setDelay(value:number){room=setDelay(room,value);setRoomOffset(room.offsetMs);return room.offsetMs;},
