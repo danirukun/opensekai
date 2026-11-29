@@ -138,6 +138,7 @@ export function createEditorViewport(target: HTMLCanvasElement | ViewportSurface
                 const pointer = toPointer(event);
                 if (!pointer) return;
                 controls.pointerHover(pointer);
+                if (controls.axis !== null) helper.updateMatrixWorld(true);
                 controls.pointerDown(pointer);
                 if (controls.dragging) {
                     gizmoPointerId = event.pointerId;
