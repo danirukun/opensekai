@@ -23,6 +23,8 @@ interface GlbJson {
   bufferViews?: Array<{ byteOffset?: number; byteLength: number }>;
 }
 
+const imageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
+
 function locateBinChunk(bytes: ArrayBuffer): Uint8Array | null {
   const view = new DataView(bytes);
   if (view.byteLength < 20) return null;
@@ -38,11 +40,12 @@ function locateBinChunk(bytes: ArrayBuffer): Uint8Array | null {
 async function decodeAndResize(slice: Uint8Array, mimeType: string, maxTextureSize: 1024 | 2048): Promise<ImageBitmap> {
   const copy = slice.slice();
   const blob = new Blob([copy], { type: mimeType });
-  const bitmap = await createImageBitmap(blob);
+  const bitmap = await createImageBitmap(blob, imageBitmapOptions);
   const longest = Math.max(bitmap.width, bitmap.height);
   if (longest <= maxTextureSize) return bitmap;
   try {
     const resized = await createImageBitmap(bitmap, {
+      ...imageBitmapOptions,
       resizeWidth: Math.max(1, Math.round((bitmap.width * maxTextureSize) / longest)),
       resizeHeight: Math.max(1, Math.round((bitmap.height * maxTextureSize) / longest)),
       resizeQuality: 'high',
@@ -51,6 +54,39 @@ async function decodeAndResize(slice: Uint8Array, mimeType: string, maxTextureSi
     return resized;
   } catch (error) {
     bitmap.close();
+    throw error;
+  }
+}
+
+async function decodeImagesInWorker(
+  glb: GlbJson,
+  bin: Uint8Array | null,
+  maxTextureSize: 1024 | 2048,
+): Promise<(ImageBitmap | null)[]> {
+  const images = glb.images ?? [];
+  const views = glb.bufferViews ?? [];
+  const bitmaps: (ImageBitmap | null)[] = new Array(images.length).fill(null);
+
+  let cursor = 0;
+  const workerCount = Math.min(2, images.length);
+  const runQueue = async () => {
+    while (cursor < images.length) {
+      const index = cursor++;
+      const img = images[index];
+      if (!bin || img?.bufferView === undefined) continue;
+      const bv = views[img.bufferView];
+      if (!bv) continue;
+      const offset = bv.byteOffset ?? 0;
+      const slice = bin.subarray(offset, offset + bv.byteLength);
+      bitmaps[index] = await decodeAndResize(slice, img.mimeType ?? 'image/png', maxTextureSize);
+    }
+  };
+
+  try {
+    await Promise.all(Array.from({ length: workerCount }, () => runQueue()));
+    return bitmaps;
+  } catch (error) {
+    for (const bmp of bitmaps) bmp?.close();
     throw error;
   }
 }
@@ -69,26 +105,7 @@ self.onmessage = async (event: MessageEvent<DecodeRequest>) => {
     const decodeStart = performance.now();
     const glb = json as GlbJson;
     const bin = locateBinChunk(bytes);
-    const images = glb.images ?? [];
-    const views = glb.bufferViews ?? [];
-    const bitmaps: (ImageBitmap | null)[] = new Array(images.length).fill(null);
-
-    // Match production createImageResizePolicy concurrency (2 active decodes).
-    let cursor = 0;
-    const workerCount = Math.min(2, images.length);
-    const runQueue = async () => {
-      while (cursor < images.length) {
-        const index = cursor++;
-        const img = images[index];
-        if (!bin || img?.bufferView === undefined) continue;
-        const bv = views[img.bufferView];
-        if (!bv) continue;
-        const offset = bv.byteOffset ?? 0;
-        const slice = bin.subarray(offset, offset + bv.byteLength);
-        bitmaps[index] = await decodeAndResize(slice, img.mimeType ?? 'image/png', maxTextureSize);
-      }
-    };
-    await Promise.all(Array.from({ length: workerCount }, () => runQueue()));
+    const bitmaps = await decodeImagesInWorker(glb, bin, maxTextureSize);
     const workerDecodeMs = Math.round((performance.now() - decodeStart) * 10) / 10;
 
     const transferables: Transferable[] = [bytes];

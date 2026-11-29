@@ -56,6 +56,10 @@ function runDecodeWorker(bytes: ArrayBuffer, maxTextureSize: 1024 | 2048): Promi
       cleanup();
       reject(new Error(error.message || 'Decode worker error'));
     };
+    worker.onmessageerror = () => {
+      cleanup();
+      reject(new Error('Decode worker message error'));
+    };
     const request: DecodeRequest = { bytes, maxTextureSize };
     worker.postMessage(request, [bytes]);
   });
