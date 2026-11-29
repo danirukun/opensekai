@@ -1,4 +1,4 @@
-import {TrackingUpdateSchema,canonicalArkitName,type ArkitName,type AssetRecord,type TrackingProbe,type TrackingUpdate,type TrackingSample,type VmcPositionRule,type TrackingStatus,type TrackingBone,type AvatarPose,type SceneView,type SceneEntity,DEFAULT_TRACKING_SMOOTHING,FINGER_BONES,type Quat,type Vec3,type Reply,type Id,bodyPartOf,type AvatarBodyTracking,FAILED_TRACKING_STATES} from '@opensekai/contracts';
+import {TrackingUpdateSchema,canonicalArkitName,type ArkitName,type AssetRecord,type TrackingProbe,type TrackingUpdate,type TrackingSample,type VmcPositionRule,type TrackingStatus,type TrackingBone,type AvatarPose,type SceneView,type SceneEntity,FINGER_BONES,type Quat,type Vec3,type Reply,type Id,bodyPartOf,type AvatarBodyTracking,FAILED_TRACKING_STATES,defaultSmoothing} from '@opensekai/contracts';
 import {applyCalibration} from './tracking-calibration';
 import {applyMapping,scaleRotation} from './tracking-mapping';
 import {evaluateAvatarClipIdle,evaluateAvatarIdle} from './idle';
@@ -60,7 +60,7 @@ export function createTrackingComposer(){
  const remoteFrames=new Map<string,RemotePoseFrame[]>();
  // The accepted poses of each remote source. The host has no receiver that counts them, so the status takes the count from here.
  const remoteCounts=new Map<string,{generation:number;count:number}>();
- const settings=(source:Source)=>source.smoothing??DEFAULT_TRACKING_SMOOTHING;
+ const settings=(source:Source)=>source.smoothing??defaultSmoothing(source.config.kind);
  const settingsKey=(source:Source)=>{const s=settings(source);return `${s.enabled}:${s.minCutoff}:${s.beta}:${s.derivativeCutoff}`;};
  function filterSample(source:Source,sample:TrackingSample):TrackingSample {
   const s=settings(source),key=settingsKey(source);let entry=filters.get(source.id);
@@ -116,11 +116,14 @@ export function createTrackingComposer(){
    const frames=remoteFrames.get(source.id)??[];
    const play=playRemote(frames,nowMs,source.config.offsetMs);
    const newest=frames[frames.length-1];
-   if(!newest||play.phase==='empty'||play.phase==='buffer'){samples.delete(source.id);continue;}
+   if(!newest||play.phase==='empty'||play.phase==='buffer'){samples.delete(source.id);filters.delete(source.id);continue;}
    const pose=play.phase==='show'?play.pose:{bones:Object.fromEntries(Object.entries(newest.bones).map(([name,bone])=>[name,{rotation:[...bone.rotation] as TrackingBone['rotation'],...(bone.position?{position:[...bone.position] as TrackingBone['position']}:{})}])),expressions:{...newest.expressions},...(newest.root?{root:{position:[...newest.root.position] as Vec3,rotation:[...newest.root.rotation] as Quat}}:{})};
    const receivedAtMs=play.phase==='stale'?play.dueAtMs+500:nowMs;
    const bones=Object.fromEntries(Object.entries(pose.bones).map(([name,bone])=>[name,{space:'normalized' as const,rotation:bone.rotation,...(bone.position?{position:bone.position}:{})}]));
-   samples.set(source.id,{sourceId:source.id,generation:source.generation,receivedAtMs,bones,expressions:pose.expressions,...(pose.root?{root:pose.root}:{})});
+   const played:TrackingSample={sourceId:source.id,generation:source.generation,receivedAtMs,bones,expressions:pose.expressions,...(pose.root?{root:pose.root}:{})};
+   // The played pose goes through the smoothing of the source (R30). A stale pose keeps the values that showed; only its age goes on.
+   const held=samples.get(source.id);
+   samples.set(source.id,play.phase==='show'?filterSample(source,played):held&&held.generation===source.generation?{...held,receivedAtMs}:played);
   }
   function input(id:string|null|undefined){
    const source=scene.entities.find(e=>e.kind==='tracking'&&e.id===id),sample=id?samples.get(id):undefined;

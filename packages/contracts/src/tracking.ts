@@ -8,6 +8,10 @@ export type VmcPositionRule='all'|'rotationsOnly'|'hipsOnly';
 export type TrackingConfig={kind:'vmc';enabled:boolean;bindAddress:string;port:number;senderAddress:string|null;positions?:VmcPositionRule}|{kind:'ifacialmocap';enabled:boolean;bindAddress:string;port:number;phoneAddress:string|null}|{kind:'openseeface';enabled:boolean;bindAddress:string;port:number;senderAddress:string|null}|{kind:'mediapipe';enabled:boolean;deviceId:string;face:boolean;upperBody:boolean;hands:boolean;mirror:boolean}|{kind:'facekit';enabled:boolean;deviceId:string}|{kind:'remote';enabled:boolean;participantId:string;offsetMs:number};
 export interface TrackingSmoothing {enabled:boolean;minCutoff:number;beta:number;derivativeCutoff:number}
 export const DEFAULT_TRACKING_SMOOTHING:Readonly<TrackingSmoothing>=Object.freeze({enabled:true,minCutoff:5,beta:.5,derivativeCutoff:1});
+// A guest already smoothed its pose, so the host smooths it less: a higher cutoff keeps more of the motion.
+export const DEFAULT_REMOTE_SMOOTHING:Readonly<TrackingSmoothing>=Object.freeze({...DEFAULT_TRACKING_SMOOTHING,minCutoff:10});
+/** The smoothing of a source that has no stored values. */
+export const defaultSmoothing=(kind:TrackingConfig['kind']):Readonly<TrackingSmoothing>=>kind==='remote'?DEFAULT_REMOTE_SMOOTHING:DEFAULT_TRACKING_SMOOTHING;
 export type AvatarIdle = {kind:'builtin';enabled:boolean;pose?:OverlayPoseId} | {kind:'clip';enabled:boolean;assetId:Id}
 export interface IdleBone {rotation:Quat;space:'normalized';position?:Vec3}
 // The parts of a character that tracking can drive (TRK-05 slice 2). The order is the stored order of `trackedParts`.

@@ -5,8 +5,9 @@
  import SliderField from './SliderField.svelte';
  import ResetMark from './ResetMark.svelte';
  import {NO_MARKS,type ResetMarks} from '../editor/property-defaults';
- let {entityId,smoothing,revision,disabled=false,marks=NO_MARKS,oncommit,onlive,onliveend}:{marks?:ResetMarks;entityId:string;smoothing?:TrackingSmoothing;revision:number;disabled?:boolean;oncommit?:Commit<TrackingSmoothing>;onlive?:(id:string,smoothing:TrackingSmoothing)=>void;onliveend?:()=>void}=$props();
- const effective=$derived(smoothing??DEFAULT_TRACKING_SMOOTHING);
+ let {entityId,smoothing,fallback=DEFAULT_TRACKING_SMOOTHING,revision,disabled=false,marks=NO_MARKS,oncommit,onlive,onliveend}:{marks?:ResetMarks;entityId:string;smoothing?:TrackingSmoothing;fallback?:Readonly<TrackingSmoothing>;revision:number;disabled?:boolean;oncommit?:Commit<TrackingSmoothing>;onlive?:(id:string,smoothing:TrackingSmoothing)=>void;onliveend?:()=>void}=$props();
+ // `fallback` is the default of the source kind: a guest source smooths less than a local source.
+ const effective=$derived(smoothing??fallback);
  type Key='minCutoff'|'beta'|'derivativeCutoff';
  // Each slider commits live (B12 R15), so the group has no Apply.
  const withValue=(key:Key,value:number):TrackingSmoothing|null=>{const parsed=TrackingSmoothingSchema.safeParse({...effective,[key]:value});return parsed.success?parsed.data:null;};

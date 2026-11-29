@@ -92,3 +92,11 @@ The guest now sends the final pose of one character, not a tracking sample. The 
 - **Expressions.** The weights are the final weights of the guest's character, with its expression names. Only weights above 0 go out, 64 at most, the largest first: the pose channel carries 64, and the host reads a missing name as 0. A host character with other expression names shows only the names that it has.
 - **Character.** The guest shares the first character of the scene. With 2 or more characters, the panel has a Character control.
 - **Path.** The session posts the pose to the Editor window for each clock while the guest sends. The window calls the `pose` command, as before. The pose does not go on the publisher WebSocket, so the host router and the wire protocol do not change. This keeps the window on the pose path; a move to the host router is a possible later change.
+
+## Smoothing of guest motion (2026-11-29)
+
+The Smoothing section of a guest source had no effect: the host played the pose with no filter. The owner wants to tune the smoothing of incoming guest motion, with a responsive default and the option to smooth more.
+
+- The host passes the played pose through the One Euro filter of the source, after the jitter buffer and the delay. The Smoothing section of the source changes it, live, as for a local source.
+- The guest already smoothed its pose before it sent it. A second filter with the same values adds lag. Thus a guest source has its own default, `DEFAULT_REMOTE_SMOOTHING`: minimum cutoff 10 Hz, and the beta and the derivative cutoff of a local source. A local source has 5 Hz. A lower cutoff gives more smoothing.
+- A stale pose keeps the values that showed. The filter does not run on it, so the stale fade starts at the same time as before.

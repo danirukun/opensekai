@@ -37,6 +37,7 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | `DEFAULT_RELAY_URL` | `https://opensekai-relay.fly.dev` | The relay when Settings has no URL |
 | `REQUEST_POLL_MS` | 2000 | Time between two reads of the join requests while the host has a room |
 | `GUEST_EXPRESSION_LIMIT` | 64 | Expression weights in one guest pose. The pose channel carries no more |
+| `DEFAULT_REMOTE_SMOOTHING` | min cutoff 10 Hz, beta 0.5, derivative cutoff 1 Hz | Smoothing of a guest source without stored values. A local source has min cutoff 5 Hz |
 
 ## R — Requirements
 
@@ -95,6 +96,8 @@ R26. The delay control writes each guest source one time for each release of the
 R27. The panel lists the join requests oldest first. A new request goes below the rows that show.
 
 R28. The guest sends the final pose of one character from the session frame: the idle base, the tracking of each source kind by its weight, the bone offsets, and the bone translations, as normalized rotations with the VRM 1 axes. A raw bone goes out only on a rig with identity rest rotations. Expression weights above 0 go out, `GUEST_EXPRESSION_LIMIT` at most, the largest first.
+
+R30. The host passes the pose that it plays for a guest source through the smoothing filter of that source, after the jitter buffer and the delay. The Smoothing section of the source changes it. A guest source without stored values uses `DEFAULT_REMOTE_SMOOTHING`: enabled, with a higher minimum cutoff than a local source, because the guest already smoothed the pose. A lower cutoff gives more smoothing. Smoothing off gives the played pose with no change.
 
 R29. The guest shares the first character of the scene, or the character that the Character control names. Without a character, or without a pose for it in the frame, no pose goes out.
 
