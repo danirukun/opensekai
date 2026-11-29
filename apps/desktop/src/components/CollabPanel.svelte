@@ -86,7 +86,7 @@
    {#if room.shareAvatar&&sharedAsset}
     {#if license.length}<p class="status">{license.join(' · ')}</p>{/if}
     {#if facts?.tooLarge}<p class="status" role="alert">This avatar is larger than 256 MB. The host does not get it.</p>
-    {:else}<p class="status">The host gets the model. Anyone who can show a model can copy it.</p>{/if}
+    {:else}<p class="status">Anyone who can show a model can copy it.</p>{/if}
    {/if}
    {#if collab.avatar.phase==='sending'}<p class="status" role="status">Sending your avatar…</p>
    {:else if collab.avatar.phase==='failed'}<p class="status" role="alert">{collab.avatar.error}</p>{/if}
