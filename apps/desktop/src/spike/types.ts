@@ -13,7 +13,7 @@ export interface LongBlockSample {
 
 export interface StageTiming {
   readonly durationMs: number;
-  readonly maxBlockMs: number;
+  readonly maxBlockMs: number | null;
 }
 
 export interface StallSummary {

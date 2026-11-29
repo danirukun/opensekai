@@ -51,7 +51,10 @@ export function summarizeStalls(
     stages: Object.fromEntries(
       Object.entries(stages).map(([key, value]) => [
         key,
-        { durationMs: round1(value.durationMs), maxBlockMs: round1(value.maxBlockMs) },
+        {
+          durationMs: round1(value.durationMs),
+          maxBlockMs: value.maxBlockMs === null ? null : round1(value.maxBlockMs),
+        },
       ]),
     ),
   };
