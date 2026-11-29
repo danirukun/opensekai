@@ -634,6 +634,7 @@ export const AppStatusSchema = z.strictObject({
     trackingStatus:z.array(TrackingStatusSchema).max(4).refine(values=>new Set(values.map(value=>value.sourceId)).size===values.length).optional(),
     vmcSenders: z.array(VmcSenderStatusSchema).max(LIMITS.vmcSenders).refine(values=>new Set(values.map(value=>value.entityId)).size===values.length).optional(),
     youtube: YouTubeStatusSchema.optional(),
+    relayUrl: z.string().max(2048).startsWith('https://').optional(),
     captures: z.array(z.strictObject({ entityId: IdSchema, state: CaptureStateSchema })).max(LIMITS.screens).refine(uniqueEntities).optional(),
     schemaVersion: z.literal(1),
     sessionId: IdSchema,

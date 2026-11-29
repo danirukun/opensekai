@@ -39,7 +39,15 @@ pub struct Session {
 
 impl Session {
     pub fn offer() -> Result<Offer, String> {
-        let (socket, local) = open_socket()?;
+        Self::offer_on(bind_from_env())
+    }
+
+    pub fn offer_routed() -> Result<Offer, String> {
+        Self::offer_on(SocketBind::Route)
+    }
+
+    fn offer_on(bind: SocketBind) -> Result<Offer, String> {
+        let (socket, local) = open_socket(bind)?;
         let mut rtc = Rtc::new(Instant::now());
         let candidate = Candidate::host(local, "udp").map_err(|err| format!("{err:?}"))?;
         rtc.add_local_candidate(candidate.clone());
@@ -186,6 +194,10 @@ impl Session {
         &self.inbound
     }
 
+    pub fn drain_inbound(&mut self) -> Vec<(Vec<u8>, u64)> {
+        std::mem::take(&mut self.inbound)
+    }
+
     fn poll_out(&mut self) -> Result<(), String> {
         for _ in 0..128 {
             match self.rtc.poll_output() {
@@ -222,9 +234,23 @@ fn recv_us() -> u64 {
         .unwrap_or(0)
 }
 
-fn open_socket() -> Result<(UdpSocket, SocketAddr), String> {
+pub enum SocketBind {
+    Loopback,
+    Route,
+    Address(String),
+}
+
+fn bind_from_env() -> SocketBind {
     match std::env::var("SPIKE_BIND").ok().as_deref() {
-        Some("route") => {
+        Some("route") => SocketBind::Route,
+        Some(value) => SocketBind::Address(value.to_string()),
+        None => SocketBind::Loopback,
+    }
+}
+
+fn open_socket(bind: SocketBind) -> Result<(UdpSocket, SocketAddr), String> {
+    match bind {
+        SocketBind::Route => {
             let probe = UdpSocket::bind("0.0.0.0:0").map_err(|err| err.to_string())?;
             probe
                 .connect("1.1.1.1:443")
@@ -235,7 +261,7 @@ fn open_socket() -> Result<(UdpSocket, SocketAddr), String> {
             let local = socket.local_addr().map_err(|err| err.to_string())?;
             Ok((socket, local))
         }
-        Some(value) => {
+        SocketBind::Address(value) => {
             let socket = UdpSocket::bind(value).map_err(|err| err.to_string())?;
             let local = socket.local_addr().map_err(|err| err.to_string())?;
             if local.ip().is_unspecified() {
@@ -243,7 +269,7 @@ fn open_socket() -> Result<(UdpSocket, SocketAddr), String> {
             }
             Ok((socket, local))
         }
-        None => {
+        SocketBind::Loopback => {
             let socket = UdpSocket::bind("127.0.0.1:0").map_err(|err| err.to_string())?;
             let local = socket.local_addr().map_err(|err| err.to_string())?;
             Ok((socket, local))

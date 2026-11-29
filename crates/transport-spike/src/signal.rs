@@ -2,6 +2,8 @@ use serde_json::{json, Value};
 
 pub struct RoomCreds {
     pub room_id: String,
+    /// The secret of the invite link. A join request by room ID must send it.
+    pub link_secret: String,
     pub host_secret: String,
     #[allow(dead_code)]
     pub participant_id: String,
@@ -24,20 +26,76 @@ impl Http {
         }
     }
 
-    pub async fn create(&self, name: &str) -> Result<RoomCreds, String> {
-        let body = self.post("/api/rooms", json!({"name": name})).await?;
+    pub async fn create_with_key(&self, name: &str, host_public_key: &str) -> Result<RoomCreds, String> {
+        let body = self
+            .post(
+                "/api/rooms",
+                json!({"name": name, "hostPublicKey": host_public_key}),
+            )
+            .await?;
         Ok(RoomCreds {
             room_id: text(&body, "roomId")?,
+            link_secret: text(&body, "linkSecret")?,
             host_secret: text(&body, "hostSecret")?,
             participant_id: text(&body, "participantId")?,
             participant_secret: text(&body, "participantSecret")?,
         })
     }
 
-    pub async fn knock(&self, room_id: &str, name: &str) -> Result<Value, String> {
+    pub async fn create(&self, name: &str) -> Result<RoomCreds, String> {
+        let body = self.post("/api/rooms", json!({"name": name})).await?;
+        Ok(RoomCreds {
+            room_id: text(&body, "roomId")?,
+            link_secret: text(&body, "linkSecret")?,
+            host_secret: text(&body, "hostSecret")?,
+            participant_id: text(&body, "participantId")?,
+            participant_secret: text(&body, "participantSecret")?,
+        })
+    }
+
+    pub async fn knock_with_key(&self, room: &RoomCreds, name: &str, public_key: &str) -> Result<Value, String> {
         self.post(
-            &format!("/api/rooms/{room_id}/knock"),
-            json!({"name": name}),
+            &format!("/api/rooms/{}/knock", room.room_id),
+            json!({"name": name, "publicKey": public_key, "linkSecret": room.link_secret}),
+        )
+        .await
+    }
+
+    pub async fn knock(&self, room: &RoomCreds, name: &str) -> Result<Value, String> {
+        self.post(
+            &format!("/api/rooms/{}/knock", room.room_id),
+            json!({"name": name, "linkSecret": room.link_secret}),
+        )
+        .await
+    }
+
+    pub async fn wrap(
+        &self,
+        room_id: &str,
+        host_secret: &str,
+        participant_id: &str,
+        wrapped_key: &str,
+    ) -> Result<Value, String> {
+        self.post(
+            &format!("/api/rooms/{room_id}/wrap"),
+            json!({"hostSecret": host_secret, "participantId": participant_id, "wrappedKey": wrapped_key}),
+        )
+        .await
+    }
+
+    /// A guest leaves the room, or takes back a join request.
+    pub async fn leave(&self, room_id: &str, participant_id: &str, wait_secret: &str) -> Result<Value, String> {
+        self.post(
+            &format!("/api/rooms/{room_id}/leave"),
+            json!({"participantId": participant_id, "waitSecret": wait_secret}),
+        )
+        .await
+    }
+
+    pub async fn wait(&self, room_id: &str, participant_id: &str, wait_secret: &str) -> Result<Value, String> {
+        self.post(
+            &format!("/api/rooms/{room_id}/wait"),
+            json!({"participantId": participant_id, "waitSecret": wait_secret}),
         )
         .await
     }

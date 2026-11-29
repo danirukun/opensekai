@@ -1,7 +1,8 @@
-#[cfg(feature = "transport-spike")]
 pub mod collab {
     pub use opensekai_transport_spike::run;
 }
+mod guest_avatar;
+mod pose;
 pub mod assets;
 pub mod blueprint_file;
 mod bootstrap;
@@ -567,10 +568,115 @@ async fn take_blueprint_link(
         link::inbox::Take::Nothing => return Ok(None),
         link::inbox::Take::Failed(error) => return Err(error.into()),
         link::inbox::Take::Download { ticket, url } => (ticket, url),
+        link::inbox::Take::Join { .. } => return Ok(None),
     };
     let config = link::fetch::LinkFetchConfig::default();
     let result = link::fetch::fetch_blueprint(&config, &url).await;
     inbox.complete(ticket, result).transpose()
+}
+#[tauri::command]
+fn take_join_link(
+    window: tauri::WebviewWindow,
+    inbox: tauri::State<'_, link::inbox::LinkInbox>,
+) -> Result<Option<serde_json::Value>, AppError> {
+    require_window_label(window.label(), "main")?;
+    Ok(inbox.take_join().map(|(room_id, secret)| {
+        serde_json::json!({ "roomId": room_id, "secret": secret })
+    }))
+}
+#[tauri::command]
+async fn pose(
+    window: tauri::WebviewWindow,
+    action: String,
+    payload: serde_json::Value,
+) -> Result<serde_json::Value, AppError> {
+    require_window_label(window.label(), "main")?;
+    pose::pose(&action, &payload).await
+}
+/// The avatar of a guest: the license facts, the send, the take, and the drop (guest rooms R44 to R51).
+#[tauri::command]
+async fn guest_avatar(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Arc<DesktopState>>,
+    action: String,
+    payload: serde_json::Value,
+) -> Result<serde_json::Value, AppError> {
+    use tauri::Emitter;
+    require_window_label(window.label(), "main")?;
+    let ports = state.ports().await?;
+    let reply = guest_avatar::guest_avatar(&ports, &action, &payload).await?;
+    // The session worker keeps the record list, so it learns each record that comes and goes.
+    if let Some(record) = &reply.added {
+        announce_record(&window, record);
+    }
+    for id in &reply.removed {
+        let _ = window.app_handle().emit_to("main", "asset-removed", id);
+    }
+    Ok(reply.body)
+}
+#[tauri::command]
+async fn relay_call(
+    window: tauri::WebviewWindow,
+    url: String,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, AppError> {
+    require_window_label(window.label(), "main")?;
+    let target = relay_https_rooms(&url)?;
+    let bytes = serde_json::to_vec(&body).map_err(|_| AppError {
+        code: ErrorCode::InvalidInput,
+        message: "Invalid relay call".into(),
+        ids: vec![],
+    })?;
+    if bytes.len() > 32 * 1024 * 1024 {
+        return Err(AppError {
+            code: ErrorCode::InvalidInput,
+            message: "Relay call is too large".into(),
+            ids: vec![],
+        });
+    }
+    let response = relay_client()
+        .post(target)
+        .timeout(std::time::Duration::from_secs(20))
+        .header("content-type", "application/json")
+        .body(bytes)
+        .send()
+        .await
+        .map_err(|_| AppError {
+            code: ErrorCode::Unavailable,
+            message: "Relay call failed".into(),
+            ids: vec![],
+        })?;
+    let status = response.status().as_u16();
+    let body = response
+        .json::<serde_json::Value>()
+        .await
+        .unwrap_or(serde_json::Value::Null);
+    Ok(serde_json::json!({ "status": status, "body": body }))
+}
+/// The one HTTP client for the relay. A room reads its state each 1 s to 2 s. One client keeps one
+/// connection open for these reads; a client for each call opened a TCP and TLS connection each time.
+pub(crate) fn relay_client() -> &'static reqwest::Client {
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    CLIENT.get_or_init(reqwest::Client::new)
+}
+pub(crate) fn relay_https_rooms(raw: &str) -> Result<reqwest::Url, AppError> {
+    let url = reqwest::Url::parse(raw).map_err(|_| AppError {
+        code: ErrorCode::InvalidInput,
+        message: "Invalid relay URL".into(),
+        ids: vec![],
+    })?;
+    if url.scheme() != "https"
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || !url.path().starts_with("/api/rooms")
+    {
+        return Err(AppError {
+            code: ErrorCode::InvalidInput,
+            message: "Invalid relay URL".into(),
+            ids: vec![],
+        });
+    }
+    Ok(url)
 }
 /// The window closed the link dialog (B39 R5).
 #[tauri::command]
@@ -831,6 +937,10 @@ pub fn run() {
             import_blueprint_file,
             export_blueprint_file,
             take_blueprint_link,
+            take_join_link,
+            relay_call,
+            pose,
+            guest_avatar,
             finish_blueprint_link,
             open_help
         ])
@@ -852,6 +962,13 @@ pub fn run() {
 #[cfg(test)]
 mod command_boundary_tests {
     use super::*;
+    #[test]
+    fn relay_call_accepts_only_https_room_paths() {
+        assert!(relay_https_rooms("https://opensekai-relay.fly.dev/api/rooms").is_ok());
+        assert!(relay_https_rooms("http://opensekai-relay.fly.dev/api/rooms").is_err());
+        assert!(relay_https_rooms("https://user:pass@opensekai-relay.fly.dev/api/rooms").is_err());
+        assert!(relay_https_rooms("https://opensekai-relay.fly.dev/api/runtime").is_err());
+    }
     #[test]
     fn the_only_window_is_main() {
         let config: serde_json::Value =
@@ -890,6 +1007,7 @@ mod command_boundary_tests {
             "allow-set-keystroke-capture",
             "allow-open-input-monitoring-settings",
             "allow-open-screenshots-folder",
+            "allow-guest-avatar",
             "allow-import-avatar",
             "allow-import-scene",
             "allow-import-image",
@@ -912,6 +1030,9 @@ mod command_boundary_tests {
             "allow-import-blueprint-file",
             "allow-export-blueprint-file",
             "allow-take-blueprint-link",
+            "allow-take-join-link",
+            "allow-relay-call",
+            "allow-pose",
             "allow-finish-blueprint-link",
             "allow-open-help",
             "core:event:allow-listen",

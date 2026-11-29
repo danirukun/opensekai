@@ -34,3 +34,25 @@ url = { version = "=2.5.8", features = [] }
 zip = { version = "=9.0.4", default-features = false, features = ["deflate"] }
 percent-encoding = { version = "=2.3.2", features = [] }
 chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
+
+# The avatar seal runs AES-256-GCM over a whole model file. Without optimization, a model of 92 MB takes more
+# than 20 s to seal and 20 s to open, so a dev build has the cipher at the release level. The cipher types are
+# generic, so the crate that calls them (`opensekai-transport-spike`) needs the level too.
+[profile.dev.package.opensekai-transport-spike]
+opt-level = 3
+[profile.dev.package.aes-gcm]
+opt-level = 3
+[profile.dev.package.aes]
+opt-level = 3
+[profile.dev.package.ghash]
+opt-level = 3
+[profile.dev.package.polyval]
+opt-level = 3
+[profile.dev.package.ctr]
+opt-level = 3
+[profile.dev.package.cipher]
+opt-level = 3
+[profile.dev.package.universal-hash]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3

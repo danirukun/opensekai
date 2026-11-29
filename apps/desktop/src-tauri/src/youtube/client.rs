@@ -289,6 +289,12 @@ impl YouTubeHub {
             }
         }
     }
+    pub fn relay_url(&self) -> Option<String> {
+        settings::load_relay(&self.settings)
+    }
+    pub fn set_relay(&self, url: Option<&str>) -> Result<(), AppError> {
+        settings::save_relay(&self.settings, url)
+    }
     pub fn status(&self) -> YouTubeStatus {
         let state = lock(&self.state);
         YouTubeStatus {

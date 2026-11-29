@@ -87,7 +87,15 @@ fn string<'a>(bytes: &'a [u8], offset: &mut usize) -> Result<&'a str, AppError> 
     std::str::from_utf8(&bytes[start..end]).map_err(|_| invalid("Invalid OSC text"))
 }
 fn messages(bytes: &[u8], depth: usize, out: &mut Vec<(String, Vec<Arg>)>) -> Result<(), AppError> {
-    if depth > 4 || bytes.len() > 8192 {
+    messages_limited(bytes, depth, out, 8192)
+}
+fn messages_limited(
+    bytes: &[u8],
+    depth: usize,
+    out: &mut Vec<(String, Vec<Arg>)>,
+    limit: usize,
+) -> Result<(), AppError> {
+    if depth > 4 || bytes.len() > limit {
         return Err(invalid("OSC budget exceeded"));
     }
     if bytes.starts_with(b"#bundle\0") {
@@ -108,12 +116,13 @@ fn messages(bytes: &[u8], depth: usize, out: &mut Vec<(String, Vec<Arg>)>) -> Re
                 return Err(invalid("Empty OSC element"));
             }
             let end = i.checked_add(size).ok_or_else(|| invalid("OSC overflow"))?;
-            messages(
+            messages_limited(
                 bytes
                     .get(i..end)
                     .ok_or_else(|| invalid("Truncated OSC element"))?,
                 depth + 1,
                 out,
+                8192,
             )?;
             i = end;
         }
@@ -279,6 +288,16 @@ impl Decoder {
     pub fn vmc(&mut self, bytes: &[u8]) -> Result<bool, AppError> {
         let mut list = vec![];
         messages(bytes, 0, &mut list)?;
+        self.apply_vmc(list)
+    }
+    /// One pose bundle on the collab channel. A UDP datagram stays at 8192 bytes.
+    /// This entry allows the whole bundle up to 65536 bytes. Each message stays at 8192.
+    pub fn vmc_bundle(&mut self, bytes: &[u8]) -> Result<bool, AppError> {
+        let mut list = vec![];
+        messages_limited(bytes, 0, &mut list, 65_536)?;
+        self.apply_vmc(list)
+    }
+    fn apply_vmc(&mut self, list: Vec<(String, Vec<Arg>)>) -> Result<bool, AppError> {
         let mut next = self.clone();
         let mut recognized = false;
         for (address, args) in list {

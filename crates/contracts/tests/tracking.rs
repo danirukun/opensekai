@@ -310,6 +310,23 @@ fn trk23_fit_blend_shape_ranges_is_checked() {
     assert!(validate_value::<ScenePatch>(&extra).is_err());
 }
 #[test]
+fn remote_config_round_trip() {
+    use opensekai_contracts::{TrackingConfig, Validate};
+    let config: TrackingConfig = serde_json::from_str(
+        r#"{"kind":"remote","enabled":true,"participantId":"guest-1","offsetMs":200}"#,
+    )
+    .unwrap();
+    assert!(config.validate().is_ok());
+    assert!(!config.face_only());
+    assert!(TrackingConfig::Remote {
+        enabled: true,
+        participant_id: "guest".into(),
+        offset_ms: 150
+    }
+    .validate()
+    .is_err());
+}
+#[test]
 fn facekit_config_and_states_round_trip() {
     use opensekai_contracts::{TrackingConfig, TrackingState, Validate};
     let config: TrackingConfig =

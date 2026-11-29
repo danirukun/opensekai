@@ -40,8 +40,8 @@ const offered=<T extends string>(options:readonly ChoiceOption<T>[],value:T)=>op
 export const canContinue=(choice:SetupChoice,faces:readonly ChoiceOption<FaceChoice>[],bodies:readonly ChoiceOption<BodyChoice>[]):boolean=>
  !(choice.face==='none'&&choice.body==='none')&&offered(faces,choice.face)&&offered(bodies,choice.body);
 
-export const choiceOf=(config:TrackingConfig):Exclude<FaceChoice,'none'>=>
- config.kind==='vmc'?(config.positions==='rotationsOnly'?'selfreflect':'vmc'):config.kind==='mediapipe'?'webcam':config.kind;
+export const choiceOf=(config:TrackingConfig):FaceChoice=>
+ config.kind==='remote'?'none':config.kind==='vmc'?(config.positions==='rotationsOnly'?'selfreflect':'vmc'):config.kind==='mediapipe'?'webcam':config.kind;
 
 // A character with no face and no body source starts at the webcam (owner question Q1, answer a).
 // Hands is on unless a bound webcam source is missing from the fingers slot. FaceKit runs only on macOS.

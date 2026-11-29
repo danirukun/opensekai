@@ -189,6 +189,16 @@ impl DesktopState {
         }
         Ok(ready)
     }
+    /// The service ports of the running session.
+    pub async fn ports(&self) -> Result<ServicePorts, AppError> {
+        self.owned
+            .lock()
+            .await
+            .service
+            .as_ref()
+            .map(|service| service.ports())
+            .ok_or_else(|| error(ErrorCode::Unavailable, "Session unavailable"))
+    }
     pub async fn import_avatar(
         &self,
         path: PathBuf,

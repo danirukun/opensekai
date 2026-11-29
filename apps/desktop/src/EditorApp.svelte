@@ -5,9 +5,10 @@
  import { invoke } from '@tauri-apps/api/core';
  import { getCurrentWindow } from '@tauri-apps/api/window';
  import { Button, ToastRegion, toasts } from '@oshi-connect/ui';
- import { Radio, PackageOpen, Workflow, FolderOpen, Save, Settings } from '@lucide/svelte';
+ import { Radio, PackageOpen, Workflow, FolderOpen, Save, Settings, Users } from '@lucide/svelte';
  import Stats from 'stats.js';
  import {createMediaPipeTracker} from './tracking/mediapipe';
+ import {poseTick,receivePose,setRoomOffset} from './editor/pose-link';
  import {fitDevices} from './tracking/hidden-cameras';
  import { bootstrapDesktop } from './bootstrap';
  import { createEditorModel, type EditorModel, type EditorView } from './editor/model';
@@ -29,7 +30,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
  import type {FaceKitCommands} from './editor/facekit';
  import type { Draft, Tool } from './editor/ui-message';
  import type {AssetLoadStatus} from '@opensekai/renderer';
- import {AssetRecordSchema,RecentShowSchema,ShowDocumentSchema,ShowTemplateSchema,type RecentShow,type ShowTemplate} from '@opensekai/contracts';
+ import {AssetRecordSchema,isGuestAsset,RecentShowSchema,ShowDocumentSchema,ShowTemplateSchema,type RecentShow,type ShowTemplate} from '@opensekai/contracts';
  import {makeAuthoringEntity,importFailure} from './editor/authoring';
  import {applyTrackingConfig} from './editor/tracking-activation';
  import {openShowDocument,showDirty,type ShowMark} from './editor/show-management';
@@ -46,6 +47,10 @@ import { createEditorMemory } from './blueprints/editor-memory';
  import TrackingGuide from './components/TrackingGuide.svelte';
  import {currentPlatform,isMac} from './blueprints/keystroke-format';
  import SettingsPanel from './components/SettingsPanel.svelte';
+ import CollabPanel from './components/CollabPanel.svelte';
+ import {collab} from './editor/collab.svelte';
+ import {guestName,guestSourceName,type RoomGuest} from './editor/guest-room';
+ import {withoutGuestCharacters} from './editor/guest-avatar';
  import ScenePane from './components/ScenePane.svelte';
  import StartScreen from './components/StartScreen.svelte';
  import HelpButton from './components/HelpButton.svelte';
@@ -59,7 +64,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
  }
  let model=$state.raw<EditorModel>(),view=$state<EditorView>({scene:null,selectedId:null,error:null,errorMessage:null,pending:false});
  let status=$state<AppStatus|null>(null),assets=$state<AssetRecord[]>([]),outputUrl=$state(''),canEdit=$state(false),available=$state(false),error=$state<string|null>(null);
- let panel=$state<'assets'|'output'|'resources'|'blueprints'|'settings'>('assets'),width=$state(224),maxWidth=$state(360),shell:HTMLDivElement;
+ let panel=$state<'assets'|'output'|'resources'|'blueprints'|'collab'|'settings'>('assets'),width=$state(224),maxWidth=$state(360),shell:HTMLDivElement;
  let api=$state.raw<AppApi|null>(null),sync=$state.raw<BlueprintSync|null>(null);
  const memory=createEditorMemory();
  // Show Toast entries of the session debug log (slice F R12): at most 3 on screen, only in this window.
@@ -88,6 +93,10 @@ import { createEditorMemory } from './blueprints/editor-memory';
  let guideFor=$state<string|null>(null);
  // A Blueprint from an opensekai:// link (B39 R9-R14). `app-link` only wakes the window; the window pulls the link when it is ready.
  let link=$state.raw<LinkImportState>({kind:'idle'}),linkWanted=$state(true),linkTaking=$state(false),linkAdding=$state(false),linkToken=0;
+ // A join link starts its join request when the app status is there, because the status has the relay URL of Settings.
+ let pendingJoin=$state.raw<{roomId:string;secret:string}|null>(null);
+ async function takeJoin(){try{const reply=await invoke<{roomId:string;secret:string}|null>('take_join_link');if(reply){pendingJoin=reply;panel='collab';}}catch{return;}}
+ $effect(()=>{if(pendingJoin&&status){const join=pendingJoin;pendingJoin=null;collab.openLink(join,status.relayUrl);}});
  let blueprintsLoaded=$state(false),graphCount=$state(0),linkArrival=$state.raw<{graphId:string;missing:string[]}|null>(null);
  const linkReady=$derived(canEdit&&available&&blueprintsLoaded&&!showBusy&&guideFor===null&&link.kind==='idle'&&!linkTaking);
  const linkContent=$derived(link.kind==='confirm'&&view.scene?linkSummary(link.text,link.host,view.scene,graphCount,()=>crypto.randomUUID()):null);
@@ -205,6 +214,83 @@ import { createEditorMemory } from './blueprints/editor-memory';
    if(entity?.kind==='avatar')await model.setAvatarIdle(entityId,{kind:'clip',enabled:entity.idleAnimation?.enabled??true,assetId:record.id},model.read().scene?.revision);
   }catch(cause){importError={entityId,message:importFailure(cause,'Could not import animation')};}finally{importingId=null;}
  }
+ let hostSourcePending=false;
+ async function takePoses(now:number){
+  try{
+   const reply=await invoke<{frames:{participantId:string;sendAtMs:number}[]}>('pose',{action:'take',payload:{}});
+   const scene=model?.read().scene;
+   if(!scene||!session)return;
+   for(const frame of reply.frames){
+    const source=scene.entities.find(entity=>entity.kind==='tracking'&&entity.config.kind==='remote'&&entity.config.participantId===frame.participantId);
+    if(source)session.tracking.submitRemote(source.id,receivePose(frame,now));
+    // The first pose of the host adds its source on the guest side, as Accept does for a guest on the host side.
+    else if(frame.participantId===collab.guest.hostId&&!hostSourcePending){hostSourcePending=true;void admitGuest({id:frame.participantId,name:'Host'}).finally(()=>{hostSourcePending=false;});}
+   }
+  }catch{/* The pose channel is closed until a room is open. */}
+ }
+ // Accept gives the guest a source, so the guest shows in the hierarchy without a typed ID (R20).
+ // A character with the model of a guest is not one that this person can share.
+ const characters=$derived((view.scene?.entities??[]).flatMap(entity=>entity.kind==='avatar'&&!isGuestAsset(entity.assetId)?[{id:entity.id,name:entity.name,assetId:entity.assetId}]:[]));
+ // The guest shares the model of the character whose motion it sends: the named one, or the first.
+ $effect(()=>{collab.avatarAssetId=(characters.find(item=>item.id===collab.characterId)??characters[0])?.assetId??null;});
+ // The session makes guest poses only while the guest is in a room and gave the consent.
+ // The character is one of this person: the named one, or the first. The character of a guest does not go back out.
+ $effect(()=>{const own=(characters.find(item=>item.id===collab.characterId)??characters[0])?.id;session?.tracking.setGuestSend(collab.sending&&own?own:undefined);});
+ async function admitGuest(guest:RoomGuest){
+  const scene=model?.read().scene;
+  if(!scene||!model)return;
+  if(scene.entities.some(entity=>entity.kind==='tracking'&&entity.config.kind==='remote'&&entity.config.participantId===guest.id))return;
+  const entity=makeAuthoringEntity('remote',crypto.randomUUID(),scene.entities);
+  if(entity.kind!=='tracking'||entity.config.kind!=='remote')return;
+  await model.createEntity({...entity,name:guestSourceName(guest.name,scene.entities),config:{...entity.config,participantId:guest.id}},scene.revision);
+ }
+ // The model of each guest that the host process holds: participant ID to asset ID.
+ const guestAssets=new Map<string,string>();
+ // The avatar of a guest came in. It gets one character at the next free place, linked to the source of the guest (R50).
+ async function addGuestAvatar({guest,record}:{guest:RoomGuest;record:AssetRecord}){
+  assets=[...assets.filter(asset=>asset.id!==record.id),record];
+  guestAssets.set(guest.id,record.id);
+  await admitGuest(guest);
+  const scene=model?.read().scene;
+  if(!scene||!model||guestAssets.get(guest.id)!==record.id)return;
+  if(scene.entities.some(entity=>entity.kind==='avatar'&&entity.assetId===record.id))return;
+  const source=scene.entities.find(entity=>entity.kind==='tracking'&&entity.config.kind==='remote'&&entity.config.participantId===guest.id);
+  const entity=makeAuthoringEntity('character',crypto.randomUUID(),scene.entities);
+  if(entity.kind!=='avatar')return;
+  const sourceId=source?.id??null;
+  const reply=await model.createEntity({...entity,name:guestName(guest.name),assetId:record.id,tracking:{...entity.tracking,bodySourceId:sourceId,faceSourceId:sourceId}},scene.revision);
+  // A scene has a limit of characters. Without a place, the model has no use.
+  if(!reply.ok){toasts.push({variant:'error',message:`No free character place for the avatar of ${guestName(guest.name)}`},8000);await removeGuestAvatars([guest.id]);}
+ }
+ // The guest is gone, or took the avatar back: its character and the bytes of its model go (R51).
+ async function removeGuestAvatars(participantIds:string[]){
+  const gone=participantIds.flatMap(id=>{const assetId=guestAssets.get(id);guestAssets.delete(id);return assetId?[assetId]:[];});
+  if(!gone.length)return;
+  for(const entity of model?.read().scene?.entities??[]){
+   if(entity.kind!=='avatar'||!entity.assetId||!gone.includes(entity.assetId))continue;
+   await model?.removeEntity(entity.id,model.read().scene?.revision);
+  }
+  assets=assets.filter(asset=>!gone.includes(asset.id));
+  await invoke('guest_avatar',{action:'drop',payload:{assetIds:gone}}).catch(()=>{});
+ }
+ // A guest that left has a new participant ID when it comes back, so its source has no more use.
+ async function removeGuestSources(participantIds:string[]){
+  if(!model)return;
+  for(const entity of model.read().scene?.entities??[]){
+   if(entity.kind!=='tracking'||entity.config.kind!=='remote'||!participantIds.includes(entity.config.participantId))continue;
+   await model.removeEntity(entity.id,model.read().scene?.revision);
+  }
+ }
+ async function applyGuestDelay(ms:number){
+  setRoomOffset(ms);
+  const scene=model?.read().scene;
+  if(!scene||!model)return;
+  for(const entity of scene.entities){
+   if(entity.kind!=='tracking'||entity.config.kind!=='remote'||entity.config.offsetMs===ms)continue;
+   const revision=model.read().scene?.revision??scene.revision;
+   await configureTracking(entity.id,{...entity.config,offsetMs:ms},revision);
+  }
+ }
  async function configureTracking(id:string,config:TrackingConfig,revision:number){
   if(!model)return;trackingError=null;
   const reply=await applyTrackingConfig(id,config,revision,{commit:(id,config,revision)=>model!.setTrackingConfig(id,config,revision)});
@@ -222,7 +308,8 @@ import { createEditorMemory } from './blueprints/editor-memory';
    await sync?.idle();
    const blueprints=await api.blueprintInspect({});
    if(!blueprints.ok){showError=blueprints.error.message;return false;}
-   const document=ShowDocumentSchema.parse({schemaVersion:1,name:showName,scene:inspected.data,blueprints:blueprints.data.kind==='snapshot'?blueprints.data.blueprints:[]}) satisfies ShowDocument;
+   // A show is a file, and the model of a guest must not go to a file (R52).
+   const document=ShowDocumentSchema.parse({schemaVersion:1,name:showName,scene:withoutGuestCharacters(inspected.data),blueprints:blueprints.data.kind==='snapshot'?blueprints.data.blueprints:[]}) satisfies ShowDocument;
    const path=await invoke<string|null>(chooseFile?'save_show_as':'save_show',{document});
    if(!path)return false;
    startEnded=true;void refreshRecent();
@@ -263,7 +350,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
  const showCommands={open:()=>openShow(),save:()=>saveShow(),saveAs:()=>saveShow(true)};
  function runShowCommand(command:unknown){if(canEdit&&available&&typeof command==='string'&&Object.hasOwn(showCommands,command))void showCommands[command as keyof typeof showCommands]();}
  onMount(()=>{
-  let disposed=false,off=()=>{},offMenu=()=>{},offLink=()=>{},offGraphs=()=>{},offLoads=()=>{},offPlayback=()=>{},offClock=()=>{},poll:ReturnType<typeof createEditorPoll>|undefined;
+  let disposed=false,off=()=>{},offMenu=()=>{},offLink=()=>{},offGraphs=()=>{},offLoads=()=>{},offPlayback=()=>{},offClock=()=>{},offTick=()=>{},offGuestPose=()=>{},poll:ReturnType<typeof createEditorPoll>|undefined;
   let tracker:ReturnType<typeof createMediaPipeTracker>|undefined;
   const stats=new Stats();stats.showPanel(0);stats.dom.style.position='static';monitorHost!.appendChild(stats.dom);
   try{perfVisible=localStorage.getItem('opensekai.scene.perfMonitor')==='true';}catch{}
@@ -271,8 +358,11 @@ import { createEditorMemory } from './blueprints/editor-memory';
   // The scene pane keeps at least 320 px beside the 320 px Inspector (R3).
   const resize=new ResizeObserver(()=>{maxWidth=Math.max(160,Math.min(360,shell.clientWidth-320-320));width=Math.min(width,maxWidth);});resize.observe(shell);
   const timer=setInterval(()=>{void poll?.poll();void debugFeed?.poll();},500);
+  const offGone=collab.onGone(ids=>{void removeGuestAvatars(ids).then(()=>removeGuestSources(ids));});
+  const offAvatar=collab.onAvatar(event=>{void addGuestAvatar(event);}),offAvatarGone=collab.onAvatarGone(ids=>{void removeGuestAvatars(ids);});
   void getCurrentWindow().listen<unknown>('show-command',event=>runShowCommand(event.payload)).then(stop=>{if(disposed)stop();else offMenu=stop;});
-  void getCurrentWindow().listen<unknown>('app-link',()=>{linkWanted=true;}).then(stop=>{if(disposed)stop();else offLink=stop;});
+  void takeJoin();
+  void getCurrentWindow().listen<unknown>('app-link',()=>{linkWanted=true;void takeJoin();}).then(stop=>{if(disposed)stop();else offLink=stop;});
   void bootstrapDesktop(canvas!,{
    onSelect(id){draft=null;if(id)model?.select(id);else model?.clearSelection();},
    // Gizmo commits are live (B12 R8): the model does not hold them as pending, and the editor refreshes once at the end.
@@ -289,13 +379,23 @@ import { createEditorMemory } from './blueprints/editor-memory';
    if(value.canEdit){void refreshRecent();void invoke<unknown>('show_template_list').then(list=>{templates=ShowTemplateSchema.array().max(16).parse(list);}).catch(()=>{});}
    offLoads=value.onLoadStatus(entries=>{loads=entries;});modelInfo=value.modelInfo;offPlayback=value.onPlayback(next=>{playback=next;});
    model=createEditorModel(value.client.api);sync=createBlueprintSync(value.client.api);debugFeed=createDebugFeed(value.client.api,showDebugToasts);liveTransform=createLiveTransform(model,code=>{transformError=code;},pending=>{livePending=pending;});liveField=createLiveEdit(model,()=>{},pending=>{fieldPending=pending;});
-   tracker=createMediaPipeTracker({now:()=>value.tracking.now()??0,onSample:sample=>value.tracking.submit({samples:[sample],statuses:[]}),onStatus:status=>value.tracking.submit({samples:[],statuses:[status]}),onDevices:choices=>{devices=fitDevices(choices.map(device=>({deviceId:device.deviceId.slice(0,512),label:device.label.slice(0,128)})));}});
+   tracker=createMediaPipeTracker({now:()=>value.tracking.now()??0,onSample:sample=>{value.tracking.submit({samples:[sample],statuses:[]});},onStatus:status=>value.tracking.submit({samples:[],statuses:[status]}),onDevices:choices=>{devices=fitDevices(choices.map(device=>({deviceId:device.deviceId.slice(0,512),label:device.label.slice(0,128)})));}});
    offClock=value.tracking.onClock(reconcileTracking);
+   // The camera capture and the pose pump run on the session clock, so a covered window keeps their rate (R22).
+   offTick=value.tracking.onTick(now=>{
+    tracker?.pump();
+    if(collab.receiving)void takePoses(now);
+   });
+   // The session gives the final pose of the shared character for each clock while the guest sends (R28).
+   offGuestPose=value.tracking.onGuestPose((now,pose)=>{
+    const frame=poseTick(now,pose);
+    if(frame)void invoke('pose',{action:'send',payload:{frame}});
+   });
    offGraphs=sync.subscribe(next=>{graphCount=next.length;});void sync.load().then(()=>{graphCount=sync!.view().length;blueprintsLoaded=true;});
    off=model.subscribe(next=>{const previous=view;view=next;if(previous.scene?.revision!==next.scene?.revision)draft=null;syncViewport();reconcileTracking();});
    poll=createEditorPoll(value.client.api,model,next=>{status=next;available=next.revision!==null;error=null;if(!available)cancelDrag();if(!savedMark&&next.revision!==null){savedMark={name:showName,revision:next.revision,blueprintRevision:next.blueprintRevision};startMark=savedMark;}syncViewport();},code=>{available=false;error=code;cancelDrag();syncViewport();},sync,()=>panel==='blueprints');await poll.poll();syncViewport();
   }).catch(cause=>{if(!disposed)error=cause instanceof Error?cause.message:'Session startup failed';});
-  return()=>{disposed=true;clearInterval(timer);offToasts();resize.disconnect();tracker?.shutdown();offClock();offLoads();offPlayback();liveTransform?.close();liveField?.close();poll?.close();off();offMenu();offLink();offGraphs();stats.dom.remove();void session?.stop().catch(()=>{});};
+  return()=>{disposed=true;clearInterval(timer);offGone();offAvatar();offAvatarGone();offToasts();resize.disconnect();tracker?.shutdown();offClock();offTick();offGuestPose();offLoads();offPlayback();liveTransform?.close();liveField?.close();poll?.close();off();offMenu();offLink();offGraphs();stats.dom.remove();void session?.stop().catch(()=>{});};
  });
 </script>
 <svelte:window onkeydown={key}/>
@@ -304,6 +404,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
   <Button variant="ghost" class={panel==='assets'?'active-panel':''} tooltip="Assets" tooltipPlacement="right" onclick={()=>{panel='assets';}}><OpenSekaiMark/><span class="sr-only">Assets</span></Button>
   <Button variant="ghost" class={panel==='output'?'active-panel':''} tooltip="Output" tooltipPlacement="right" onclick={()=>{panel='output';}}><Radio size={20}/><span class="sr-only">Output</span></Button>
   <Button variant="ghost" class={panel==='blueprints'?'active-panel':''} tooltip="Blueprints" tooltipPlacement="right" onclick={()=>{panel='blueprints';}}><Workflow size={20}/><span class="sr-only">Blueprints</span></Button>
+  <Button variant="ghost" class={panel==='collab'?'active-panel':''} tooltip="Collab" tooltipPlacement="right" onclick={()=>{panel='collab';}}><Users size={20}/><span class="sr-only">Collab</span></Button>
   <div class="spacer"></div>
   <Button variant="ghost" class={panel==='resources'?'active-panel':''} tooltip="Resources" tooltipPlacement="right" onclick={()=>{panel='resources';}}><PackageOpen size={20}/><span class="sr-only">Resources</span></Button>
   <Button variant="ghost" class={panel==='settings'?'active-panel':''} tooltip="Settings" tooltipPlacement="right" onclick={()=>{panel='settings';}}><Settings size={20}/><span class="sr-only">Settings</span></Button>
@@ -321,7 +422,8 @@ import { createEditorMemory } from './blueprints/editor-memory';
    {#if panel==='assets'}{#if model&&!(api&&guideFor)}<div class="properties-column" in:panelIn out:panelOut><Inspector onguide={id=>{guideFor=id;}} {model} {view} onlivefield={request=>{liveField?.offer(request);}} onlivefieldend={()=>liveField?.end()} {assets} {loads} {modelInfo} {importingId} {importError} onchoosemodel={chooseModel} onchoosescene={chooseScene} onchooseimage={chooseImage} onchoosehdr={chooseHdr} onchoosevideo={chooseVideo} {playback} onpickimage={(id,assetId)=>{void model?.setScreenImage(id,assetId,model.read().scene?.revision);}} onpickscene={(id,assetId)=>{void setSceneModel(id,assetId);}} onrenderenvironment={(id,value,revision)=>model?.setCameraRenderEnvironment(id,value,revision)??Promise.resolve(undefined)} {expressionApi} onexpressionsettings={(id,name,settings,revision)=>model?.setAvatarExpression(id,name,settings,revision)??Promise.resolve(undefined)} onnavigation={(id,navigation,revision)=>model?.setCameraNavigation(id,navigation,revision)??Promise.resolve(undefined)} onscreenshot={id=>model?.cameraScreenshot(id)??Promise.resolve(undefined)} onopenscreenshots={()=>invoke<void>('open_screenshots_folder')} {draft} {transformError} {livePending} onlivetransform={transformLive} oncanceltransform={()=>liveTransform?.cancel()} onfinishtransform={()=>liveTransform?.end()} disabled={!canEdit||!available||importing} {devices} trackingStatus={status?.trackingStatus??[]} localAddresses={status?.localAddresses??[]} vmcSenders={status?.vmcSenders??[]} captureCommands={canEdit?captureCommands:null} faceKit={canEdit?faceKitCommands:null} captureStatus={status} onlens={async(id,lens,revision)=>{await model?.setCameraLens(id,lens,revision);}} onavataridle={async(id,idle,revision)=>{await model?.setAvatarIdle(id,idle,revision);}} onavatartracking={async(id,tracking,revision)=>{await model?.setAvatarTracking(id,tracking,revision);}} ontrackingsmoothing={async(id,smoothing,revision)=>{await model?.setTrackingSmoothing(id,smoothing,revision);}} ontrackingmapping={async(id,mapping,revision)=>{await model?.setTrackingMapping(id,mapping,revision);}} ontrackingcalibrate={(id,revision)=>model?.calibrateTracking(id,revision)??Promise.resolve(undefined)} ontrackingcalibrationreset={(id,revision)=>model?.resetTrackingCalibration(id,revision)??Promise.resolve(undefined)} ontrackingconfig={configureTracking} ontrackingtoggle={toggleTracking} onchooseanimation={chooseAnimation}/></div>{/if}
    {:else if panel==='output'}<section class="output-panel panel-swap" in:panelIn out:panelOut><div class="panel-heading"><h2>Output</h2><HelpButton topic="output"/></div>{#if model}<OutputControls {model} {view} {status} {outputUrl} disabled={!canEdit||!available||livePending||fieldPending}/>{/if}</section>
    {:else if panel==='blueprints'}<div class="panel-swap" in:panelIn out:panelOut>{#if sync}<BlueprintPanel {api} {sync} debug={debugFeed} {memory} {status} {assets} scene={view.scene} selectedEntityId={view.selectedId} disabled={!canEdit||!available||view.pending} onrun={()=>{void model?.load();}} arrival={linkArrival}/>{/if}</div>
-   {:else if panel==='settings'}<div class="panel-swap" in:panelIn out:panelOut><SettingsPanel {api} youtube={status?.youtube} disabled={!canEdit} onchange={youtube=>{if(status)status={...status,youtube};}}/></div>
+   {:else if panel==='settings'}<div class="panel-swap" in:panelIn out:panelOut><SettingsPanel {api} youtube={status?.youtube} relayUrl={status?.relayUrl} disabled={!canEdit} onchange={youtube=>{if(status)status={...status,youtube};}}/></div>
+   {:else if panel==='collab'}<div class="panel-swap" in:panelIn out:panelOut><CollabPanel relayUrl={status?.relayUrl} characters={characters} disabled={!canEdit||!available} onadmit={guest=>{void admitGuest(guest);}} ondelay={ms=>{void applyGuestDelay(ms);}}/></div>
    {:else}<div class="panel-swap" in:panelIn out:panelOut><AssetList {assets} {warnings}/></div>{/if}
   </div>
  </div>
