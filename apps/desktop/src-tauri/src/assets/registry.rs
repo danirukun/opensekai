@@ -67,8 +67,9 @@ fn hex(bytes: &[u8]) -> String {
 }
 pub const MAX_IMPORT_BYTES: u64 = 256 * 1024 * 1024;
 pub const MAX_GLB_JSON_BYTES: usize = 16 * 1024 * 1024;
-/// The largest model that a guest can share (guest rooms `GUEST_AVATAR_MAX_BYTES`).
-pub const GUEST_AVATAR_MAX_BYTES: u64 = 64 * 1024 * 1024;
+/// The largest model that a guest can share (guest rooms `GUEST_AVATAR_MAX_BYTES`). It is the import limit,
+/// so a guest can share each model that it can import.
+pub const GUEST_AVATAR_MAX_BYTES: u64 = MAX_IMPORT_BYTES;
 /// The ID prefix of a memory asset. The same value is `GUEST_ASSET_PREFIX` in `packages/contracts`.
 pub const GUEST_ASSET_PREFIX: &str = "guest_";
 impl AssetRegistry {

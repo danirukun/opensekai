@@ -85,7 +85,7 @@
    <label class="option"><input type="checkbox" checked={room.shareAvatar} onchange={event=>collab.setShareAvatar(event.currentTarget.checked)}/>Share my avatar</label>
    {#if room.shareAvatar&&sharedAsset}
     {#if license.length}<p class="status">{license.join(' · ')}</p>{/if}
-    {#if facts?.tooLarge}<p class="status" role="alert">This avatar is larger than 64 MB. The host does not get it.</p>
+    {#if facts?.tooLarge}<p class="status" role="alert">This avatar is larger than 256 MB. The host does not get it.</p>
     {:else}<p class="status">The host gets the model. Anyone who can show a model can copy it.</p>{/if}
    {/if}
    {#if collab.avatar.phase==='sending'}<p class="status" role="status">Sending your avatar…</p>

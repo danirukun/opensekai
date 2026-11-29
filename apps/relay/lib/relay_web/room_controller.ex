@@ -85,14 +85,35 @@ defmodule RelayWeb.RoomController do
   def wrap(conn, _params), do: error(conn, 403, :forbidden)
 
   # The body is the sealed avatar as raw bytes. The participant secret is in a header, because the body is not JSON.
+  # The relay reads the body only for a guest of the room, and only after the store has room for its size.
   def avatar_put(conn, %{"id" => id}) do
     with [secret] <- get_req_header(conn, "x-participant-secret"),
-         {:ok, bytes, conn} <- read_avatar(conn, []) do
-      reply(conn, Relay.RoomServer.put_avatar(id, secret, bytes))
+         true <- Relay.RoomServer.guest?(id, secret),
+         {:ok, size} <- content_length(conn),
+         :ok <- Relay.AvatarStore.reserve(size) do
+      case read_avatar(conn, size, [], 0) do
+        {:ok, data, conn} ->
+          result = Relay.RoomServer.put_avatar(id, secret, Relay.AvatarStore.blob(data, size))
+          if not match?({:ok, _}, result), do: Relay.AvatarStore.release(size)
+          reply(conn, result)
+
+        {:error, conn} ->
+          Relay.AvatarStore.release(size)
+          error(conn, 400, :bad_avatar)
+      end
     else
-      {:too_large, conn} -> error(conn, 413, :avatar_too_large)
-      {:error, conn} -> error(conn, 400, :bad_avatar)
+      :no_length -> error(conn, 411, :length_required)
+      {:error, reason} -> reply(conn, {:error, reason})
       _ -> error(conn, 403, :not_approved)
+    end
+  end
+
+  defp content_length(conn) do
+    with [value] <- get_req_header(conn, "content-length"),
+         {size, ""} <- Integer.parse(value) do
+      {:ok, size}
+    else
+      _ -> :no_length
     end
   end
 
@@ -116,18 +137,15 @@ defmodule RelayWeb.RoomController do
 
   def avatar_remove(conn, _params), do: error(conn, 403, :not_approved)
 
-  # Reads the body in parts and stops at the size limit, so a large body does not fill the memory.
-  defp read_avatar(conn, parts) do
-    limit = Relay.AvatarStore.max_bytes()
-
+  # Reads the body in parts and keeps the parts. The body must have the size that the store reserved.
+  defp read_avatar(conn, size, parts, read) do
     case read_body(conn, length: 1_000_000, read_length: 1_000_000, read_timeout: 30_000) do
       {:ok, part, conn} ->
-        bytes = IO.iodata_to_binary(Enum.reverse([part | parts]))
-        if byte_size(bytes) > limit, do: {:too_large, conn}, else: {:ok, bytes, conn}
+        if read + byte_size(part) == size, do: {:ok, Enum.reverse([part | parts]), conn}, else: {:error, conn}
 
       {:more, part, conn} ->
-        parts = [part | parts]
-        if IO.iodata_length(parts) > limit, do: {:too_large, conn}, else: read_avatar(conn, parts)
+        read = read + byte_size(part)
+        if read > size, do: {:error, conn}, else: read_avatar(conn, size, [part | parts], read)
 
       {:error, _reason} ->
         {:error, conn}

@@ -171,8 +171,36 @@ defmodule RelayWeb.RoomControllerTest do
     assert Relay.AvatarStore.used_bytes() == 0
     assert put_avatar(conn, room, secret, "12345678")["stored"] == true
 
-    assert Relay.AvatarStore.put(:binary.copy(<<0>>, Relay.AvatarStore.max_bytes() + 1)) == {:error, :avatar_too_large}
+    assert Relay.AvatarStore.reserve(Relay.AvatarStore.max_bytes() + 1) == {:error, :avatar_too_large}
+    assert Relay.AvatarStore.reserve(0) == {:error, :avatar_too_large}
     assert Relay.AvatarStore.put("") == {:error, :avatar_too_large}
+  end
+
+  test "the relay reads an avatar only when it knows the size and the size is the size of the body" do
+    conn = build_conn()
+    {created, guest, secret} = room_with_guest(conn)
+    room = "/api/rooms/#{created["roomId"]}"
+    upload = fn headers, body ->
+      Enum.reduce(headers, conn, fn {key, value}, conn -> put_req_header(conn, key, value) end)
+      |> put_req_header("content-type", "application/octet-stream")
+      |> put_req_header("x-participant-secret", secret)
+      |> post("#{room}/avatar", body)
+    end
+
+    # A size over the limit gets 413 before the relay reads the body.
+    assert upload.([{"content-length", Integer.to_string(Relay.AvatarStore.max_bytes() + 1)}], "x").status == 413
+    # A body that is not as long as its header says is not an avatar, and the store gets its bytes back.
+    assert upload.([{"content-length", "9"}], "cipher").status == 400
+    assert upload.([{"content-length", "3"}], "cipher").status == 400
+    assert Relay.AvatarStore.used_bytes() == 0
+    assert post_json(conn, "#{room}/knocks", %{"hostSecret" => created["hostSecret"]})["avatars"] == %{}
+
+    # The data stays in its parts, and the host reads the same bytes.
+    {:ok, blob} = Relay.AvatarStore.put(["ci", "ph", ["er"]])
+    assert {:ok, %{"stored" => true}} = Relay.RoomServer.put_avatar(created["roomId"], secret, blob)
+    assert Relay.AvatarStore.used_bytes() == 6
+    read = post_raw(conn, "#{room}/avatar/read", %{"hostSecret" => created["hostSecret"], "participantId" => guest})
+    assert read.resp_body == "cipher"
   end
 
   test "an avatar that the host did not take goes after the TTL" do
@@ -324,6 +352,7 @@ defmodule RelayWeb.RoomControllerTest do
       conn
       |> put_req_header("content-type", "application/octet-stream")
       |> put_req_header("x-participant-secret", secret)
+      |> put_req_header("content-length", Integer.to_string(byte_size(bytes)))
       |> post("#{room}/avatar", bytes)
 
     if conn.status in 200..299, do: Jason.decode!(conn.resp_body), else: conn

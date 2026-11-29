@@ -12,7 +12,7 @@ use crate::service::ServicePorts;
 
 /// The nonce and the tag that the seal adds to the model.
 const SEAL_BYTES: u64 = 12 + 16;
-/// A model of 64 MiB needs some minutes on a slow uplink.
+/// A model of 256 MiB needs some minutes on a slow uplink.
 const TRANSFER_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// The reply of one call, and the records that the session worker must learn.
@@ -101,7 +101,7 @@ pub async fn guest_avatar(ports: &ServicePorts, action: &str, payload: &Value) -
                 return Err(fail(ErrorCode::InvalidInput, "Not an avatar"));
             }
             if record.bytes > GUEST_AVATAR_MAX_BYTES {
-                return Err(fail(ErrorCode::InvalidInput, "The avatar is larger than 64 MB"));
+                return Err(fail(ErrorCode::InvalidInput, "The avatar is larger than 256 MB"));
             }
             let key = crate::pose::room_key().ok_or_else(|| fail(ErrorCode::Unavailable, "No room key"))?;
             let sealed = blocking(move || {

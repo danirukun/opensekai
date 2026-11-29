@@ -47,9 +47,9 @@ Date: 2026-11-28. Scope: issue [#366](https://github.com/danirukun/opensekai/iss
 | `REQUEST_POLL_MS` | 2000 | Time between two reads of the join requests while the host has a room |
 | `GUEST_EXPRESSION_LIMIT` | 64 | Expression weights in one guest pose. The pose channel carries no more |
 | `DEFAULT_REMOTE_SMOOTHING` | min cutoff 10 Hz, beta 0.5, derivative cutoff 1 Hz | Smoothing of a guest source without stored values. A local source has min cutoff 5 Hz |
-| `GUEST_AVATAR_MAX_BYTES` | 67108864 | The largest model that a guest can share (64 MiB) |
+| `GUEST_AVATAR_MAX_BYTES` | 268435456 | The largest model that a guest can share (256 MiB). It is the import limit of the app, so a guest can share each model that it can import |
 | `AVATAR_TTL_MS` | 600000 | The time that the relay keeps a sealed avatar that the host did not take |
-| `AVATAR_BUDGET_BYTES` | 268435456 | The sealed avatar bytes that one relay keeps in all rooms (256 MiB). The relay reads the environment variable of the same name |
+| `AVATAR_BUDGET_BYTES` | 301989888 | The sealed avatar bytes that one relay keeps in all rooms (288 MiB): one model of the largest size, and some models of a common size. The relay reads the environment variable of the same name |
 
 ## R — Requirements
 
@@ -143,7 +143,7 @@ R45. The host process of the guest reads the stored VRM file of the shared chara
 
 R46. In the room, a clear of **Share my avatar** takes the avatar back from the relay. A change of the shared character sends the model of the new character.
 
-R47. The relay takes a sealed avatar only from an accepted guest (participant secret) and gives it only to the host (host secret). A blob larger than `GUEST_AVATAR_MAX_BYTES` plus the seal gives 413. A blob that goes over `AVATAR_BUDGET_BYTES` gives 507. The reply to the read of the join requests has the avatar ID of each guest that shares an avatar.
+R47. The relay takes a sealed avatar only from an accepted guest (participant secret) and gives it only to the host (host secret). The relay reads the body only after the store reserved its size, from the `content-length` header: a request without the header gives 411, a size larger than `GUEST_AVATAR_MAX_BYTES` plus the seal gives 413, and a size that goes over `AVATAR_BUDGET_BYTES` gives 507. A body that does not have the size of its header gives 400. The relay keeps the body in the parts in which it came, with no copy. The reply to the read of the join requests has the avatar ID of each guest that shares an avatar.
 
 R48. When that read names an avatar that the host does not have, the host process downloads the blob, opens it with the room key, and checks the bytes as a VRM import does: the container, no external URI, the VRM version, the humanoid, and the required extensions. Then it keeps the model as a memory asset with a `guest_` ID. A blob that does not open, or a model that does not pass, gives a toast and no character.
 

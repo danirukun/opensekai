@@ -158,8 +158,8 @@ After Accept, the host got the motion of the guest, but no character moved: the 
 
 **Relay.**
 
-- The old routes kept one avatar for a room, as base64 in JSON. A room has 3 guests at most, and a model is 10 MB to 50 MB. The routes now take and give raw bytes, and the room keeps one blob for each guest.
-- The relay has 512 MB of memory. A blob stays only until the host says that it has the model, and for 10 minutes at most. One budget counts the blobs of all rooms. Without it, a person could fill the memory of the relay with rooms and blobs, and each room would end.
+- The old routes kept one avatar for a room, as base64 in JSON. A room has 3 guests at most. ADR 0001 estimates a model at 10 MB to 50 MB. The models of the owner are larger: 77 MB, 79 MB, 92 MB, and 244 MB. Thus the limit of one avatar is the import limit of the app, 256 MiB (owner decision, 2026-11-29). The routes now take and give raw bytes, and the room keeps one blob for each guest.
+- The relay has 512 MB of memory. A blob stays only until the host says that it has the model, and for 10 minutes at most. One budget of 288 MiB counts the blobs of all rooms: one model of the largest size, and some models of a common size. The relay reserves the size of a body from its `content-length` header before it reads the body, and it keeps the body in the parts in which it came. Thus the bytes on their way in count against the budget, and no blob is in the memory two times. Without the budget, a person could fill the memory of the relay with rooms and blobs, and each room would end. With one model of the largest size on its way, the relay takes no second model until the host has the first one.
 - ADR 0001 puts the blobs in object storage with a TTL. The relay code has one store module for the blobs, so that move changes one module. It needs a bucket and its keys, so it is not in this change.
 
 **Host side.**

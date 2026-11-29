@@ -97,9 +97,14 @@ defmodule Relay.RoomServer do
     call(room_id, {:fanout_preview, host_secret, from_id, bytes})
   end
 
-  # A guest gives its sealed avatar. The participant secret names the guest.
-  def put_avatar(room_id, secret, bytes) when is_binary(bytes) do
-    call(room_id, {:put_avatar, secret, bytes})
+  # True when the secret is the participant secret of a guest in the room. The relay asks before it reads an avatar.
+  def guest?(room_id, secret) do
+    call(room_id, {:guest?, secret})
+  end
+
+  # A guest gives its sealed avatar, as a blob of the avatar store. The participant secret names the guest.
+  def put_avatar(room_id, secret, blob) when is_map(blob) do
+    call(room_id, {:put_avatar, secret, blob})
   end
 
   # A guest takes its avatar back.
@@ -351,22 +356,18 @@ defmodule Relay.RoomServer do
     end
   end
 
-  def handle_call({:put_avatar, secret, bytes}, _from, state) do
+  def handle_call({:guest?, secret}, _from, state) do
+    {:reply, match?({_id, %{role: :guest, status: :approved}}, find_by_secret(state, secret)), state}
+  end
+
+  def handle_call({:put_avatar, secret, blob}, _from, state) do
     case find_by_secret(state, secret) do
       {id, %{role: :guest, status: :approved} = participant} ->
-        # The new avatar replaces the old one, so the old bytes go first.
+        # The new avatar replaces the old one.
         AvatarStore.delete(participant.avatar && participant.avatar.blob)
-        state = put_in(state, [:participants, id, :avatar], nil)
-
-        case AvatarStore.put(bytes) do
-          {:ok, blob} ->
-            avatar = %{id: random_id(), blob: blob, stored_at: System.system_time(:millisecond)}
-            Process.send_after(self(), :sweep_avatars, AvatarStore.ttl_ms() + 1000)
-            {:reply, {:ok, %{"stored" => true, "avatarId" => avatar.id}}, put_in(state, [:participants, id, :avatar], avatar)}
-
-          {:error, reason} ->
-            {:reply, {:error, reason}, state}
-        end
+        avatar = %{id: random_id(), blob: blob, stored_at: System.system_time(:millisecond)}
+        Process.send_after(self(), :sweep_avatars, AvatarStore.ttl_ms() + 1000)
+        {:reply, {:ok, %{"stored" => true, "avatarId" => avatar.id}}, put_in(state, [:participants, id, :avatar], avatar)}
 
       _ ->
         {:reply, {:error, :not_approved}, state}
@@ -391,7 +392,7 @@ defmodule Relay.RoomServer do
 
       true ->
         case state.participants[participant_id] do
-          %{avatar: %{blob: blob}} when blob != nil -> {:reply, {:ok, {:bytes, AvatarStore.bytes(blob)}}, state}
+          %{avatar: %{blob: blob}} when blob != nil -> {:reply, {:ok, {:bytes, AvatarStore.data(blob)}}, state}
           _ -> {:reply, {:error, :not_found}, state}
         end
     end
