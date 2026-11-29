@@ -45,6 +45,14 @@ pub async fn connect_pose(base: &str, room_id: &str, secret: &str, routed: bool)
 }
 
 pub async fn exchange_one_pose(base: &str, plain: &[u8]) -> Result<(), String> {
+    let got = exchange_frames(base, &[plain.to_vec()], std::time::Duration::from_millis(16)).await?;
+    if got < 1 {
+        return Err("pose did not arrive".to_string());
+    }
+    Ok(())
+}
+
+pub async fn exchange_frames(base: &str, frames: &[Vec<u8>], gap: std::time::Duration) -> Result<usize, String> {
     let host_id = Identity::generate();
     let guest_id = Identity::generate();
     let group = random_room_key();
@@ -89,19 +97,32 @@ pub async fn exchange_one_pose(base: &str, plain: &[u8]) -> Result<(), String> {
     let routed = relay_is_routed(base);
     let mut host = connect_pose(base, &room.room_id, &room.participant_secret, routed).await?;
     let mut guest = connect_pose(base, &room.room_id, &secret, routed).await?;
-    guest.send(&seal_pose(&group, plain))?;
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
-    while std::time::Instant::now() < deadline {
+    let mut left: Vec<Vec<u8>> = frames.to_vec();
+    let take = |host: &mut Session, left: &mut Vec<Vec<u8>>| -> Result<(), String> {
         host.poll_once()?;
-        guest.poll_once()?;
         for (bytes, _) in host.drain_inbound() {
-            if open_pose(&group, &bytes).as_deref() == Some(plain) {
-                return Ok(());
+            let Some(plain) = open_pose(&group, &bytes) else { continue };
+            if let Some(index) = left.iter().position(|item| item == &plain) {
+                left.remove(index);
             }
         }
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        Ok(())
+    };
+    for plain in frames {
+        guest.send(&seal_pose(&group, plain))?;
+        guest.poll_once()?;
+        take(&mut host, &mut left)?;
+        if !gap.is_zero() {
+            std::thread::sleep(gap);
+        }
     }
-    Err("pose did not arrive".to_string())
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while !left.is_empty() && std::time::Instant::now() < deadline {
+        guest.poll_once()?;
+        take(&mut host, &mut left)?;
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    Ok(frames.len() - left.len())
 }
 
 fn b64(bytes: &[u8]) -> String {

@@ -71,6 +71,14 @@ describe('remote playout', () => {
     expect(held.pose.expressions.jawOpen).toBe(0.8);
   });
 
+  it('stays in the buffer when arrival is Unix time and the clock is the session clock', () => {
+    const sessionNow = 800_000
+    const stuck = playRemote([frame(1, 1_200, 1_700_000_000_000, 0)], sessionNow + 5_000, 0)
+    expect(stuck.phase).toBe('buffer')
+    const shown = playRemote([frame(1, 1_200, sessionNow, 0)], sessionNow + JITTER_MIN_MS, 0)
+    expect(shown.phase).toBe('show')
+  })
+
   it('rejects a negative offset', () => {
     expect(() => playRemote([frame(1, 0, 0, 0)], 0, -1)).toThrow(RangeError);
   });

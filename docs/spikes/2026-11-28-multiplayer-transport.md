@@ -182,6 +182,15 @@ Two macOS link problems had to be solved:
 1. libwebrtc keeps Objective-C categories in a static library. Without `-ObjC`, the macOS linker drops them, and `Room::connect` stops the process with `+[NSString stringForStdString:]: unrecognized selector`. `crates/transport-spike/build.rs` adds `-ObjC` to the spike binary only when the `livekit` feature is on and the target is macOS.
 2. The prebuilt libwebrtc has BoringSSL in it. In the linked binary, `_SSL_CTX_new` and the other OpenSSL names are local BoringSSL symbols, and there is no undefined `_SSL_CTX_new` for `libssl.4.dylib`. So the `openssl` calls of `str0m` go to BoringSSL. Before the `-ObjC` change, `str0m` panicked with `DTLS to init without problem: CryptoError(OpenSsl(ErrorStack([])))`. After it, the same run stops with SIGSEGV (exit 139). Thus one macOS process cannot run both passes. The `ex_webrtc` macOS rows come from the default build. The LiveKit rows come from `SPIKE_ADAPTER=livekit`.
 
+## Windows ARM64 desktop build
+
+Windows ARM64 has no system OpenSSL. `str0m` uses the `openssl` feature, so `openssl-sys` stops the desktop build until these variables point at a Shining Light Productions OpenSSL 4.1 install for that architecture:
+
+- `OPENSSL_LIB_DIR` is the directory that contains the OpenSSL import library.
+- `OPENSSL_INCLUDE_DIR` is the directory that contains `openssl/ssl.h`.
+
+Set both in the shell that runs the Windows `cargo` build. A Windows x64 build uses the same variable names with an x64 OpenSSL 4.1 install.
+
 ## Not measured
 
 | Item | Result |

@@ -24,7 +24,7 @@ export interface NativeBootstrap {
 }
 export interface PreviewFrameProbe { begin(): boolean; end(): void }
 export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?: EditorOptions, previewProbe?: PreviewFrameProbe, counterHost?: HTMLElement, webLayers?: { back: HTMLElement; front: HTMLElement }): Promise<{
- client: BrowserClient; outputUrl: string; assets: AssetRecord[]; canEdit:boolean; fixtureMode:boolean; editor?:EditorHandle; tracking:{submit(update:TrackingUpdate):void;now():number|null;onClock(listener:()=>void):()=>void}; onLoadStatus(listener:(entries:AssetLoadStatus[])=>void):()=>void;onPlayback(listener:(state:PlaybackState)=>void):()=>void;dismissLoad(entityId:string):void; modelInfo(assetId:string):AssetDebug|null; setPreviewEnabled(enabled:boolean):void; stop(): Promise<void>;
+ client: BrowserClient; outputUrl: string; assets: AssetRecord[]; canEdit:boolean; fixtureMode:boolean; editor?:EditorHandle; tracking:{submit(update:TrackingUpdate):void;submitRemote(sourceId:string,frame:unknown):void;now():number|null;onClock(listener:()=>void):()=>void}; onLoadStatus(listener:(entries:AssetLoadStatus[])=>void):()=>void;onPlayback(listener:(state:PlaybackState)=>void):()=>void;dismissLoad(entityId:string):void; modelInfo(assetId:string):AssetDebug|null; setPreviewEnabled(enabled:boolean):void; stop(): Promise<void>;
 }> {
  const info = await invoke<NativeBootstrap>('bootstrap_session');
  let worker: Worker | undefined;

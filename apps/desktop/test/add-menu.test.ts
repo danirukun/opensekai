@@ -8,7 +8,8 @@ it('shows FaceKit only on macOS',()=>{
 });
 it('splits the add menu into scene, light, overlay, and tracking',()=>{
  const groups=addMenuEntries('MacIntel').map(entry=>entry.group);
- expect(groups).toEqual(['scene','scene','scene','scene','scene','light','light','light','light','light','overlay','tracking','tracking','tracking','tracking','tracking','tracking']);
+ expect(groups).toEqual(['scene','scene','scene','scene','scene','light','light','light','light','light','overlay','tracking','tracking','tracking','tracking','tracking','tracking','tracking']);
+ expect(addMenuEntries('Win32').some(entry=>entry.kind==='remote')).toBe(true);
  expect(addMenuEntries('Win32').at(-1)?.group).toBe('tracking');
 });
 it('stops the MediaPipe tracker at 4 tracking sources',()=>{
