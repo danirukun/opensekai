@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {DEFAULT_AVATAR_LIGHTING,DEFAULT_CAMERA_GRADING,DEFAULT_TRACKING_SMOOTHING,type SceneEntity} from '@opensekai/contracts';
+import {DEFAULT_AVATAR_LIGHTING,DEFAULT_CAMERA_GRADING,DEFAULT_REMOTE_SMOOTHING,DEFAULT_TRACKING_SMOOTHING,type SceneEntity} from '@opensekai/contracts';
 import {makeAuthoringEntity} from '../src/editor/authoring';
 import type {AddKind} from '../src/editor/live-fields';
 import {changedFields,defaultsFor,resetFieldIds,sameValue,valuesFor} from '../src/editor/property-defaults';
@@ -84,6 +84,11 @@ it('treats a missing optional field as its fallback (R2)',()=>{
  expect(changedFields(atOrigin({...environment,reflectionsIntensity:undefined})).size).toBe(0);
  expect(changedFields({...source,smoothing:undefined,mapping:undefined}).size).toBe(0);
  expect(changedFields({...source,smoothing:{...DEFAULT_TRACKING_SMOOTHING,beta:2}})).toEqual(new Set(['beta']));
+ // A guest source has its own smoothing default: the default of a local source shows as a change on it.
+ const guest=makeAuthoringEntity('remote','guest',[]),smoothed=(entity:SceneEntity)=>[...changedFields(entity)].filter(id=>['smoothing','minCutoff','beta','derivativeCutoff'].includes(id));
+ expect(smoothed(guest)).toEqual([]);
+ expect(smoothed({...guest,smoothing:{...DEFAULT_REMOTE_SMOOTHING}} as SceneEntity)).toEqual([]);
+ expect(smoothed({...guest,smoothing:{...DEFAULT_TRACKING_SMOOTHING}} as SceneEntity)).toEqual(['minCutoff']);
  const avatar=add('character');
  if(avatar.kind!=='avatar')throw new Error('avatar');
  // A missing idle animation shows off; the add default is on.

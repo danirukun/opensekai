@@ -6,17 +6,12 @@ defmodule Relay.Transport.ExWebRTC do
   alias ExWebRTC.{ICECandidate, PeerConnection, SessionDescription}
 
   def negotiate(state, participant_id, %{"description" => %{"type" => "offer", "sdp" => sdp}} = message) do
-    pc = Map.get(state.pcs, participant_id)
-
-    state =
-      if is_pid(pc) do
-        state
-      else
-        {:ok, new_pc} = PeerConnection.start_link(ice_opts())
-        put_in(state, [:pcs, participant_id], new_pc)
-      end
-
-    pc = Map.fetch!(state.pcs, participant_id)
+    # An offer is a new session of the client: the client makes a new connection for each try. A connection
+    # that this participant had before has no more use. When it failed, it cannot take the new offer, and
+    # each later try of the client failed with it.
+    state = drop_connection(state, participant_id)
+    {:ok, pc} = PeerConnection.start_link(ice_opts())
+    state = put_in(state, [:pcs, participant_id], pc)
     offer = %SessionDescription{type: :offer, sdp: sdp}
 
     with :ok <- PeerConnection.set_remote_description(pc, offer),
@@ -54,6 +49,27 @@ defmodule Relay.Transport.ExWebRTC do
   end
 
   def negotiate(state, _participant_id, _message), do: {:error, :bad_signal, state}
+
+  @doc "Closes the connection of one participant and forgets its channel."
+  def drop_connection(state, participant_id) do
+    case Map.get(state.pcs, participant_id) do
+      nil ->
+        state
+
+      pc ->
+        try do
+          PeerConnection.close(pc)
+        catch
+          :exit, _reason -> :ok
+        end
+
+        %{
+          state
+          | pcs: Map.delete(state.pcs, participant_id),
+            channel_refs: Map.reject(state.channel_refs, fn {_ref, owner} -> owner == participant_id end)
+        }
+    end
+  end
 
   def forward(state, from_id, bytes) do
     deliveries = Relay.Fanout.fanout(state.participants, from_id, bytes)

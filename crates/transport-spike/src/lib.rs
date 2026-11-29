@@ -1,10 +1,16 @@
+mod connect;
 mod livekit;
 mod measure;
 mod metrics;
 mod playout;
 mod pose;
+mod room_key;
 mod signal;
 mod str0m_client;
+
+pub use connect::{connect_pose, exchange_frames, exchange_one_pose, relay_is_routed};
+pub use room_key::{open_avatar, open_pose, random_room_key, seal_avatar, seal_pose, wrap_room_key, Identity};
+pub use str0m_client::Session;
 
 pub async fn run() -> i32 {
     let fly_run = std::env::var("SPIKE_PLACE").ok().as_deref() == Some("fly");

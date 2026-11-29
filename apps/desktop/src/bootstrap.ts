@@ -5,6 +5,7 @@ import { connectClient, type RendererClient } from '@opensekai/browser-client';
 import type { EditorOptions, EditorHandle, AssetLoadStatus } from '@opensekai/renderer';
 import { createFpsCounterOverlay, createRenderer } from '@opensekai/renderer';
 import { makeSmokeScene, AssetRecordSchema, ConnectionDescriptorSchema, TrackingUpdateSchema, QUALITY_PROFILES } from '@opensekai/contracts';
+import type { GuestPose } from '@opensekai/session';
 import type { AppError, AssetDebug, AssetRecord, BrowserClient, ConnectionDescriptor, RuntimeFrame,TrackingUpdate } from '@opensekai/contracts';
 import { makeOutputUrl } from './editor/output-url';
 import {makeEmptyScene} from './editor/authoring';
@@ -24,7 +25,7 @@ export interface NativeBootstrap {
 }
 export interface PreviewFrameProbe { begin(): boolean; end(): void }
 export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?: EditorOptions, previewProbe?: PreviewFrameProbe, counterHost?: HTMLElement, webLayers?: { back: HTMLElement; front: HTMLElement }): Promise<{
- client: BrowserClient; outputUrl: string; assets: AssetRecord[]; canEdit:boolean; fixtureMode:boolean; editor?:EditorHandle; tracking:{submit(update:TrackingUpdate):void;now():number|null;onClock(listener:()=>void):()=>void}; onLoadStatus(listener:(entries:AssetLoadStatus[])=>void):()=>void;onPlayback(listener:(state:PlaybackState)=>void):()=>void;dismissLoad(entityId:string):void; modelInfo(assetId:string):AssetDebug|null; setPreviewEnabled(enabled:boolean):void; stop(): Promise<void>;
+ client: BrowserClient; outputUrl: string; assets: AssetRecord[]; canEdit:boolean; fixtureMode:boolean; editor?:EditorHandle; tracking:{submit(update:TrackingUpdate):void;submitRemote(sourceId:string,frame:unknown):void;now():number|null;onClock(listener:()=>void):()=>void;onTick(listener:(elapsedMs:number)=>void):()=>void;setGuestSend(avatarId:string|null|undefined):void;onGuestPose(listener:(elapsedMs:number,pose:GuestPose)=>void):()=>void}; onLoadStatus(listener:(entries:AssetLoadStatus[])=>void):()=>void;onPlayback(listener:(state:PlaybackState)=>void):()=>void;dismissLoad(entityId:string):void; modelInfo(assetId:string):AssetDebug|null; setPreviewEnabled(enabled:boolean):void; stop(): Promise<void>;
 }> {
  const info = await invoke<NativeBootstrap>('bootstrap_session');
  let worker: Worker | undefined;
@@ -33,11 +34,17 @@ export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?
  let stopRecords = () => {};
  let stopped = false;
  let clockAnchor:{native:number;local:number}|undefined;
- const clockListeners=new Set<()=>void>();
+ const clockListeners=new Set<()=>void>(),tickListeners=new Set<(elapsedMs:number)=>void>(),guestListeners=new Set<(elapsedMs:number,pose:GuestPose)=>void>();
  const tracking={
   submit(update:TrackingUpdate){if(!stopped)worker?.postMessage({kind:'tracking',update:TrackingUpdateSchema.parse(update)});},
+  submitRemote(sourceId:string,frame:unknown){if(!stopped)worker?.postMessage({kind:'remote',sourceId,frame});},
   now(){return clockAnchor?clockAnchor.native+Math.max(0,performance.now()-clockAnchor.local):null;},
   onClock(listener:()=>void){clockListeners.add(listener);if(clockAnchor)listener();return()=>{clockListeners.delete(listener);};},
+  // One call for each session clock, about 60 each second. It keeps that rate when the window is covered or minimized.
+  onTick(listener:(elapsedMs:number)=>void){tickListeners.add(listener);return()=>{tickListeners.delete(listener);};},
+  // The character whose final pose the session gives for each clock: an ID, null for the first character, or undefined for no pose.
+  setGuestSend(avatarId:string|null|undefined){if(!stopped)worker?.postMessage(avatarId===undefined?{kind:'guestSend'}:{kind:'guestSend',avatarId});},
+  onGuestPose(listener:(elapsedMs:number,pose:GuestPose)=>void){guestListeners.add(listener);return()=>{guestListeners.delete(listener);};},
  };
  const stop = async () => {
   if (stopped) return;
@@ -45,6 +52,8 @@ export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?
   closePreview();
   stopRecords();
   clockListeners.clear();
+  tickListeners.clear();
+  guestListeners.clear();
   clockAnchor=undefined;
   for (const client of clients) client.close();
   worker?.postMessage({ kind: 'stop' });
@@ -54,7 +63,10 @@ export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?
  try {
   worker = new SessionWorker();
   worker.addEventListener('message',event=>{
-   const value=event.data;if(stopped||!value||value.kind!=='clockSync'||!Number.isSafeInteger(value.elapsedMs)||value.elapsedMs<0)return;
+   const value=event.data;if(stopped||!value||!Number.isSafeInteger(value.elapsedMs)||value.elapsedMs<0)return;
+   if(value.kind==='clockTick'){for(const listener of tickListeners)listener(value.elapsedMs);return;}
+   if(value.kind==='guestPose'){if(value.pose&&typeof value.pose==='object')for(const listener of guestListeners)listener(value.elapsedMs,value.pose as GuestPose);return;}
+   if(value.kind!=='clockSync')return;
    if(clockAnchor&&value.elapsedMs<clockAnchor.native)return;
    clockAnchor={native:value.elapsedMs,local:performance.now()};for(const listener of clockListeners)listener();
   });
@@ -76,7 +88,15 @@ export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?
    records = [...records.filter(record => record.id !== parsed.data.id), parsed.data];
    worker?.postMessage({ kind: 'assets', records });
   });
-  stopRecords = () => { void unlisten.then(off => off()).catch(() => {}); };
+  // The model of a guest goes when the guest goes. The session must not keep its record.
+  const unlistenRemoved = listen<unknown>('asset-removed', event => {
+   if (stopped || typeof event.payload !== 'string') return;
+   const id = event.payload;
+   if (!records.some(record => record.id === id)) return;
+   records = records.filter(record => record.id !== id);
+   worker?.postMessage({ kind: 'assets', records });
+  });
+  stopRecords = () => { for (const off of [unlisten, unlistenRemoved]) void off.then(stop => stop()).catch(() => {}); };
   const connected = await Promise.allSettled([connectClient(info.operator), connectClient(info.preview)]);
   for (const result of connected) if (result.status === 'fulfilled') clients.push(result.value);
   for (const result of connected) if (result.status === 'rejected') throw result.reason;

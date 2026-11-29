@@ -46,6 +46,13 @@ pub enum TrackingConfig {
         #[serde(rename = "deviceId")]
         device_id: String,
     },
+    Remote {
+        enabled: bool,
+        #[serde(rename = "participantId")]
+        participant_id: String,
+        #[serde(rename = "offsetMs")]
+        offset_ms: u16,
+    },
 }
 /// Which VMC bone positions the composer keeps. A missing rule means `All`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -424,6 +431,16 @@ impl Validate for TrackingConfig {
             Self::FaceKit { device_id, .. } => require(
                 device_id.encode_utf16().count() <= 512,
                 "invalid facekit config",
+            )?,
+            Self::Remote {
+                participant_id,
+                offset_ms,
+                ..
+            } => require(
+                participant_id.encode_utf16().count() <= 64
+                    && *offset_ms <= 2000
+                    && offset_ms % 100 == 0,
+                "invalid remote config",
             )?,
         }
         Ok(())

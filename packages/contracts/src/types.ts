@@ -256,6 +256,7 @@ export interface AppStatus {
     trackingStatus?: TrackingStatus[];
     vmcSenders?: VmcSenderStatus[];
     youtube?: YouTubeStatus;
+    relayUrl?: string;
     captures?: { entityId: Id; state: CaptureState }[];
     schemaVersion: 1;
     sessionId: Id;

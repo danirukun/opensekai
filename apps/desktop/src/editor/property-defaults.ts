@@ -1,4 +1,4 @@
-import {BODY_PARTS,DEFAULT_AVATAR_BODY_TRACKING,DEFAULT_SNOW,DEFAULT_TRACKING_MAPPING,DEFAULT_TRACKING_SMOOTHING,defaultTrackingConfig,type LightSettings,type SceneEntity} from '@opensekai/contracts';
+import {BODY_PARTS,DEFAULT_AVATAR_BODY_TRACKING,DEFAULT_SNOW,DEFAULT_TRACKING_MAPPING,DEFAULT_TRACKING_SMOOTHING,defaultSmoothing,defaultTrackingConfig,type LightSettings,type SceneEntity} from '@opensekai/contracts';
 import {makeAuthoringEntity} from './authoring';
 import {VMC_SENDER} from './vmc-sender';
 import {DEFAULT_WEB_SCREEN,VIDEO_DEFAULTS} from './screen';
@@ -21,6 +21,7 @@ const mappingValues=(mapping=DEFAULT_TRACKING_MAPPING)=>({headIntensity:mapping.
 function configValues(config:Extract<SceneEntity,{kind:'tracking'}>['config']):Record<string,unknown> {
  if(config.kind==='mediapipe')return {face:config.face,upperBody:config.upperBody,hands:config.hands,mirror:config.mirror};
  if(config.kind==='facekit')return {};
+ if(config.kind==='remote')return {offsetMs:config.offsetMs};
  return {bindAddress:config.bindAddress,port:config.port,address:config.kind==='ifacialmocap'?config.phoneAddress:config.senderAddress};
 }
 // The current value of each field as the Inspector shows it: a missing optional field takes its fallback (R2).
@@ -35,7 +36,7 @@ export function valuesFor(entity:SceneEntity):Record<string,unknown> {
  if(entity.kind==='environment')return {...base,reflectionsIntensity:entity.reflectionsIntensity??1,allowLightsToAffectCharacters:entity.allowLightsToAffectCharacters===true};
  if(entity.kind==='screen')return entity.content.kind==='video'?{...base,content:'video',video:entity.content.assetId,autoPlay:entity.content.autoPlay,loop:entity.content.loop,volume:entity.content.volume}:entity.content.kind==='web'?{...base,content:'web',url:entity.content.url,width:entity.content.width,height:entity.content.height,onTop:entity.content.onTop}:entity.content.kind==='capture'?{...base,content:entity.content.target,cursor:entity.content.cursor}:{...base,content:'image',image:entity.content.assetId};
  if(entity.kind==='avatar'){const body=bodyTrackingOf(entity.tracking);return {...base,idleAnimation:entity.idleAnimation?.enabled??false,...lightingValues(entity.lighting),bodyMovementIntensity:body.movementIntensity,trackedParts:BODY_PARTS.filter(part=>body.trackedParts.includes(part))};}
- if(entity.kind==='tracking')return {...configValues(entity.config),...smoothingValues(entity.smoothing),...mappingValues(entity.mapping)};
+ if(entity.kind==='tracking')return {...configValues(entity.config),...smoothingValues(entity.smoothing??defaultSmoothing(entity.config.kind)),...mappingValues(entity.mapping)};
  return base;
 }
 export function defaultsFor(entity:SceneEntity):EntityDefaults {
@@ -50,7 +51,7 @@ export function defaultsFor(entity:SceneEntity):EntityDefaults {
  // The Add menu makes image content; the video and web values are the start values of a change to Video or Web page (B29 R19, B30 R13).
  if(entity.kind==='screen'){const added=makeAuthoringEntity('screen','screen_default',[]);return {...base,content:added.kind==='screen'?added.content.kind:'image',image:added.kind==='screen'&&added.content.kind==='image'?added.content.assetId:null,video:VIDEO_DEFAULTS.assetId,autoPlay:VIDEO_DEFAULTS.autoPlay,loop:VIDEO_DEFAULTS.loop,volume:VIDEO_DEFAULTS.volume,...DEFAULT_WEB_SCREEN,cursor:true};}
  if(entity.kind==='avatar'){const added=makeAuthoringEntity('character','avatar_default',[]);return {...base,idleAnimation:added.kind==='avatar'&&added.idleAnimation?.enabled,...lightingValues(),bodyMovementIntensity:DEFAULT_AVATAR_BODY_TRACKING.movementIntensity,trackedParts:[...DEFAULT_AVATAR_BODY_TRACKING.trackedParts]};}
- if(entity.kind==='tracking')return {...configValues(defaultTrackingConfig(entity.config.kind)),...smoothingValues(),...mappingValues()};
+ if(entity.kind==='tracking')return {...configValues(defaultTrackingConfig(entity.config.kind)),...smoothingValues(defaultSmoothing(entity.config.kind)),...mappingValues()};
  return base;
 }
 // The reset fields that the Inspector shows for this entity and its light type (R3). The fields of R4 never appear.
@@ -72,7 +73,7 @@ export function resetFieldIds(entity:SceneEntity):string[] {
  if(entity.kind==='environment')return [...base,'reflectionsIntensity','allowLightsToAffectCharacters'];
  if(entity.kind==='screen')return [...base,'content',...(entity.content.kind==='video'?['video','autoPlay','loop','volume']:entity.content.kind==='web'?['url','width','height','onTop']:entity.content.kind==='capture'?['cursor']:['image'])];
  if(entity.kind==='avatar')return [...base,'idleAnimation',...LIGHTING_FIELD_IDS,'bodyMovementIntensity','trackedParts'];
- if(entity.kind==='tracking')return [...(entity.config.kind==='mediapipe'?['face','upperBody','hands','mirror']:entity.config.kind==='facekit'?[]:['bindAddress','port','address']),'smoothing','minCutoff','beta','derivativeCutoff','headIntensity','headOffsetX','headOffsetY','headOffsetZ','eyeIntensity','blendShapeSensitivity','linkedBlink'];
+ if(entity.kind==='tracking')return [...(entity.config.kind==='mediapipe'?['face','upperBody','hands','mirror']:entity.config.kind==='remote'?['offsetMs']:entity.config.kind==='facekit'?[]:['bindAddress','port','address']),'smoothing','minCutoff','beta','derivativeCutoff','headIntensity','headOffsetX','headOffsetY','headOffsetZ','eyeIntensity','blendShapeSensitivity','linkedBlink'];
  return base;
 }
 const COLOR=/^#[0-9a-f]{6}$/i;

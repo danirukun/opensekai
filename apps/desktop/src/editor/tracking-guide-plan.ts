@@ -42,6 +42,7 @@ function targetConfig(base:TrackingConfig,port:number|null,phoneAddress:string|n
  if(base.kind==='ifacialmocap')return {...base,port:port??base.port,phoneAddress:phoneAddress??(held?.kind==='ifacialmocap'?held.phoneAddress:null)};
  if(base.kind==='openseeface')return {...base,port:port??base.port,senderAddress:held?.kind==='openseeface'?held.senderAddress:null};
  if(base.kind==='mediapipe')return held?.kind==='mediapipe'?{...base,deviceId:held.deviceId,mirror:held.mirror}:{...base};
+ if(base.kind==='remote')return {...base};
  return held?.kind==='facekit'?{...base,deviceId:held.deviceId}:{...base};
 }
 

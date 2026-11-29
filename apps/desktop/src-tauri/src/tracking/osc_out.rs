@@ -1,5 +1,6 @@
 //! The VMC encoder (B21 R12, R15): the exact inverse of the decoder in `parser.rs`.
 use opensekai_contracts::*;
+use std::collections::BTreeMap;
 /// The most bytes of one datagram, with the bundle header and the size field of each element.
 pub const MAX_DATAGRAM_BYTES: usize = 1200;
 pub const MAX_DATAGRAM_MESSAGES: usize = 32;
@@ -127,6 +128,112 @@ pub fn bundles(messages: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
 }
 pub fn encode_vmc_pose(pose: &VmcSendPose, seconds: f32) -> Vec<Vec<u8>> {
     bundles(vmc_messages(pose, seconds))
+}
+/// Big-endian prefix in front of one VMC OSC bundle.
+/// `sequence` is a `u32`. `send_at_ms` is a `u64` of the guest session clock in milliseconds.
+/// The next byte is the participant id length, then that many UTF-8 bytes (1 to 64).
+pub const POSE_SEQUENCE_BYTES: usize = 4;
+pub const POSE_TIMESTAMP_BYTES: usize = 8;
+pub struct GuestPoseFrame {
+    pub sequence: u32,
+    pub send_at_ms: u64,
+    pub participant_id: String,
+    pub root: VmcTransform,
+    pub bones: BTreeMap<String, VmcTransform>,
+    pub blends: BTreeMap<String, f64>,
+}
+fn one_bundle(messages: &[Vec<u8>]) -> Vec<u8> {
+    let mut bundle = Vec::new();
+    bundle.extend(b"#bundle\0");
+    bundle.extend(1u64.to_be_bytes());
+    for message in messages {
+        bundle.extend((message.len() as u32).to_be_bytes());
+        bundle.extend(message);
+    }
+    bundle
+}
+pub fn encode_guest_pose(frame: &GuestPoseFrame) -> Result<Vec<u8>, AppError> {
+    let id = frame.participant_id.as_bytes();
+    if id.is_empty() || id.len() > 64 || frame.participant_id.contains('\0') {
+        return Err(AppError {
+            code: ErrorCode::InvalidInput,
+            message: "Invalid participant".into(),
+            ids: vec![],
+        });
+    }
+    let seconds = (frame.send_at_ms as f64 / 1000.) as f32;
+    let pose = VmcSendPose {
+        sender_id: frame.participant_id.clone(),
+        root: frame.root.clone(),
+        bones: frame.bones.clone(),
+        blends: frame.blends.clone(),
+    };
+    let bundle = one_bundle(&vmc_messages(&pose, seconds));
+    let mut out = Vec::with_capacity(POSE_SEQUENCE_BYTES + POSE_TIMESTAMP_BYTES + 1 + id.len() + bundle.len());
+    out.extend(frame.sequence.to_be_bytes());
+    out.extend(frame.send_at_ms.to_be_bytes());
+    out.push(id.len() as u8);
+    out.extend(id);
+    out.extend(bundle);
+    Ok(out)
+}
+pub fn decode_guest_pose(bytes: &[u8]) -> Result<GuestPoseFrame, AppError> {
+    if bytes.len() < POSE_SEQUENCE_BYTES + POSE_TIMESTAMP_BYTES + 1 {
+        return Err(AppError {
+            code: ErrorCode::InvalidInput,
+            message: "Truncated pose".into(),
+            ids: vec![],
+        });
+    }
+    let sequence = u32::from_be_bytes(bytes[0..4].try_into().unwrap());
+    let send_at_ms = u64::from_be_bytes(bytes[4..12].try_into().unwrap());
+    let id_len = bytes[12] as usize;
+    let id_end = 13 + id_len;
+    if id_len == 0 || id_len > 64 || bytes.len() < id_end {
+        return Err(AppError {
+            code: ErrorCode::InvalidInput,
+            message: "Invalid participant".into(),
+            ids: vec![],
+        });
+    }
+    let participant_id = std::str::from_utf8(&bytes[13..id_end])
+        .map_err(|_| AppError {
+            code: ErrorCode::InvalidInput,
+            message: "Invalid participant".into(),
+            ids: vec![],
+        })?
+        .to_string();
+    let mut decoder = super::parser::Decoder::default();
+    decoder.vmc_bundle(&bytes[id_end..])?;
+    let root = decoder.root.ok_or_else(|| AppError {
+        code: ErrorCode::InvalidInput,
+        message: "Pose has no root".into(),
+        ids: vec![],
+    })?;
+    let bones = decoder
+        .bones
+        .into_iter()
+        .map(|(name, bone)| {
+            (
+                name,
+                VmcTransform {
+                    position: bone.position.unwrap_or([0., 0., 0.]),
+                    rotation: bone.rotation,
+                },
+            )
+        })
+        .collect();
+    Ok(GuestPoseFrame {
+        sequence,
+        send_at_ms,
+        participant_id,
+        root: VmcTransform {
+            position: root.position,
+            rotation: root.rotation,
+        },
+        bones,
+        blends: decoder.expressions,
+    })
 }
 #[cfg(test)]
 mod tests {
@@ -304,5 +411,79 @@ mod tests {
         let decoder = decode(&encode_vmc_pose(&p, 0.));
         assert_eq!(decoder.expressions.len(), 1);
         assert_eq!(decoder.expressions["Joy"], 0.25);
+    }
+    fn sample_frame(bones: usize) -> GuestPoseFrame {
+        GuestPoseFrame {
+            sequence: 7,
+            send_at_ms: 1_700_000_000_000,
+            participant_id: "guest-1".into(),
+            root: transform(0.5),
+            bones: HUMANOID_BONES
+                .iter()
+                .take(bones)
+                .enumerate()
+                .map(|(i, name)| (name.to_string(), transform(i as f64)))
+                .collect(),
+            blends: [("jawOpen".into(), 0.5), ("A".into(), 0.25)]
+                .into_iter()
+                .collect(),
+        }
+    }
+    #[test]
+    fn a_guest_pose_is_one_vmc_bundle_and_round_trips() {
+        let frame = sample_frame(2);
+        let bytes = encode_guest_pose(&frame).unwrap();
+        let id_len = frame.participant_id.len();
+        assert_eq!(&bytes[0..4], &7u32.to_be_bytes());
+        assert_eq!(&bytes[4..12], &1_700_000_000_000u64.to_be_bytes());
+        assert_eq!(bytes[12], id_len as u8);
+        assert!(bytes[13 + id_len..].starts_with(b"#bundle\0"));
+        let got = decode_guest_pose(&bytes).unwrap();
+        assert_eq!(got.sequence, frame.sequence);
+        assert_eq!(got.send_at_ms, frame.send_at_ms);
+        assert_eq!(got.participant_id, frame.participant_id);
+        assert_eq!(got.bones.len(), frame.bones.len());
+        for (name, sent) in &frame.bones {
+            let bone = &got.bones[name];
+            for i in 0..3 {
+                assert!(close(bone.position[i], sent.position[i]), "{name}");
+            }
+            for i in 0..4 {
+                assert!(close(bone.rotation[i], sent.rotation[i]), "{name}");
+            }
+        }
+        assert!(close(got.blends["jawOpen"], 0.5));
+        assert!(close(got.blends["A"], 0.25));
+        let full = encode_guest_pose(&sample_frame(55)).unwrap();
+        let sealed = opensekai_transport_spike::seal_pose(&[9; 32], &full);
+        assert_eq!(full.len(), 4716);
+        assert_eq!(sealed.len(), 4744);
+        let face = encode_guest_pose(&sample_frame(2)).unwrap();
+        let face_sealed = opensekai_transport_spike::seal_pose(&[9; 32], &face);
+        eprintln!("vmc-two-bones-plain {} sealed {}", face.len(), face_sealed.len());
+    }
+    #[tokio::test]
+    async fn a_vmc_pose_exchanges_when_a_relay_is_set() {
+        let Ok(base) = std::env::var("RELAY_URL") else {
+            return;
+        };
+        let frames: Vec<Vec<u8>> = (0..60)
+            .map(|index| {
+                let mut frame = sample_frame(2);
+                frame.sequence = index;
+                frame.send_at_ms = 1_000 + index as u64 * 16;
+                encode_guest_pose(&frame).unwrap()
+            })
+            .collect();
+        let started = std::time::Instant::now();
+        let got = opensekai_transport_spike::exchange_frames(
+            &base,
+            &frames,
+            std::time::Duration::from_millis(16),
+        )
+        .await
+        .expect("pose exchange");
+        eprintln!("frames={got} elapsed_ms={}", started.elapsed().as_millis());
+        assert_eq!(got, 60);
     }
 }
