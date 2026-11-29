@@ -1,7 +1,7 @@
 export { createRenderer } from "./renderer";
 export type { RendererHandle, RendererOptions } from "./renderer";
 export { selectFrame } from "./apply-frame";
-export { createFpsCounterOverlay } from "./fps-counter";
+export { createFpsCounterOverlay, visibleCounter } from "./fps-counter";
 export type { FpsCounterOverlay } from "./fps-counter";
 
 export { createDiagnosticsSampler } from "./diagnostics";
@@ -24,6 +24,6 @@ export type {
 export { captureWebLayerSnapshot, createWebLayers } from "./web-screen";
 export type { WebLayerScreenMatrix, WebLayerSet, WebLayerSnapshot, WebLayers, WebScreenPlan } from "./web-screen";
 export { createScreenImagePool } from "./screen";
-export { loadVideoSource, openScreenVideo, VIDEO_LOAD_FAILED, VIDEO_PLAYBACK_BLOCKED } from "./video-screen";
+export { decidePlayback, loadVideoSource, openScreenVideo, videoCodecMessage, VIDEO_LOAD_FAILED, VIDEO_LOAD_TIMEOUT_MS, VIDEO_PLAYBACK_BLOCKED } from "./video-screen";
 export type { PlayerOptions, ScreenVideoPlayer, VideoScreenHost, VideoSource } from "./video-screen";
 export { Texture, SRGBColorSpace } from "three/webgpu";

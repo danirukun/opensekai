@@ -32,7 +32,7 @@ export interface FpsCounterOverlayOptions {
     setInterval?: (run: () => void, ms: number) => unknown;
     clearInterval?: (handle: unknown) => void;
 }
-export interface FpsCounterOverlay { frameApplied(scene: SceneView): void; dispose(): void }
+export interface FpsCounterOverlay { frameApplied(scene: SceneView): void; applyCounter(counter: FpsCounterSettings | null): void; dispose(): void }
 
 const sameSettings = (a: FpsCounterSettings | null, b: FpsCounterSettings) => a !== null && a.corner === b.corner && a.size === b.size && a.color === b.color;
 const applyView = (element: HTMLElement, view: FpsCounterView) => {
@@ -54,21 +54,22 @@ export function createFpsCounterOverlay({ host, canvas, now = () => performance.
         element?.remove();
         meter = EMPTY_METER; settings = null; element = null; timer = null;
     };
+    const applyCounter = (next: FpsCounterSettings | null) => {
+        if (!next) { hide(); return; }
+        meter = recordFrame(meter, now());
+        if (!element) {
+            element = host.ownerDocument.createElement("div");
+            element.setAttribute("aria-hidden", "true");
+            Object.assign(element.style, { position: "absolute", fontFamily: "system-ui, sans-serif", fontWeight: "600", lineHeight: "1", fontVariantNumeric: "tabular-nums", textShadow: "0 1px 2px rgba(0, 0, 0, 0.8), 0 0 4px rgba(0, 0, 0, 0.6)", pointerEvents: "none", whiteSpace: "nowrap" });
+            host.appendChild(element);
+            timer = setInterval(render, FPS_UPDATE_MS);
+            settings = next; render();
+        } else if (!sameSettings(settings, next)) { settings = next; render(); }
+    };
     return {
         // Call only after a successful applyFrame (B19 R8).
-        frameApplied(scene) {
-            const next = visibleCounter(scene);
-            if (!next) { hide(); return; }
-            meter = recordFrame(meter, now());
-            if (!element) {
-                element = host.ownerDocument.createElement("div");
-                element.setAttribute("aria-hidden", "true");
-                Object.assign(element.style, { position: "absolute", fontFamily: "system-ui, sans-serif", fontWeight: "600", lineHeight: "1", fontVariantNumeric: "tabular-nums", textShadow: "0 1px 2px rgba(0, 0, 0, 0.8), 0 0 4px rgba(0, 0, 0, 0.6)", pointerEvents: "none", whiteSpace: "nowrap" });
-                host.appendChild(element);
-                timer = setInterval(render, FPS_UPDATE_MS);
-                settings = next; render();
-            } else if (!sameSettings(settings, next)) { settings = next; render(); }
-        },
+        frameApplied(scene) { applyCounter(visibleCounter(scene)); },
+        applyCounter,
         dispose: hide,
     };
 }
