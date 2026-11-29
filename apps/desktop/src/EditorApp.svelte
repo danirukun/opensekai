@@ -8,7 +8,7 @@
  import { Radio, PackageOpen, Workflow, FolderOpen, Save, Settings } from '@lucide/svelte';
  import Stats from 'stats.js';
  import {createMediaPipeTracker} from './tracking/mediapipe';
- import {frameFromSample,poseSending} from './editor/pose-link';
+ import {noteSample,poseTick,receivePose,setRoomOffset} from './editor/pose-link';
  import {fitDevices} from './tracking/hidden-cameras';
  import { bootstrapDesktop } from './bootstrap';
  import { createEditorModel, type EditorModel, type EditorView } from './editor/model';
@@ -208,6 +208,27 @@ import { createEditorMemory } from './blueprints/editor-memory';
    if(entity?.kind==='avatar')await model.setAvatarIdle(entityId,{kind:'clip',enabled:entity.idleAnimation?.enabled??true,assetId:record.id},model.read().scene?.revision);
   }catch(cause){importError={entityId,message:importFailure(cause,'Could not import animation')};}finally{importingId=null;}
  }
+ async function takePoses(now:number){
+  try{
+   const reply=await invoke<{frames:{participantId:string;sendAtMs:number}[]}>('pose',{action:'take',payload:{}});
+   const scene=model?.read().scene;
+   if(!scene||!session)return;
+   for(const frame of reply.frames){
+    const source=scene.entities.find(entity=>entity.kind==='tracking'&&entity.config.kind==='remote'&&entity.config.participantId===frame.participantId);
+    if(source)session.tracking.submitRemote(source.id,receivePose(frame,now));
+   }
+  }catch{/* The pose channel is closed until a room is open. */}
+ }
+ async function applyGuestDelay(ms:number){
+  setRoomOffset(ms);
+  const scene=model?.read().scene;
+  if(!scene||!model)return;
+  for(const entity of scene.entities){
+   if(entity.kind!=='tracking'||entity.config.kind!=='remote'||entity.config.offsetMs===ms)continue;
+   const revision=model.read().scene?.revision??scene.revision;
+   await configureTracking(entity.id,{...entity.config,offsetMs:ms},revision);
+  }
+ }
  async function configureTracking(id:string,config:TrackingConfig,revision:number){
   if(!model)return;trackingError=null;
   const reply=await applyTrackingConfig(id,config,revision,{commit:(id,config,revision)=>model!.setTrackingConfig(id,config,revision)});
@@ -274,6 +295,13 @@ import { createEditorMemory } from './blueprints/editor-memory';
   // The scene pane keeps at least 320 px beside the 320 px Inspector (R3).
   const resize=new ResizeObserver(()=>{maxWidth=Math.max(160,Math.min(360,shell.clientWidth-320-320));width=Math.min(width,maxWidth);});resize.observe(shell);
   const timer=setInterval(()=>{void poll?.poll();void debugFeed?.poll();},500);
+  const poseTimer=setInterval(()=>{
+   const now=session?.tracking.now();
+   if(now==null)return;
+   const frame=poseTick(now);
+   if(frame)void invoke('pose',{action:'send',payload:{frame}});
+   void takePoses(now);
+  },16);
   void getCurrentWindow().listen<unknown>('show-command',event=>runShowCommand(event.payload)).then(stop=>{if(disposed)stop();else offMenu=stop;});
   void takeJoin();
   void getCurrentWindow().listen<unknown>('app-link',()=>{linkWanted=true;void takeJoin();}).then(stop=>{if(disposed)stop();else offLink=stop;});
@@ -293,13 +321,13 @@ import { createEditorMemory } from './blueprints/editor-memory';
    if(value.canEdit){void refreshRecent();void invoke<unknown>('show_template_list').then(list=>{templates=ShowTemplateSchema.array().max(16).parse(list);}).catch(()=>{});}
    offLoads=value.onLoadStatus(entries=>{loads=entries;});modelInfo=value.modelInfo;offPlayback=value.onPlayback(next=>{playback=next;});
    model=createEditorModel(value.client.api);sync=createBlueprintSync(value.client.api);debugFeed=createDebugFeed(value.client.api,showDebugToasts);liveTransform=createLiveTransform(model,code=>{transformError=code;},pending=>{livePending=pending;});liveField=createLiveEdit(model,()=>{},pending=>{fieldPending=pending;});
-   tracker=createMediaPipeTracker({now:()=>value.tracking.now()??0,onSample:sample=>{value.tracking.submit({samples:[sample],statuses:[]});const sender=poseSending();if(sender)void invoke('pose',{action:'send',payload:{frame:frameFromSample(sample,sender)}});},onStatus:status=>value.tracking.submit({samples:[],statuses:[status]}),onDevices:choices=>{devices=fitDevices(choices.map(device=>({deviceId:device.deviceId.slice(0,512),label:device.label.slice(0,128)})));}});
+   tracker=createMediaPipeTracker({now:()=>value.tracking.now()??0,onSample:sample=>{value.tracking.submit({samples:[sample],statuses:[]});noteSample(sample);},onStatus:status=>value.tracking.submit({samples:[],statuses:[status]}),onDevices:choices=>{devices=fitDevices(choices.map(device=>({deviceId:device.deviceId.slice(0,512),label:device.label.slice(0,128)})));}});
    offClock=value.tracking.onClock(reconcileTracking);
    offGraphs=sync.subscribe(next=>{graphCount=next.length;});void sync.load().then(()=>{graphCount=sync!.view().length;blueprintsLoaded=true;});
    off=model.subscribe(next=>{const previous=view;view=next;if(previous.scene?.revision!==next.scene?.revision)draft=null;syncViewport();reconcileTracking();});
    poll=createEditorPoll(value.client.api,model,next=>{status=next;available=next.revision!==null;error=null;if(!available)cancelDrag();if(!savedMark&&next.revision!==null){savedMark={name:showName,revision:next.revision,blueprintRevision:next.blueprintRevision};startMark=savedMark;}syncViewport();},code=>{available=false;error=code;cancelDrag();syncViewport();},sync,()=>panel==='blueprints');await poll.poll();syncViewport();
   }).catch(cause=>{if(!disposed)error=cause instanceof Error?cause.message:'Session startup failed';});
-  return()=>{disposed=true;clearInterval(timer);offToasts();resize.disconnect();tracker?.shutdown();offClock();offLoads();offPlayback();liveTransform?.close();liveField?.close();poll?.close();off();offMenu();offLink();offGraphs();stats.dom.remove();void session?.stop().catch(()=>{});};
+  return()=>{disposed=true;clearInterval(timer);clearInterval(poseTimer);offToasts();resize.disconnect();tracker?.shutdown();offClock();offLoads();offPlayback();liveTransform?.close();liveField?.close();poll?.close();off();offMenu();offLink();offGraphs();stats.dom.remove();void session?.stop().catch(()=>{});};
  });
 </script>
 <svelte:window onkeydown={key}/>
@@ -325,7 +353,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
    {#if panel==='assets'}{#if model&&!(api&&guideFor)}<div class="properties-column" in:panelIn out:panelOut><Inspector onguide={id=>{guideFor=id;}} {model} {view} onlivefield={request=>{liveField?.offer(request);}} onlivefieldend={()=>liveField?.end()} {assets} {loads} {modelInfo} {importingId} {importError} onchoosemodel={chooseModel} onchoosescene={chooseScene} onchooseimage={chooseImage} onchoosehdr={chooseHdr} onchoosevideo={chooseVideo} {playback} onpickimage={(id,assetId)=>{void model?.setScreenImage(id,assetId,model.read().scene?.revision);}} onpickscene={(id,assetId)=>{void setSceneModel(id,assetId);}} onrenderenvironment={(id,value,revision)=>model?.setCameraRenderEnvironment(id,value,revision)??Promise.resolve(undefined)} {expressionApi} onexpressionsettings={(id,name,settings,revision)=>model?.setAvatarExpression(id,name,settings,revision)??Promise.resolve(undefined)} onnavigation={(id,navigation,revision)=>model?.setCameraNavigation(id,navigation,revision)??Promise.resolve(undefined)} onscreenshot={id=>model?.cameraScreenshot(id)??Promise.resolve(undefined)} onopenscreenshots={()=>invoke<void>('open_screenshots_folder')} {draft} {transformError} {livePending} onlivetransform={transformLive} oncanceltransform={()=>liveTransform?.cancel()} onfinishtransform={()=>liveTransform?.end()} disabled={!canEdit||!available||importing} {devices} trackingStatus={status?.trackingStatus??[]} localAddresses={status?.localAddresses??[]} vmcSenders={status?.vmcSenders??[]} captureCommands={canEdit?captureCommands:null} faceKit={canEdit?faceKitCommands:null} captureStatus={status} onlens={async(id,lens,revision)=>{await model?.setCameraLens(id,lens,revision);}} onavataridle={async(id,idle,revision)=>{await model?.setAvatarIdle(id,idle,revision);}} onavatartracking={async(id,tracking,revision)=>{await model?.setAvatarTracking(id,tracking,revision);}} ontrackingsmoothing={async(id,smoothing,revision)=>{await model?.setTrackingSmoothing(id,smoothing,revision);}} ontrackingmapping={async(id,mapping,revision)=>{await model?.setTrackingMapping(id,mapping,revision);}} ontrackingcalibrate={(id,revision)=>model?.calibrateTracking(id,revision)??Promise.resolve(undefined)} ontrackingcalibrationreset={(id,revision)=>model?.resetTrackingCalibration(id,revision)??Promise.resolve(undefined)} ontrackingconfig={configureTracking} ontrackingtoggle={toggleTracking} onchooseanimation={chooseAnimation}/></div>{/if}
    {:else if panel==='output'}<section class="output-panel panel-swap" in:panelIn out:panelOut><div class="panel-heading"><h2>Output</h2><HelpButton topic="output"/></div>{#if model}<OutputControls {model} {view} {status} {outputUrl} disabled={!canEdit||!available||livePending||fieldPending}/>{/if}</section>
    {:else if panel==='blueprints'}<div class="panel-swap" in:panelIn out:panelOut>{#if sync}<BlueprintPanel {api} {sync} debug={debugFeed} {memory} {status} {assets} scene={view.scene} selectedEntityId={view.selectedId} disabled={!canEdit||!available||view.pending} onrun={()=>{void model?.load();}} arrival={linkArrival}/>{/if}</div>
-   {:else if panel==='settings'}<div class="panel-swap" in:panelIn out:panelOut><SettingsPanel {api} youtube={status?.youtube} relayUrl={status?.relayUrl} joinTarget={guestJoin} disabled={!canEdit} onchange={youtube=>{if(status)status={...status,youtube};}} onRemotePose={frame=>{const source=model?.read().scene?.entities.find(entity=>entity.kind==='tracking'&&entity.config.kind==='remote'&&entity.config.participantId===frame.participantId);if(source)session?.tracking.submitRemote(source.id,frame);}}/></div>
+   {:else if panel==='settings'}<div class="panel-swap" in:panelIn out:panelOut><SettingsPanel {api} youtube={status?.youtube} relayUrl={status?.relayUrl} joinTarget={guestJoin} disabled={!canEdit} onchange={youtube=>{if(status)status={...status,youtube};}} onDelay={ms=>{void applyGuestDelay(ms);}}/></div>
    {:else}<div class="panel-swap" in:panelIn out:panelOut><AssetList {assets} {warnings}/></div>{/if}
   </div>
  </div>

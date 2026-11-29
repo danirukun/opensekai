@@ -1,29 +1,38 @@
 <script lang="ts">
  import {untrack} from 'svelte';
  import {invoke} from '@tauri-apps/api/core';
- import {Input,Select} from '@oshi-connect/ui';
+ import {Button,Input,Select} from '@oshi-connect/ui';
  import type {AppApi,YouTubeStatus} from '@opensekai/contracts';
  import {youtubeStatusText} from '../editor/youtube';
  import {parseTheme} from '../editor/theme';
  import {theme} from '../editor/theme.svelte';
  import HelpButton from './HelpButton.svelte';
  import {joinLink} from '@opensekai/contracts';
- import {approveKnock,createRoomBody,emptyGuestRoom,hostRoom,knockBody,knocksFromRelay,pastedJoin,relayRoot,setDelay,setRate,type GuestRoom} from '../editor/guest-room';
- import {setPoseSending} from '../editor/pose-link';
- let {api,youtube,relayUrl,joinTarget=null,license=null,disabled=false,onchange,onRemotePose}:{api:AppApi|null;youtube?:YouTubeStatus;relayUrl?:string;joinTarget?:{roomId:string;secret:string}|null;license?:string|null;disabled?:boolean;onchange?:(status:YouTubeStatus)=>void;onRemotePose?:(frame:{participantId:string})=>void}=$props();
+ import {safetyWords} from '@opensekai/contracts';
+ import {approveKnock,consentReady,createRoomBody,emptyGuestRoom,hostRoom,knockBody,knocksFromRelay,pastedJoin,relayRoot,setDelay,setRate,type GuestRoom} from '../editor/guest-room';
+ import {setPoseRate,setPoseSending,setRoomOffset} from '../editor/pose-link';
+ let {api,youtube,relayUrl,joinTarget=null,license=null,disabled=false,onchange,onDelay}:{api:AppApi|null;youtube?:YouTubeStatus;relayUrl?:string;joinTarget?:{roomId:string;secret:string}|null;license?:string|null;disabled?:boolean;onchange?:(status:YouTubeStatus)=>void;onDelay?:(ms:number)=>void}=$props();
  const stored=$derived(youtube?.link??'');
  const themeOptions=[{value:'system',label:'System'},{value:'light',label:'Light'},{value:'dark',label:'Dark'},{value:'dark-navy',label:'Dark Navy'}];
  let draft=$state(''),focused=$state(false),rejected=$state<string|null>(null),busy=$state(false);
  let relayDraft=$state(''),relayFocus=$state(false);
  let room=$state<GuestRoom>(emptyGuestRoom());
- let hostKey=$state<Uint8Array|null>(null),guestName=$state('guest'),joinDraft=$state(''),roomError=$state<string|null>(null);
+ let hostKey=$state<Uint8Array|null>(null),guestName=$state('guest'),joinDraft=$state(''),roomError=$state<string|null>(null),relayError=$state<string|null>(null);
+ let guestId=$state(''),guestWords=$state<readonly [string,string,string]|null>(null),guestReady=$state(false);
  $effect(()=>{const url=relayUrl??'';untrack(()=>{if(!relayFocus)relayDraft=url;});});
  $effect(()=>{const join=joinTarget;if(!join)return;untrack(()=>{try{joinDraft=joinLink(join.roomId,join.secret.toLowerCase());}catch{joinDraft='';}});});
  async function commitRelay(){
   if(!api||relayDraft.trim()===(relayUrl??''))return;
   const reply=await api.integrationsSet({youtube:{link:stored},relay:{url:relayDraft.trim()||null}});
-  if(reply.ok)room={...room,relayUrl:relayDraft.trim()};else rejected=reply.error.message;
+  if(reply.ok){room={...room,relayUrl:relayDraft.trim()};relayError=null;}else relayError=reply.error.message;
  }
+ function syncPose(){
+  setPoseRate(room.rate);
+  setRoomOffset(room.offsetMs);
+  setPoseSending({sending:guestReady&&consentReady(room,'motion'),participantId:guestId,hz:room.rate});
+ }
+ function changeDelay(value:number){room=setDelay(room,value);setRoomOffset(room.offsetMs);onDelay?.(room.offsetMs);}
+ function changeRate(value:30|60){room=setRate(room,value);setPoseRate(value);syncPose();}
  function keyBytes(text:string){const raw=atob(text);return Uint8Array.from(raw,char=>char.charCodeAt(0));}
  async function postRoom(url:string,body:unknown){
   return invoke<{status:number;body:Record<string,unknown>}>('relay_call',{url,body});
@@ -64,7 +73,9 @@
   if(body.status==='approved'&&body.participantSecret){
    if(body.wrappedKey)await invoke('pose',{action:'unwrap',payload:{wrappedKey:body.wrappedKey}});
    await invoke('pose',{action:'connect',payload:{relayUrl:relayDraft.trim(),roomId,participantSecret:body.participantSecret}});
-   setPoseSending({sending:true,participantId});
+   guestReady=true;
+   guestId=participantId;
+   syncPose();
    roomError=null;
    return;
   }
@@ -75,19 +86,14 @@
   const prepared=await invoke<{publicKey:string}>('pose',{action:'prepare',payload:{role:'guest'}});
   const response=await postRoom(`${relayRoot(relayDraft.trim())}/${join.roomId}/knock`,knockBody(guestName.trim()||'guest',prepared.publicKey));
   if(response.status!==200){roomError='Knock';return;}
-  const body=response.body as {participantId?:string;waitSecret?:string};
+  const body=response.body as {participantId?:string;waitSecret?:string;hostPublicKey?:string|null};
   if(!body.participantId||!body.waitSecret){roomError='Knock';return;}
+  guestId=body.participantId;
+  const host=body.hostPublicKey?keyBytes(body.hostPublicKey):null;
+  guestWords=host?safetyWords(keyBytes(prepared.publicKey),host):null;
   roomError='Waiting';
   void pollWait(join.roomId,body.participantId,body.waitSecret);
  }
- async function takeFrames(){
-  if(!onRemotePose)return;
-  try{
-   const reply=await invoke<{frames:{participantId:string}[]}>('pose',{action:'take',payload:{}});
-   for(const frame of reply.frames)onRemotePose(frame);
-  }catch{/* The channel is closed until a room is open. */}
- }
- $effect(()=>{const timer=setInterval(()=>{void takeFrames();},200);return()=>clearInterval(timer);});
  // The field follows changes of the stored link (an MCP client can change it) while the operator is not typing. A rejected text stays.
  $effect(()=>{const link=stored;untrack(()=>{if(!focused&&!busy)draft=link;});});
  async function commit(){
@@ -107,26 +113,31 @@
  <form onsubmit={event=>{event.preventDefault();void commitRelay();}} onfocusin={()=>{relayFocus=true;}} onfocusout={()=>{relayFocus=false;}}>
   <fieldset disabled={disabled||!api}>
    <Input label="Relay URL" bind:value={relayDraft} onchange={()=>{void commitRelay();}}/>
+   {#if relayError}<p class="status" role="alert">{relayError}</p>{/if}
   </fieldset>
  </form>
  <h3>Guest room · Beta</h3>
- <fieldset disabled={disabled}>
-  <button type="button" onclick={()=>{void openRoom();}}>Open room</button>
-  <button type="button" onclick={()=>{void refreshKnocks();}}>Knocks</button>
-  <Select label="Rate" value={String(room.rate)} options={[{value:'60',label:'60 Hz'},{value:'30',label:'30 Hz'}]} onchange={event=>room=setRate(room,event.currentTarget.value==='30'?30:60)}/>
+ <fieldset class="room" disabled={disabled}>
+  <div class="room-actions">
+   <Button type="button" variant="secondary" onclick={()=>{void openRoom();}}>Open room</Button>
+   <Button type="button" variant="secondary" onclick={()=>{void refreshKnocks();}}>Knocks</Button>
+   <Button type="button" variant="secondary" onclick={()=>{void knock();}}>Knock</Button>
+  </div>
+  <Select label="Rate" value={String(room.rate)} options={[{value:'60',label:'60 Hz'},{value:'30',label:'30 Hz'}]} onchange={event=>changeRate(event.currentTarget.value==='30'?30:60)}/>
   {#if room.link}<p class="status">{room.link}</p>{/if}
   {#if room.code}<p class="status">{room.code}</p>{/if}
-  {#if room.knocks.length}<ul>{#each room.knocks as knock (knock.id)}<li>{knock.name} {knock.words?.join(' ')??''} <button type="button" onclick={()=>{void approve(knock.id);}}>Approve</button></li>{/each}</ul>{/if}
+  {#if guestId}<p class="status">{guestId}</p>{/if}
+  {#if guestWords}<p class="status">{guestWords.join(' ')}</p>{/if}
+  {#if room.knocks.length}<ul>{#each room.knocks as knock (knock.id)}<li><span>{knock.name}</span><span>{knock.id}</span><span>{knock.words?.join(' ')??''}</span><Button type="button" variant="secondary" onclick={()=>{void approve(knock.id);}}>Approve</Button></li>{/each}</ul>{/if}
   <Input label="Join link" bind:value={joinDraft}/>
   <Input label="Name" bind:value={guestName}/>
-  <button type="button" onclick={()=>{void knock();}}>Knock</button>
-  <label class="option"><input type="checkbox" bind:checked={room.shareAvatar}/>Share avatar</label>
-  <label class="option"><input type="checkbox" bind:checked={room.sendMotion}/>Send motion</label>
-  <label class="option"><input type="checkbox" bind:checked={room.rememberAvatar}/>Remember avatar consent</label>
-  <label class="option"><input type="checkbox" bind:checked={room.rememberMotion}/>Remember motion consent</label>
+  <label class="option"><input type="checkbox" bind:checked={room.shareAvatar} onchange={syncPose}/>Share avatar</label>
+  <label class="option"><input type="checkbox" bind:checked={room.sendMotion} onchange={syncPose}/>Send motion</label>
+  <label class="option"><input type="checkbox" bind:checked={room.rememberAvatar} onchange={syncPose}/>Remember avatar consent</label>
+  <label class="option"><input type="checkbox" bind:checked={room.rememberMotion} onchange={syncPose}/>Remember motion consent</label>
   {#if license}<p class="status">{license}</p>{/if}
   <p class="status">Anyone who can render a model can extract it.</p>
-  <label class="option">Delay<input type="range" min="0" max="2000" step="100" value={room.offsetMs} oninput={event=>room=setDelay(room,Number(event.currentTarget.value))}/><span>{room.offsetMs}</span></label>
+  <label class="option">Delay<input type="range" min="0" max="2000" step="100" value={room.offsetMs} oninput={event=>changeDelay(Number(event.currentTarget.value))}/><span>{room.offsetMs}</span></label>
   {#if roomError}<p class="status">{roomError}</p>{/if}
  </fieldset>
  <h3>Integrations</h3>
@@ -136,4 +147,4 @@
   <p class={{ status: true, 'status-positive': rejected===null&&youtube?.state==='live' }} role="status">{rejected===null?youtubeStatusText(youtube):`Error: ${rejected}`}</p>
  </fieldset></form>
 </section>
-<style>.settings-panel{padding:24px;flex:1;max-width:560px}.settings-panel .panel-heading{margin-bottom:24px}.settings-panel h3{font-size:11px;color:var(--ds-color-text-muted);margin-bottom:12px}.group{margin-bottom:28px}fieldset{display:grid;gap:10px;border:0;padding:0;margin:0;min-width:0}legend{font-size:12px;color:var(--ds-color-text-muted);margin-bottom:10px;padding:0}.status{margin:0 0 12px;font-size:12px;color:var(--ds-color-text-muted)}.status.status-positive{background:var(--ds-color-lime);color:var(--ds-color-on-lime)}.option{display:flex;gap:8px;align-items:center;font-size:12px;margin-bottom:8px}ul{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:8px}li{display:flex;gap:8px;align-items:center;font-size:12px}</style>
+<style>.settings-panel{padding:24px;flex:1;width:100%;max-width:560px;min-width:0;overflow:auto;box-sizing:border-box}.settings-panel .panel-heading{margin-bottom:24px}.settings-panel h3{font-size:11px;color:var(--ds-color-text-muted);margin-bottom:12px}.group{margin-bottom:28px}fieldset{display:grid;gap:10px;border:0;padding:0;margin:0;min-width:0;max-width:100%}legend{font-size:12px;color:var(--ds-color-text-muted);margin-bottom:10px;padding:0}.status{margin:0 0 12px;font-size:12px;color:var(--ds-color-text-muted);overflow-wrap:anywhere}.status.status-positive{background:var(--ds-color-lime);color:var(--ds-color-on-lime)}.option{display:flex;gap:8px;align-items:center;font-size:12px;margin-bottom:8px;min-width:0}.room-actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0;max-width:100%}ul{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:8px;min-width:0}li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;min-width:0}</style>

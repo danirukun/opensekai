@@ -213,6 +213,15 @@ ICMP from the VM to `172.86.148.32` right after the runs, 100 pings: minimum 25 
 
 A Windows loopback run was not done. It needs the relay on Windows, and its NIFs (`ex_dtls`, `ex_libsrtp`, `ex_sctp`) were not built for Windows. LiveKit on Windows was not attempted.
 
+## Windows ARM64 desktop build
+
+Windows ARM64 has no system OpenSSL. `str0m` uses the `openssl` feature, so `openssl-sys` stops the desktop build until these variables point at a Shining Light Productions OpenSSL 4.1 install for that architecture:
+
+- `OPENSSL_LIB_DIR` is the directory that contains the OpenSSL import library.
+- `OPENSSL_INCLUDE_DIR` is the directory that contains `openssl/ssl.h`.
+
+Set both in the shell that runs the Windows `cargo` build. A Windows x64 build uses the same variable names with an x64 OpenSSL 4.1 install.
+
 ## Not measured
 
 | Item | Result |

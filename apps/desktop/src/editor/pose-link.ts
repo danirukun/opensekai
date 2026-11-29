@@ -1,29 +1,76 @@
 import type { TrackingSample } from '@opensekai/contracts'
 
-let sending = false
+let latest: TrackingSample | null = null
+let sequence = 0
+let lastSentMs = Number.NEGATIVE_INFINITY
+let hz: 30 | 60 = 60
+let allow = false
 let participantId = ''
+let roomOffset = 0
 
-export function setPoseSending(next: { sending: boolean; participantId: string }) {
-  sending = next.sending
+export function noteSample(sample: TrackingSample) {
+  latest = sample
+}
+
+export function setPoseSending(next: { sending: boolean; participantId: string; hz?: 30 | 60 }) {
+  allow = next.sending
   participantId = next.participantId
+  if (next.hz) hz = next.hz
+  if (!next.sending) {
+    latest = null
+    lastSentMs = Number.NEGATIVE_INFINITY
+  }
+}
+
+export function setPoseRate(next: 30 | 60) {
+  hz = next
 }
 
 export function poseSending() {
-  return sending ? participantId : ''
+  return allow ? participantId : ''
 }
 
-export function frameFromSample(sample: TrackingSample, senderId: string) {
+export function setRoomOffset(ms: number) {
+  roomOffset = ms
+}
+
+export function roomOffsetMs() {
+  return roomOffset
+}
+
+export function poseIntervalMs(rate: 30 | 60) {
+  return 1000 / rate
+}
+
+/** True when a new pose is due. `nowMs` is the sender session clock. */
+export function poseDue(nowMs: number, lastMs: number, rate: 30 | 60) {
+  // 1 ms of slack keeps a 16 ms timer on the 60 Hz side of the interval.
+  return nowMs - lastMs >= poseIntervalMs(rate) - 1
+}
+
+export function poseTick(nowMs: number) {
+  if (!allow || !latest || !participantId || !poseDue(nowMs, lastSentMs, hz)) return null
+  lastSentMs = nowMs
+  sequence += 1
+  return frameFromSample(latest, participantId, sequence, nowMs)
+}
+
+export function frameFromSample(sample: TrackingSample, senderId: string, seq = sequence, sendAtMs = sample.receivedAtMs) {
   const bones = Object.fromEntries(Object.entries(sample.bones).map(([name, bone]) => [name, {
     rotation: bone.rotation,
     ...(bone.position ? { position: bone.position } : {}),
   }]))
   return {
     participantId: senderId,
-    seq: sample.generation,
-    sendAtMs: sample.receivedAtMs,
-    arrivedAtMs: sample.receivedAtMs,
+    seq,
+    sendAtMs,
     bones,
     expressions: sample.expressions,
     ...(sample.root ? { root: sample.root } : {}),
   }
+}
+
+/** Receipt uses the host session clock, the same clock as `playRemote`'s `nowMs`. */
+export function receivePose<T extends { sendAtMs: number }>(frame: T, sessionNowMs: number): T & { arrivedAtMs: number } {
+  return { ...frame, arrivedAtMs: sessionNowMs }
 }

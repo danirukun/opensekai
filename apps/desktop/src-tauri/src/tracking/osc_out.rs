@@ -467,9 +467,23 @@ mod tests {
         let Ok(base) = std::env::var("RELAY_URL") else {
             return;
         };
-        let plain = encode_guest_pose(&sample_frame(2)).unwrap();
-        opensekai_transport_spike::exchange_one_pose(&base, &plain)
-            .await
-            .expect("pose exchange");
+        let frames: Vec<Vec<u8>> = (0..60)
+            .map(|index| {
+                let mut frame = sample_frame(2);
+                frame.sequence = index;
+                frame.send_at_ms = 1_000 + index as u64 * 16;
+                encode_guest_pose(&frame).unwrap()
+            })
+            .collect();
+        let started = std::time::Instant::now();
+        let got = opensekai_transport_spike::exchange_frames(
+            &base,
+            &frames,
+            std::time::Duration::from_millis(16),
+        )
+        .await
+        .expect("pose exchange");
+        eprintln!("frames={got} elapsed_ms={}", started.elapsed().as_millis());
+        assert_eq!(got, 60);
     }
 }

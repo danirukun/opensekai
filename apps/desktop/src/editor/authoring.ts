@@ -1,6 +1,7 @@
 import {AppErrorSchema,DEFAULT_CAMERA_LENS,LIMITS,defaultTrackingConfig,isVideoRecord,type AssetRecord,type LightSettings,type SceneEntity,type SceneView} from '@opensekai/contracts';
 import type {AddKind} from './live-fields';
 import {vmcSenderLimitReached,vmcSenderSettings} from './vmc-sender';
+import {roomOffsetMs} from './pose-link';
 import {AMBIENT_LIGHT,BACK_LIGHT,BACK_LIGHT_ROTATION,DIRECTIONAL_LIGHT,FILL_LIGHT,FPS_COUNTER,KEY_LIGHT,HAZE,POINT_LIGHT,SPOT_LIGHT,fpsCounterLimitReached,hazeLimitReached,hazeTransform,lightLimitReached,lightTransform,litLightLimitReached,unlit} from './lights';
 import {cameraLimitReached} from './cameras';
 type Vec3=[number,number,number];
@@ -19,7 +20,7 @@ const transform=()=>({position:[0,0,0] as [number,number,number],rotation:[0,0,0
 export function makeAuthoringEntity(kind:AddKind,id:string,entities:readonly SceneEntity[]):SceneEntity {
  // At 8 lit lights a new light has its affect flags off, so it can show a beam (light limits R8).
  const addedLight=(defaults:LightSettings):LightSettings=>structuredClone(litLightLimitReached(entities)?unlit(defaults):defaults);
- const label=({camera:'Camera',character:'Character',environment:'Environment',prop:'Prop',screen:'Screen',directionalLight:'Directional Light',pointLight:'Point Light',spotLight:'Spot Light',ambientLight:'Ambient Light',haze:'Haze',fpsCounter:'FPS Counter',vmcSender:'VMC Sender',vmc:'VMC Receiver',ifacialmocap:'iFacialMocap Receiver',openseeface:'OpenSeeFace Receiver',mediapipe:'MediaPipe Tracker',facekit:'FaceKit Tracker'} as const)[kind];
+ const label=({camera:'Camera',character:'Character',environment:'Environment',prop:'Prop',screen:'Screen',directionalLight:'Directional Light',pointLight:'Point Light',spotLight:'Spot Light',ambientLight:'Ambient Light',haze:'Haze',fpsCounter:'FPS Counter',vmcSender:'VMC Sender',vmc:'VMC Receiver',ifacialmocap:'iFacialMocap Receiver',openseeface:'OpenSeeFace Receiver',mediapipe:'MediaPipe Tracker',remote:'Remote',facekit:'FaceKit Tracker'} as const)[kind];
  const taken=new Set(entities.map(entity=>entity.name));
  let n=2;while(taken.has(`${label} ${n}`))n++;
  const base={id,name:taken.has(label)?`${label} ${n}`:label,visible:true,transform:transform()};
@@ -36,6 +37,7 @@ export function makeAuthoringEntity(kind:AddKind,id:string,entities:readonly Sce
  if(kind==='haze')return {...base,kind:'haze',transform:hazeTransform(),haze:{...HAZE}};
  if(kind==='fpsCounter')return {...base,kind:'fpsCounter',fpsCounter:{...FPS_COUNTER}};
  if(kind==='vmcSender')return {...base,kind:'vmcSender',vmcSender:vmcSenderSettings(entities)};
+ if(kind==='remote'){const config=defaultTrackingConfig('remote');if(config.kind!=='remote')return {...base,kind:'tracking',generation:0,config};return {...base,kind:'tracking',generation:0,config:{...config,enabled:true,offsetMs:roomOffsetMs()}};}
  return {...base,kind:'tracking',generation:0,config:defaultTrackingConfig(kind)};
 }
 // The Add menu disables a kind when one more of it would break a scene limit.

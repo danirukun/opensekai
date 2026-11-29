@@ -110,7 +110,7 @@ fn guest_frame(frame: &Value) -> Result<crate::tracking::osc_out::GuestPoseFrame
         blends,
     })
 }
-fn frame_json(frame: &crate::tracking::osc_out::GuestPoseFrame, arrived_at_ms: u64) -> Value {
+fn frame_json(frame: &crate::tracking::osc_out::GuestPoseFrame) -> Value {
     let bone = |t: &opensekai_contracts::VmcTransform| {
         json!({ "rotation": t.rotation, "position": t.position })
     };
@@ -126,7 +126,6 @@ fn frame_json(frame: &crate::tracking::osc_out::GuestPoseFrame, arrived_at_ms: u
         "participantId": frame.participant_id,
         "seq": frame.sequence,
         "sendAtMs": frame.send_at_ms,
-        "arrivedAtMs": arrived_at_ms,
         "bones": bones,
         "expressions": expressions,
         "root": bone(&frame.root),
@@ -203,16 +202,12 @@ pub async fn pose(action: &str, payload: &Value) -> Result<Value, AppError> {
             let mut link = lock();
             let link = link.as_mut().ok_or_else(|| unavailable("Pose channel is closed"))?;
             let group = link.group.ok_or_else(|| unavailable("No room key"))?;
-            let arrived = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis() as u64)
-                .unwrap_or(0);
             let frames = link.session.as_mut().map(Session::drain_inbound).unwrap_or_default();
             let frames = frames
                 .into_iter()
                 .filter_map(|(bytes, _at)| open_pose(&group, &bytes))
                 .filter_map(|plain| crate::tracking::osc_out::decode_guest_pose(&plain).ok())
-                .map(|frame| frame_json(&frame, arrived))
+                .map(|frame| frame_json(&frame))
                 .collect::<Vec<_>>();
             Ok(json!({ "frames": frames }))
         }
