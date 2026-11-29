@@ -1,0 +1,263 @@
+{
+  "track": "probe-a",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:16:58.425Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "cold",
+  "withSnow": true,
+  "fixture": {
+    "assetId": "avatar_1b39ee4f1a9275de0f9ef9e7c4be661ff6a89de7c4dda6f2352c9b4eec101985",
+    "name": "RORO_vrm_arkit_02",
+    "kind": "avatar",
+    "bytes": 27781712,
+    "meshCount": 21,
+    "materialCount": 38,
+    "shaderProfile": "liltoon"
+  },
+  "totalMs": 1927,
+  "stalls": {
+    "maxRafGapMs": 36,
+    "p95RafGapMs": 18,
+    "rafGapsOver50Ms": 0,
+    "rafGapsOver100Ms": 0,
+    "maxBlockMs": 163,
+    "blocksOver50Ms": 1,
+    "blocksOver100Ms": 1,
+    "longBlocks": [
+      {
+        "stage": "parse",
+        "durationMs": 36,
+        "atMs": 1260
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 35,
+        "atMs": 1323
+      },
+      {
+        "stage": "install",
+        "durationMs": 163,
+        "atMs": 1923
+      }
+    ],
+    "stages": {
+      "fetch": {
+        "durationMs": 300,
+        "maxBlockMs": 0
+      },
+      "inspect": {
+        "durationMs": 914,
+        "maxBlockMs": 0
+      },
+      "parse": {
+        "durationMs": 36,
+        "maxBlockMs": 36
+      },
+      "prepare": {
+        "durationMs": 476,
+        "maxBlockMs": 35
+      },
+      "install": {
+        "durationMs": 165,
+        "maxBlockMs": 163
+      }
+    }
+  },
+  "perMaterialCompile": [
+    {
+      "meshName": "发卡001",
+      "materialNames": [
+        "HairPins",
+        "HairPins (Outline)"
+      ],
+      "syncMs": 5,
+      "totalMs": 30
+    },
+    {
+      "meshName": "球体001",
+      "materialNames": [
+        "hair03",
+        "hair03 (Outline)"
+      ],
+      "syncMs": 2,
+      "totalMs": 18
+    },
+    {
+      "meshName": "Body",
+      "materialNames": [
+        "body",
+        "body (Outline)"
+      ],
+      "syncMs": 4,
+      "totalMs": 22
+    },
+    {
+      "meshName": "Face",
+      "materialNames": [
+        "face02",
+        "face02 (Outline)"
+      ],
+      "syncMs": 6,
+      "totalMs": 35
+    },
+    {
+      "meshName": "丸子头",
+      "materialNames": [
+        "hair01",
+        "hair01 (Outline)"
+      ],
+      "syncMs": 1,
+      "totalMs": 3
+    },
+    {
+      "meshName": "刘海_网格_网格",
+      "materialNames": [
+        "hair02",
+        "hair02 (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 4
+    },
+    {
+      "meshName": "发卡",
+      "materialNames": [
+        "HairPins",
+        "HairPins (Outline)"
+      ],
+      "syncMs": 2,
+      "totalMs": 12
+    },
+    {
+      "meshName": "装饰",
+      "materialNames": [
+        "hairAccessory",
+        "hairAccessory (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 2
+    },
+    {
+      "meshName": "Eyelashes",
+      "materialNames": [
+        "Eyelashes",
+        "Eyelashes (Outline)"
+      ],
+      "syncMs": 3,
+      "totalMs": 18
+    },
+    {
+      "meshName": "Jacket",
+      "materialNames": [
+        "Jacket",
+        "Jacket (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 2
+    },
+    {
+      "meshName": "Top",
+      "materialNames": [
+        "top",
+        "top (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 4
+    },
+    {
+      "meshName": "Mouth",
+      "materialNames": [
+        "Mouth"
+      ],
+      "syncMs": 5,
+      "totalMs": 19
+    },
+    {
+      "meshName": "Hockeystick",
+      "materialNames": [
+        "Hockeystick",
+        "Hockeystick (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 2
+    },
+    {
+      "meshName": "Stars",
+      "materialNames": [
+        "stars",
+        "stars (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 3
+    },
+    {
+      "meshName": "眉毛bakedbaked",
+      "materialNames": [
+        "Eyebrow",
+        "Eyebrow (Outline)"
+      ],
+      "syncMs": 3,
+      "totalMs": 15
+    },
+    {
+      "meshName": "眉毛bakedbaked_1",
+      "materialNames": [
+        "EyebrowOnHair"
+      ],
+      "syncMs": 3,
+      "totalMs": 11
+    },
+    {
+      "meshName": "Eyes01",
+      "materialNames": [
+        "Eyes01",
+        "Eyes01 (Outline)"
+      ],
+      "syncMs": 3,
+      "totalMs": 22
+    },
+    {
+      "meshName": "Eyes02",
+      "materialNames": [
+        "Eyes02",
+        "Eyes02 (Outline)"
+      ],
+      "syncMs": 3,
+      "totalMs": 23
+    },
+    {
+      "meshName": "Ears",
+      "materialNames": [
+        "face01",
+        "face01 (Outline)"
+      ],
+      "syncMs": 4,
+      "totalMs": 24
+    },
+    {
+      "meshName": "Sock",
+      "materialNames": [
+        "Sock",
+        "Sock (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 2
+    },
+    {
+      "meshName": "Shoes",
+      "materialNames": [
+        "Shoes",
+        "Shoes (Outline)"
+      ],
+      "syncMs": 1,
+      "totalMs": 7
+    }
+  ],
+  "clickProbe": {
+    "clickCount": 6,
+    "lastClickLatencyMs": 27,
+    "maxClickLatencyMs": 27
+  }
+}

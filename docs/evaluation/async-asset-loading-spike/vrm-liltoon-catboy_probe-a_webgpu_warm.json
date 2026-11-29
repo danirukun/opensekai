@@ -1,0 +1,724 @@
+{
+  "track": "probe-a",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:20:56.440Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "warm",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "avatar_2cd7340b7a54ee03a2ce53cb6e80cb0b54933cd500339c1a8e4c679a947403da",
+    "name": "Catboy with black hoodie",
+    "kind": "avatar",
+    "bytes": 18350932,
+    "meshCount": 74,
+    "materialCount": 24,
+    "shaderProfile": "liltoon"
+  },
+  "totalMs": 1373,
+  "stalls": {
+    "maxRafGapMs": 70,
+    "p95RafGapMs": 18,
+    "rafGapsOver50Ms": 1,
+    "rafGapsOver100Ms": 0,
+    "maxBlockMs": 66,
+    "blocksOver50Ms": 1,
+    "blocksOver100Ms": 0,
+    "longBlocks": [
+      {
+        "stage": "parse",
+        "durationMs": 66,
+        "atMs": 789
+      }
+    ],
+    "stages": {
+      "fetch": {
+        "durationMs": 220,
+        "maxBlockMs": 0
+      },
+      "inspect": {
+        "durationMs": 489,
+        "maxBlockMs": 0
+      },
+      "parse": {
+        "durationMs": 70,
+        "maxBlockMs": 66
+      },
+      "prepare": {
+        "durationMs": 535,
+        "maxBlockMs": 0
+      },
+      "install": {
+        "durationMs": 18,
+        "maxBlockMs": 0
+      }
+    }
+  },
+  "perMaterialCompile": [
+    {
+      "meshName": "Facebaked_custom",
+      "materialNames": [
+        "N00_000_00_FaceMouth_00_FACE"
+      ],
+      "syncMs": 8,
+      "totalMs": 25
+    },
+    {
+      "meshName": "Facebaked_custom_1",
+      "materialNames": [
+        "N00_000_00_EyeIris_00_EYE"
+      ],
+      "syncMs": 3,
+      "totalMs": 11
+    },
+    {
+      "meshName": "Facebaked_custom_2",
+      "materialNames": [
+        "N00_000_00_EyeHighlight_00_EYE"
+      ],
+      "syncMs": 4,
+      "totalMs": 20
+    },
+    {
+      "meshName": "Facebaked_custom_3",
+      "materialNames": [
+        "N00_000_00_Face_00_SKIN",
+        "N00_000_00_Face_00_SKIN (Outline)"
+      ],
+      "syncMs": 9,
+      "totalMs": 41
+    },
+    {
+      "meshName": "Facebaked_custom_4",
+      "materialNames": [
+        "N00_000_00_EyeWhite_00_EYE"
+      ],
+      "syncMs": 4,
+      "totalMs": 11
+    },
+    {
+      "meshName": "Facebaked_custom_5",
+      "materialNames": [
+        "N00_000_00_FaceBrow_00_FACE"
+      ],
+      "syncMs": 4,
+      "totalMs": 26
+    },
+    {
+      "meshName": "Facebaked_custom_6",
+      "materialNames": [
+        "N00_000_00_FaceEyelash_00_FACE"
+      ],
+      "syncMs": 3,
+      "totalMs": 26
+    },
+    {
+      "meshName": "Facebaked_custom_7",
+      "materialNames": [
+        "N00_000_00_FaceEyeline_00_FACE"
+      ],
+      "syncMs": 4,
+      "totalMs": 27
+    },
+    {
+      "meshName": "Facebaked_custom_8",
+      "materialNames": [
+        "N00_000_00_Face_00_SKIN",
+        "N00_000_00_Face_00_SKIN (Outline)"
+      ],
+      "syncMs": 6,
+      "totalMs": 25
+    },
+    {
+      "meshName": "Bodybaked",
+      "materialNames": [
+        "N00_000_00_Body_00_SKIN",
+        "N00_000_00_Body_00_SKIN (Outline)"
+      ],
+      "syncMs": 3,
+      "totalMs": 22
+    },
+    {
+      "meshName": "Bodybaked_1",
+      "materialNames": [
+        "N00_000_00_Body_00_SKIN",
+        "N00_000_00_Body_00_SKIN (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Bodybaked_2",
+      "materialNames": [
+        "N00_000_00_Body_00_SKIN",
+        "N00_000_00_Body_00_SKIN (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Bodybaked_3",
+      "materialNames": [
+        "N00_000_00_Body_00_SKIN",
+        "N00_000_00_Body_00_SKIN (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Bodybaked_4",
+      "materialNames": [
+        "Accessory_GlassesHiFrame_01_MATCAP",
+        "Accessory_GlassesHiFrame_01_MATCAP (Outline)"
+      ],
+      "syncMs": 3,
+      "totalMs": 18
+    },
+    {
+      "meshName": "Bodybaked_5",
+      "materialNames": [
+        "Accessory_GlassesHiLens_01_MATCAP"
+      ],
+      "syncMs": 3,
+      "totalMs": 26
+    },
+    {
+      "meshName": "Bodybaked_6",
+      "materialNames": [
+        "Accessory_CatEar_01_CLOTH",
+        "Accessory_CatEar_01_CLOTH (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Bodybaked_7",
+      "materialNames": [
+        "N00_004_01_Shoes_01_CLOTH",
+        "N00_004_01_Shoes_01_CLOTH (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Bodybaked_8",
+      "materialNames": [
+        "N00_005_01_Tops_01_CLOTH",
+        "N00_005_01_Tops_01_CLOTH (Outline)"
+      ],
+      "syncMs": 2,
+      "totalMs": 18
+    },
+    {
+      "meshName": "Bodybaked_9",
+      "materialNames": [
+        "N00_001_01_Bottoms_01_CLOTH",
+        "N00_001_01_Bottoms_01_CLOTH (Outline)"
+      ],
+      "syncMs": 1,
+      "totalMs": 6
+    },
+    {
+      "meshName": "Hair001",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 3,
+      "totalMs": 23
+    },
+    {
+      "meshName": "Hair002",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair003",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair004",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair005",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair006",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair007",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair008",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair009",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair010",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair011",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair012",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair013",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair014",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair015",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair016",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair017",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair018",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair019",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair020",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair021",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair022",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair023",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair024",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair025",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair026",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair027",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair028",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair029",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair030",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair031",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair032",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair033",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair034",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 1,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair035",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair036",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair037",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair038",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair039",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair040",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair041",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair042",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair043",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair044",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair045",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair046",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair047",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair048",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 1,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair049",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair050",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair051",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair052",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 1,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair053",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Hair054",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Hair055",
+      "materialNames": [
+        "N00_000_Hair_00_HAIR",
+        "N00_000_Hair_00_HAIR (Outline)"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    }
+  ],
+  "clickProbe": {
+    "clickCount": 5,
+    "lastClickLatencyMs": 9,
+    "maxClickLatencyMs": 9
+  }
+}

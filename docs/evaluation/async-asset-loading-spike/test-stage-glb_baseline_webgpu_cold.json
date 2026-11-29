@@ -1,0 +1,120 @@
+{
+  "track": "baseline",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:15:57.230Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "cold",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "scene_6eb170021aa3c791a7f1665b25076754f9d2c2262568f9fdd720b6c4f381d1ee",
+    "name": "OpenSekai Test Stage",
+    "kind": "environment",
+    "bytes": 15387580,
+    "meshCount": 30,
+    "materialCount": 13,
+    "shaderProfile": "pbr"
+  },
+  "totalMs": 3856,
+  "stalls": {
+    "maxRafGapMs": 704,
+    "p95RafGapMs": 692,
+    "rafGapsOver50Ms": 6,
+    "rafGapsOver100Ms": 6,
+    "maxBlockMs": 699,
+    "blocksOver50Ms": 7,
+    "blocksOver100Ms": 7,
+    "longBlocks": [
+      {
+        "stage": "parse",
+        "durationMs": 28,
+        "atMs": 201
+      },
+      {
+        "stage": "parse",
+        "durationMs": 35,
+        "atMs": 240
+      },
+      {
+        "stage": "parse",
+        "durationMs": 47,
+        "atMs": 291
+      },
+      {
+        "stage": "parse",
+        "durationMs": 28,
+        "atMs": 356
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 108,
+        "atMs": 468
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 699,
+        "atMs": 1171
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 22,
+        "atMs": 1197
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 689,
+        "atMs": 1890
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 661,
+        "atMs": 2585
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 689,
+        "atMs": 3299
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 407,
+        "atMs": 3710
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 24,
+        "atMs": 3738
+      },
+      {
+        "stage": "install",
+        "durationMs": 110,
+        "atMs": 3852
+      }
+    ],
+    "stages": {
+      "parse": {
+        "durationMs": 406,
+        "maxBlockMs": 47
+      },
+      "fetch": {
+        "durationMs": 158,
+        "maxBlockMs": 0
+      },
+      "prepare": {
+        "durationMs": 3331,
+        "maxBlockMs": 699
+      },
+      "install": {
+        "durationMs": 114,
+        "maxBlockMs": 110
+      }
+    }
+  },
+  "clickProbe": {
+    "clickCount": 6,
+    "lastClickLatencyMs": 9,
+    "maxClickLatencyMs": 411
+  }
+}

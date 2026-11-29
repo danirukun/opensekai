@@ -1,0 +1,80 @@
+{
+  "track": "baseline",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:16:19.526Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "warm",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "scene_126a7fc75d5951fd8e869e4c8272b373c1a49586b2fe3f4094de2fae1f0d2957",
+    "name": "TV01 Stage",
+    "kind": "environment",
+    "bytes": 4075308,
+    "meshCount": 25,
+    "materialCount": 25,
+    "shaderProfile": "pbr"
+  },
+  "totalMs": 2842,
+  "stalls": {
+    "maxRafGapMs": 1119,
+    "p95RafGapMs": 1119,
+    "rafGapsOver50Ms": 3,
+    "rafGapsOver100Ms": 3,
+    "maxBlockMs": 1116,
+    "blocksOver50Ms": 4,
+    "blocksOver100Ms": 4,
+    "longBlocks": [
+      {
+        "stage": "prepare",
+        "durationMs": 40,
+        "atMs": 95
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 719,
+        "atMs": 826
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 718,
+        "atMs": 1565
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 1116,
+        "atMs": 2716
+      },
+      {
+        "stage": "install",
+        "durationMs": 121,
+        "atMs": 2841
+      }
+    ],
+    "stages": {
+      "parse": {
+        "durationMs": 61,
+        "maxBlockMs": 0
+      },
+      "fetch": {
+        "durationMs": 45,
+        "maxBlockMs": 0
+      },
+      "prepare": {
+        "durationMs": 2655,
+        "maxBlockMs": 1116
+      },
+      "install": {
+        "durationMs": 125,
+        "maxBlockMs": 121
+      }
+    }
+  },
+  "clickProbe": {
+    "clickCount": 3,
+    "lastClickLatencyMs": 8,
+    "maxClickLatencyMs": 8
+  }
+}

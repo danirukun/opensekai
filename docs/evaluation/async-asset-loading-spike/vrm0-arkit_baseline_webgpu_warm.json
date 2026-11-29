@@ -1,0 +1,120 @@
+{
+  "track": "baseline",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:14:58.827Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "warm",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "avatar_7b7c689e4e2ad3e6f6fe6cdb615ffad76d81ff788fcf61e7b9473fa73e024373",
+    "name": "Catboy with black hoodie",
+    "kind": "avatar",
+    "bytes": 22771036,
+    "meshCount": 74,
+    "materialCount": 82,
+    "shaderProfile": "mtoon"
+  },
+  "totalMs": 7645,
+  "stalls": {
+    "maxRafGapMs": 1351,
+    "p95RafGapMs": 371,
+    "rafGapsOver50Ms": 7,
+    "rafGapsOver100Ms": 7,
+    "maxBlockMs": 1348,
+    "blocksOver50Ms": 8,
+    "blocksOver100Ms": 8,
+    "longBlocks": [
+      {
+        "stage": "parse",
+        "durationMs": 46,
+        "atMs": 319
+      },
+      {
+        "stage": "parse",
+        "durationMs": 44,
+        "atMs": 367
+      },
+      {
+        "stage": "parse",
+        "durationMs": 29,
+        "atMs": 408
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 742,
+        "atMs": 1247
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 1348,
+        "atMs": 2608
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 35,
+        "atMs": 2647
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 989,
+        "atMs": 3640
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 981,
+        "atMs": 4643
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 358,
+        "atMs": 5016
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 21,
+        "atMs": 5041
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 745,
+        "atMs": 5862
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 366,
+        "atMs": 6232
+      },
+      {
+        "stage": "install",
+        "durationMs": 527,
+        "atMs": 7644
+      }
+    ],
+    "stages": {
+      "parse": {
+        "durationMs": 440,
+        "maxBlockMs": 46
+      },
+      "fetch": {
+        "durationMs": 237,
+        "maxBlockMs": 0
+      },
+      "prepare": {
+        "durationMs": 6677,
+        "maxBlockMs": 1348
+      },
+      "install": {
+        "durationMs": 527,
+        "maxBlockMs": 527
+      }
+    }
+  },
+  "clickProbe": {
+    "clickCount": 12,
+    "lastClickLatencyMs": 10,
+    "maxClickLatencyMs": 370
+  }
+}
