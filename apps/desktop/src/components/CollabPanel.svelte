@@ -35,15 +35,14 @@
    {#if guest.phase==='idle'}
     <Input label="Invite link" bind:value={collab.link}/>
     <Input label="Name" bind:value={collab.name}/>
-   {/if}
+   {:else if guest.phase==='waiting'}<p class="status" role="status">Waiting for the host{#if guest.words}. Tell the host these words: <span class="words">{guest.words.join(' ')}</span>{/if}</p>
+   {:else}<p class="status" role="status"><span class="status-positive">Connected</span></p>{/if}
    <label class="option"><input type="checkbox" checked={room.sendMotion} onchange={event=>collab.setSendMotion(event.currentTarget.checked)}/>Send my motion</label>
    {#if room.sendMotion}
     <label class="option"><input type="checkbox" checked={room.rememberMotion} onchange={event=>collab.setRemember(event.currentTarget.checked)}/>Remember</label>
     <Select label="Rate" value={String(room.rate)} options={[{value:'60',label:'60 Hz'},{value:'30',label:'30 Hz'}]} onchange={event=>collab.setRate(event.currentTarget.value==='30'?30:60)}/>
    {/if}
-   {#if guest.phase==='idle'}<div><Button type="submit" variant={collab.link.trim()?'primary':'secondary'}>Join</Button></div>
-   {:else if guest.phase==='waiting'}<p class="status" role="status">Waiting for the host{#if guest.words}. Tell the host these words: <span class="words">{guest.words.join(' ')}</span>{/if}</p>
-   {:else}<p class="status" role="status"><span class="status-positive">Connected</span></p>{/if}
+   {#if guest.phase==='idle'}<div><Button type="submit" variant={collab.link.trim()?'primary':'secondary'}>Join</Button></div>{/if}
    {#if guest.error}<p class="status" role="alert">{guest.error}</p>{/if}
   </fieldset></form>
  {/if}

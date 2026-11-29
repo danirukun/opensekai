@@ -20,6 +20,8 @@ let hostKey:Uint8Array|null=null,requestTimer:ReturnType<typeof setTimeout>|unde
 
 const keyBytes=(text:string)=>Uint8Array.from(atob(text),char=>char.charCodeAt(0));
 const post=(url:string,body:unknown)=>invoke<{status:number;body:Record<string,unknown>}>('relay_call',{url,body});
+// A failed host call gives `{message}`. The text says which step failed, and why when the host said it.
+const failure=(what:string,cause:unknown)=>{const why=cause&&typeof cause==='object'&&'message' in cause&&typeof cause.message==='string'?cause.message:typeof cause==='string'?cause:'';return why?`${what}: ${why.slice(0,120)}`:what;};
 const remember=()=>writeGuestPrefs(storage,{name:name.trim(),sendMotion:room.sendMotion},room.rememberMotion);
 function syncPose(){
  setPoseRate(room.rate);
@@ -45,7 +47,7 @@ async function readRequests(){
 }
 function pollRequests(){
  clearTimeout(requestTimer);
- requestTimer=setTimeout(()=>{void readRequests().catch(()=>{hostError='Could not read the join requests';}).finally(pollRequests);},REQUEST_POLL_MS);
+ requestTimer=setTimeout(()=>{void readRequests().catch(cause=>{hostError=failure('Could not read the join requests',cause);}).finally(pollRequests);},REQUEST_POLL_MS);
 }
 async function waitForHost(relayUrl:string,roomId:string,participantId:string,waitSecret:string,run:number){
  if(run!==waitRun)return;
@@ -74,7 +76,7 @@ export const collab={
  get name(){return name;},
  set name(value:string){name=value;remember();},
  get link(){return link;},
- set link(value:string){link=value;},
+ set link(value:string){link=value;if(guest.phase==='idle'&&guest.error)guest=idle();},
  /** An `opensekai://` join link that the OS gave to the app. */
  openLink(join:{roomId:string;secret:string}){try{link=joinLink(join.roomId,join.secret.toLowerCase());}catch{link='';}},
  async start(relayUrl:string|null|undefined){
@@ -91,7 +93,7 @@ export const collab={
    hostKey=keyBytes(prepared.publicKey);
    room=hostRoom({...room,relayUrl:relay},created,codeBytes);
    pollRequests();
-  }catch{hostError='Could not start hosting';}finally{starting=false;}
+  }catch(cause){hostError=failure('Could not start hosting',cause);}finally{starting=false;}
  },
  /** Approves one join request. Returns the guest, so the caller can add its source (R20). */
  async letIn(id:string):Promise<RoomGuest|null>{
@@ -100,7 +102,7 @@ export const collab={
   try{
    const response=await post(`${relayRoot(room.relayUrl)}/${room.roomId}/approve`,{hostSecret:room.hostSecret,participantId:id});
    if(response.status!==200){hostError='Could not let the guest in';return null;}
-  }catch{hostError='Could not let the guest in';return null;}
+  }catch(cause){hostError=failure('Could not let the guest in',cause);return null;}
   room=approveKnock(room,id);hostError=null;
   return {id,name:knock.name};
  },
@@ -117,7 +119,7 @@ export const collab={
    const host=body.hostPublicKey?keyBytes(body.hostPublicKey):null;
    guest={phase:'waiting',id:body.participantId,words:host?safetyWords(keyBytes(prepared.publicKey),host):null,error:null};
    void waitForHost(relay,target.roomId,body.participantId,body.waitSecret,++waitRun);
-  }catch{guest=idle('Could not reach the relay');}
+  }catch(cause){guest=idle(failure('Could not join',cause));}
  },
  setSendMotion(value:boolean){room={...room,sendMotion:value,rememberMotion:value&&room.rememberMotion};remember();syncPose();},
  setRemember(value:boolean){room={...room,rememberMotion:value};remember();},

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { TrackingSample } from '@opensekai/contracts'
-import { noteSample, poseDue, poseIntervalMs, poseTick, receivePose, setPoseSending } from '../src/editor/pose-link'
+import { noteSample, poseIntervalMs, poseTick, receivePose, setPoseSending } from '../src/editor/pose-link'
 import { JITTER_MIN_MS, playRemote } from '@opensekai/session'
 
 const sample = {
@@ -14,29 +14,25 @@ const sample = {
 it('sends one pose each interval at 60 Hz and at 30 Hz', () => {
   expect(poseIntervalMs(60)).toBeCloseTo(1000 / 60)
   expect(poseIntervalMs(30)).toBeCloseTo(1000 / 30)
-  const scan = (rate: 30 | 60) => {
-    let last = Number.NEGATIVE_INFINITY
-    let sent = 0
-    for (let t = 0; t <= 1000; t += 1) {
-      if (poseDue(t, last, rate)) {
-        sent += 1
-        last = t
-      }
-    }
+  // `times` are the clock ticks of one second. The count is the poses that go out.
+  const scan = (rate: 30 | 60, times: number[]) => {
+    setPoseSending({ sending: true, participantId: 'guest', hz: rate })
+    noteSample(sample)
+    const sent = times.filter(time => poseTick(time)).length
+    setPoseSending({ sending: false, participantId: 'guest' })
     return sent
   }
-  expect(scan(60)).toBeGreaterThanOrEqual(60)
-  expect(scan(60)).toBeLessThanOrEqual(63)
-  expect(scan(30)).toBeGreaterThanOrEqual(30)
-  expect(scan(30)).toBeLessThanOrEqual(31)
-  setPoseSending({ sending: true, participantId: 'guest', hz: 60 })
-  noteSample(sample)
-  let frames = 0
-  for (let i = 0; i < 60; i += 1) {
-    if (poseTick(i * poseIntervalMs(60))) frames += 1
-  }
-  expect(frames).toBe(60)
-  setPoseSending({ sending: false, participantId: 'guest' })
+  const everyMs = Array.from({ length: 1001 }, (_, t) => t)
+  expect(scan(60, everyMs)).toBeGreaterThanOrEqual(60)
+  expect(scan(60, everyMs)).toBeLessThanOrEqual(63)
+  expect(scan(30, everyMs)).toBeGreaterThanOrEqual(30)
+  expect(scan(30, everyMs)).toBeLessThanOrEqual(31)
+  expect(scan(60, Array.from({ length: 60 }, (_, i) => i * poseIntervalMs(60)))).toBe(60)
+  // The host clock gives whole milliseconds, 16 or 17 apart, and a tick can come 2 ms early or late.
+  const jitter = [0, -2, 1, 2, -1]
+  const clock = Array.from({ length: 60 }, (_, i) => Math.round(i * poseIntervalMs(60)) + jitter[i % jitter.length]!)
+  expect(scan(60, clock)).toBe(60)
+  expect(scan(30, clock)).toBe(30)
 })
 
 it('plays a pose when arrival uses the session clock', () => {

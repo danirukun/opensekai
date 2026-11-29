@@ -2,7 +2,9 @@ import type { TrackingSample } from '@opensekai/contracts'
 
 let latest: TrackingSample | null = null
 let sequence = 0
-let lastSentMs = Number.NEGATIVE_INFINITY
+let nextDueMs = Number.NEGATIVE_INFINITY
+// A clock tick that comes this much before the due time still sends.
+const DUE_SLACK_MS = 4
 let hz: 30 | 60 = 60
 let allow = false
 let participantId = ''
@@ -18,7 +20,7 @@ export function setPoseSending(next: { sending: boolean; participantId: string; 
   if (next.hz) hz = next.hz
   if (!next.sending) {
     latest = null
-    lastSentMs = Number.NEGATIVE_INFINITY
+    nextDueMs = Number.NEGATIVE_INFINITY
   }
 }
 
@@ -42,15 +44,12 @@ export function poseIntervalMs(rate: 30 | 60) {
   return 1000 / rate
 }
 
-/** True when a new pose is due. `nowMs` is the sender session clock. */
-export function poseDue(nowMs: number, lastMs: number, rate: 30 | 60) {
-  // 1 ms of slack keeps a 16 ms timer on the 60 Hz side of the interval.
-  return nowMs - lastMs >= poseIntervalMs(rate) - 1
-}
-
+/** The pose for this clock tick, or null when none is due. `nowMs` is the sender session clock. */
 export function poseTick(nowMs: number) {
-  if (!allow || !latest || !participantId || !poseDue(nowMs, lastSentMs, hz)) return null
-  lastSentMs = nowMs
+  if (!allow || !latest || !participantId || nowMs < nextDueMs - DUE_SLACK_MS) return null
+  const step = poseIntervalMs(hz)
+  // The schedule keeps its phase, so a tick that is a little early or late does not lose a pose. A long gap starts a new schedule.
+  nextDueMs = nowMs - nextDueMs < step ? nextDueMs + step : nowMs + step
   sequence += 1
   return frameFromSample(latest, participantId, sequence, nowMs)
 }
