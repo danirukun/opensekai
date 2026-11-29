@@ -27,6 +27,8 @@ let characterId=$state<string|null>(null);
 // The model of that character, and what the guest gave to the relay: the asset that it sent or sends now.
 let avatarAssetId:string|null=null,sentAvatar:string|null=null,avatarRun=0;
 let avatar=$state<AvatarState>({phase:'idle',error:null});
+// The guests whose avatar the host takes now. A large model needs a minute or more, so the panel shows it.
+let avatarLoading=$state<string[]>([]);
 let hostKey:Uint8Array|null=null,requestTimer:ReturnType<typeof setTimeout>|undefined,seat:GuestSeat|null=null,waitRun=0;
 const goneListeners=new Set<(participantIds:string[])=>void>();
 const avatarListeners=new Set<(event:{guest:RoomGuest;record:AssetRecord})=>void>(),avatarGoneListeners=new Set<(participantIds:string[])=>void>();
@@ -68,6 +70,8 @@ async function takeAvatar(owner:RoomGuest,avatarId:string){
  const {roomId,hostSecret,relayUrl}=room;
  if(!roomId||!hostSecret)return;
  const current=()=>room.roomId===roomId&&room.guests.some(item=>item.id===owner.id&&item.avatarId===avatarId);
+ avatarLoading=[...avatarLoading.filter(id=>id!==owner.id),owner.id];
+ toasts.push({variant:'info',message:`Loading the avatar of ${owner.name}`},8000);
  try{
   const reply=await invoke<{record:unknown}>('guest_avatar',{action:'take',payload:{url:`${relayRoot(relayUrl)}/${roomId}/avatar/read`,hostSecret,participantId:owner.id}});
   const record=AssetRecordSchema.parse(reply.record);
@@ -77,6 +81,8 @@ async function takeAvatar(owner:RoomGuest,avatarId:string){
   // The host has the model, so the relay can drop the bytes.
   await post(`${relayRoot(relayUrl)}/${roomId}/avatar/done`,{hostSecret,participantId:owner.id,avatarId});
  }catch{if(current())toasts.push({variant:'error',message:`Could not load the avatar of ${owner.name}`},8000);}
+ // A newer avatar of the same guest has its own take, which keeps the mark.
+ finally{if(!room.guests.some(item=>item.id===owner.id&&item.avatarId&&item.avatarId!==avatarId))avatarLoading=avatarLoading.filter(id=>id!==owner.id);}
 }
 // The host side ends: the timer, the key, and the pose channel go, and the guest sources and avatars with them.
 function endHosting(message:string|null=null){
@@ -186,6 +192,8 @@ export const collab={
  set avatarAssetId(value:string|null){avatarAssetId=value;syncAvatar();},
  /** The avatar of the guest on its way to the host. */
  get avatar(){return avatar;},
+ /** The participant IDs of the guests whose avatar the host takes now. */
+ get avatarLoading(){return avatarLoading;},
  get name(){return name;},
  set name(value:string){name=value;remember();},
  get link(){return link;},

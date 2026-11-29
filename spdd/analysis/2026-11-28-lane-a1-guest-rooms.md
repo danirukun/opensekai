@@ -171,4 +171,10 @@ After Accept, the host got the motion of the guest, but no character moved: the 
 - The host adds one character with the name of the guest at the next free place, and links the source of the guest to its body, face, and fingers. Thus Accept, then the avatar, gives a character that moves, with no step by hand.
 - When the guest leaves, is removed, or takes the avatar back, the character and the bytes go. **Save Show** leaves out a character that uses a memory asset, because a show is a file.
 
+**Time of a transfer (2026-11-29).** In the first run between the Mac and the Windows VM, a model of 92 MB showed on the host 2 minutes after the join, and the owner read that as a failure.
+
+- A dev build compiles the cipher without optimization. The seal of 92 MB took 24 s, and the open took 21 s. With the cipher crates at the release level in the dev profile, each takes less than 1 s. A release build did not have this cost.
+- The host had no sign of the transfer. The row of the guest now shows "Loading avatar…" while the host takes the model, and the start gives one toast.
+- The rest of the time is the network: about 15 s up and 30 s down for 92 MB in that run.
+
 **Not in this change.** The avatar of the host on the guest side (the issue has it as a later step). Object storage. A progress value for the transfer. The avatar of one guest on the side of another guest.

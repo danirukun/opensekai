@@ -62,7 +62,7 @@
     {#if room.knocks.length||room.guests.length}
      <ul aria-label="Guests">
       {#each room.knocks as knock (knock.id)}<li><span class="who">{knock.name} wants to join</span>{#if knock.words}<span class="words">{knock.words.join(' ')}</span>{/if}<Button type="button" variant="primary" onclick={()=>{void accept(knock.id);}}>Accept</Button><Button type="button" variant="ghost" onclick={()=>{void collab.remove(knock.id);}}>Decline</Button></li>{/each}
-      {#each room.guests as member (member.id)}<li><span class="who">{member.name}</span><Button type="button" variant="ghost" onclick={()=>{void collab.remove(member.id);}}>Remove</Button></li>{/each}
+      {#each room.guests as member (member.id)}<li><span class="who">{member.name}{#if collab.avatarLoading.includes(member.id)}<span class="status" role="status"> · Loading avatar…</span>{/if}</span><Button type="button" variant="ghost" onclick={()=>{void collab.remove(member.id);}}>Remove</Button></li>{/each}
      </ul>
      {#if room.knocks.some(knock=>knock.words)}<p class="status">Accept a guest only when the guest tells you the same words.</p>{/if}
     {/if}

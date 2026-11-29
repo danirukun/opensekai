@@ -155,6 +155,8 @@ R51. When a guest is no longer in the room, for each reason, or takes its avatar
 
 R52. **Save Show** writes no character that uses a memory asset.
 
+R53. While the host takes the avatar of a guest, the row of that guest in the panel shows "Loading avatar…", and the start of the take gives one toast. A large model needs a minute or more, and the host sees the scene, not the panel.
+
 R29. The guest shares the first character of the scene, or the character that the Character control names. Without a character, or without a pose for it in the frame, no pose goes out.
 
 ## E — Entities
