@@ -1,7 +1,7 @@
 <script lang="ts">
  import { onMount, tick, untrack } from 'svelte';
  import { invoke } from '@tauri-apps/api/core';
- import { Button, Textarea } from '@oshi-connect/ui';
+ import { Button, Select, Textarea } from '@oshi-connect/ui';
  import { Focus, Minus, Play, Plus, Search, SquareTerminal, Trash2, Variable, Workflow } from '@lucide/svelte';
  import { BLUEPRINT_LABELS, blueprintPorts, exportBlueprint, importBlueprint, serializeBlueprintFile, nodeDefinition, defaultBlueprintSettings, keystrokeAccelerator, type AppApi, type AppStatus, type BlueprintGraph, type BlueprintNode, type BlueprintOp, type BlueprintStatus, type DefaultRefs, type SceneView, type AssetRecord, triggerableExpressions } from '@opensekai/contracts';
  import { issueText, type BlueprintSync, type SyncIssue } from '../blueprints/blueprint-sync';
@@ -10,6 +10,7 @@
  import { deleteOps, disconnectOps } from '../blueprints/selection-ops';
  import { freeSpot } from '../blueprints/placement';
  import { availableTemplates, templatesEnabled } from '../blueprints/templates';
+ import { graphCharacter, retargetOps } from '../blueprints/retarget';
  import { currentInputValues } from '../blueprints/current-value';
  import { shortcutFor } from '../blueprints/keys';
  import { copyNodes, duplicateAnchor, pasteOps, type BlueprintClipboard } from '../blueprints/clipboard';
@@ -132,6 +133,17 @@
   return result;
  };
  const send = (ops: BlueprintOp[]) => edit(ops).ok;
+ // The character that the graph works on, when its nodes name one. A scene with one character has nothing to select.
+ const characters = $derived((scene?.entities ?? []).flatMap(entity => entity.kind === 'avatar' ? [{ value: entity.id, label: entity.name }] : []));
+ const character = $derived(graphCharacter(graph, scene));
+ function retarget(to: string) {
+  if (!graph || !character || disabled) return;
+  const ops = retargetOps(graph, character, to);
+  // One batch takes 64 edits. A larger graph changes in more than one step.
+  for (let start = 0; start < ops.length; start += 64) if (!act(ops.slice(start, start + 64)).ok) break;
+  const latest = sync.view().find(item => item.id === graph!.id);
+  if (latest) void editor?.show(latest);
+ }
  function step(kind: 'undo' | 'redo', id: string) {
   const available = kind === 'undo' ? history.canUndo(id) : history.canRedo(id);
   const done = kind === 'undo' ? history.undo(id, send) : history.redo(id, send);
@@ -394,7 +406,7 @@
 </script>
 
 <section class="blueprint-panel" aria-label="Blueprint editor">
- <header class="blueprint-toolbar"><h2>Blueprints</h2><span class="blueprint-state" role="status">{problem}</span><div class="spacer"></div>{#if trigger}<Button variant="secondary" disabled={disabled || busy || !graph} onclick={() => run()}><Play size={14}/>Run</Button>{/if}<HelpButton topic="blueprints"/></header>
+ <header class="blueprint-toolbar"><h2>Blueprints</h2><span class="blueprint-state" role="status">{problem}</span><div class="spacer"></div>{#if character && characters.length > 1}<label class="blueprint-target">Character<Select value={character} options={characters} {disabled} onchange={event => retarget(event.currentTarget.value)} /></label>{/if}{#if trigger}<Button variant="secondary" disabled={disabled || busy || !graph} onclick={() => run()}><Play size={14}/>Run</Button>{/if}<HelpButton topic="blueprints"/></header>
  {#if inputWarning}<div class="blueprint-warning" role="alert">{inputWarning.message}{#if inputWarning.code === 'FORBIDDEN'}<Button variant="secondary" onclick={openInputSettings}>Open Settings</Button>{/if}</div>{/if}
  {#each deviceWarnings as warning (warning.ids[0])}<div class="blueprint-warning" role="alert">{warning.message}</div>{/each}
  <div class="blueprint-workspace">
