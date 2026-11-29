@@ -476,8 +476,16 @@ defmodule Relay.RoomServer do
 
   defp call(room_id, message) do
     case Registry.lookup(Relay.Registry, room_id) do
-      [{_pid, _}] -> GenServer.call(via(room_id), message, 15_000)
-      [] -> {:error, :not_found}
+      [{_pid, _}] ->
+        try do
+          GenServer.call(via(room_id), message, 15_000)
+        catch
+          # The room ended between the lookup and the call.
+          :exit, {reason, _call} when reason in [:noproc, :normal, :shutdown] -> {:error, :not_found}
+        end
+
+      [] ->
+        {:error, :not_found}
     end
   end
 

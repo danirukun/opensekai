@@ -179,11 +179,21 @@ defmodule RelayWeb.RoomController do
 
   defp reply(conn, {:ok, body}) when is_map(body), do: json(conn, body)
 
-  defp reply(conn, {:ok, {:bytes, bytes}}) do
-    conn
-    |> put_resp_content_type("application/octet-stream")
-    |> put_resp_header("cache-control", "no-store")
-    |> send_resp(200, bytes)
+  # A sealed avatar goes out in the parts in which it came, one part at a time. One send of the full data
+  # would copy up to 256 MiB into the send queue of the socket, and a slow reader would not finish in its time.
+  defp reply(conn, {:ok, {:bytes, parts}}) do
+    conn =
+      conn
+      |> put_resp_content_type("application/octet-stream")
+      |> put_resp_header("cache-control", "no-store")
+      |> send_chunked(200)
+
+    Enum.reduce_while(List.wrap(parts), conn, fn part, conn ->
+      case chunk(conn, part) do
+        {:ok, conn} -> {:cont, conn}
+        {:error, _closed} -> {:halt, conn}
+      end
+    end)
   end
 
   defp reply(conn, {:ok, list}) when is_list(list) do

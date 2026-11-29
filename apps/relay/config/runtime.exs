@@ -17,7 +17,7 @@ if config_env() == :prod do
   port = String.to_integer(System.get_env("PORT", "4000"))
 
   config :relay, RelayWeb.Endpoint,
-    http: [ip: {0, 0, 0, 0}, port: port],
+    http: [ip: {0, 0, 0, 0}, port: port, protocol_options: [idle_timeout: 660_000]],
     secret_key_base: secret,
     server: true
 end
