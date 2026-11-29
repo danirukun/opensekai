@@ -130,7 +130,7 @@ pub fn encode_vmc_pose(pose: &VmcSendPose, seconds: f32) -> Vec<Vec<u8>> {
     bundles(vmc_messages(pose, seconds))
 }
 /// Big-endian prefix in front of one VMC OSC bundle.
-/// `sequence` is a `u32`. `send_at_ms` is a `u64` of Unix milliseconds.
+/// `sequence` is a `u32`. `send_at_ms` is a `u64` of the guest session clock in milliseconds.
 /// The next byte is the participant id length, then that many UTF-8 bytes (1 to 64).
 pub const POSE_SEQUENCE_BYTES: usize = 4;
 pub const POSE_TIMESTAMP_BYTES: usize = 8;
