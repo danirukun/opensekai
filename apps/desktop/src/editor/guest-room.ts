@@ -51,7 +51,8 @@ export function knocksFromRelay(rows: { participantId: string; name: string; kno
     const guest = row.publicKey ? decodeKey(row.publicKey) : null
     const words = hostKey && guest ? safetyWords(hostKey, guest) : null
     return [{ id: row.participantId, name: guestName(row.name), knockedAtMs: row.knockedAt, publicKey: row.publicKey, words }]
-  })
+    // Oldest first: a new request goes below the rows that show, so a Let in button does not move under the pointer.
+  }).sort((a, b) => a.knockedAtMs - b.knockedAtMs || a.id.localeCompare(b.id))
 }
 
 /** The open requests of a relay read. A guest that is already in the room is not a request. */

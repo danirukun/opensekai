@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { DEFAULT_RELAY_URL } from '@opensekai/contracts'
-import { approveKnock, consentReady, emptyGuestRoom, GUEST_PREFS_KEY, guestName, guestSourceName, newKnocks, readGuestPrefs, relayBase, relayRoot, withKnocks, writeGuestPrefs, type GuestKnock } from '../src/editor/guest-room'
+import { approveKnock, consentReady, emptyGuestRoom, GUEST_PREFS_KEY, guestName, guestSourceName, knocksFromRelay, newKnocks, readGuestPrefs, relayBase, relayRoot, withKnocks, writeGuestPrefs, type GuestKnock } from '../src/editor/guest-room'
 
 const knock = (id: string, name = id): GuestKnock => ({ id, name, knockedAtMs: 0, publicKey: null, words: null })
 const memory = () => {
@@ -21,6 +21,12 @@ it('does not show a guest in the room as a request, and reports each new request
   expect(first.knocks.map(item => item.id)).toEqual(['b'])
   expect(newKnocks(room.knocks, first.knocks).map(item => item.id)).toEqual(['b'])
   expect(newKnocks(first.knocks, withKnocks(first, [knock('b'), knock('c')]).knocks).map(item => item.id)).toEqual(['c'])
+})
+
+it('lists the join requests oldest first, so a new request does not move the rows that show', () => {
+  const row = (participantId: string, knockedAt: number) => ({ participantId, name: participantId, knockedAt, publicKey: null })
+  expect(knocksFromRelay([row('c', 3_000), row('a', 1_000), row('b', 2_000)], null, 4_000).map(item => item.id)).toEqual(['a', 'b', 'c'])
+  expect(knocksFromRelay([row('z', 1_000), row('y', 1_000)], null, 4_000).map(item => item.id)).toEqual(['y', 'z'])
 })
 
 it('sends motion only while Send my motion is set', () => {

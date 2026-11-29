@@ -89,7 +89,9 @@ R24. The status of a `remote` source counts each accepted pose in `packets`.
 
 R25. When Settings has no relay URL, the room calls use `DEFAULT_RELAY_URL`.
 
-R26. The delay control writes the scene one time for each release of the slider, not for each step of a drag.
+R26. The delay control writes each guest source one time for each release of the slider, not for each step of a drag.
+
+R27. The panel lists the join requests oldest first. A new request goes below the rows that show.
 
 ## E — Entities
 
