@@ -60,8 +60,8 @@ it('tells the guest why the room ended, and keeps the choices of the person for 
   expect(endMessage(403, false)).toBe('The host did not accept the request')
   expect(endMessage(410, false)).toBe('The request ended. Join again.')
   expect(endMessage(200, true)).toBeNull()
-  const hosted = { ...emptyGuestRoom(), roomId: 'r', hostSecret: 's', code: 'QA7Z', link: 'l', sendMotion: true, rememberMotion: true, rate: 30 as const, offsetMs: 300, guests: [{ id: 'a', name: 'Aki' }] }
-  expect(closedRoom(hosted)).toEqual({ ...emptyGuestRoom(), sendMotion: true, rememberMotion: true, rate: 30, offsetMs: 300 })
+  const hosted = { ...emptyGuestRoom(), roomId: 'r', hostSecret: 's', code: 'QA7Z', link: 'l', sendMotion: true, remember: true, rate: 30 as const, offsetMs: 300, guests: [{ id: 'a', name: 'Aki' }] }
+  expect(closedRoom(hosted)).toEqual({ ...emptyGuestRoom(), sendMotion: true, remember: true, rate: 30, offsetMs: 300 })
   // The host shares its motion for one room only: the next room starts without it.
   expect(closedRoom({ ...hosted, hostId: 'h', shareMotion: true })).toMatchObject({ hostId: null, shareMotion: false })
 })
@@ -92,7 +92,7 @@ it('sends motion as the guest with the consent, or as the host that shares its m
 
 it('sends motion only while Send my motion is set', () => {
   expect(consentReady({ ...emptyGuestRoom(), sendMotion: true }, 'motion')).toBe(true)
-  expect(consentReady({ ...emptyGuestRoom(), sendMotion: false, rememberMotion: true }, 'motion')).toBe(false)
+  expect(consentReady({ ...emptyGuestRoom(), sendMotion: false, remember: true }, 'motion')).toBe(false)
 })
 
 it('uses the hosted relay when Settings has no relay URL', () => {
@@ -111,14 +111,17 @@ it('makes a safe display name and a free source name from the text of another pe
 
 it('stores the name and the consent only with Remember', () => {
   const storage = memory()
-  expect(readGuestPrefs(storage)).toEqual({ name: '', sendMotion: false })
-  writeGuestPrefs(storage, { name: 'Aki', sendMotion: true }, true)
-  expect(readGuestPrefs(storage)).toEqual({ name: 'Aki', sendMotion: true })
-  writeGuestPrefs(storage, { name: 'Aki', sendMotion: true }, false)
+  expect(readGuestPrefs(storage)).toEqual({ name: '', sendMotion: false, shareAvatar: false })
+  writeGuestPrefs(storage, { name: 'Aki', sendMotion: true, shareAvatar: true }, true)
+  expect(readGuestPrefs(storage)).toEqual({ name: 'Aki', sendMotion: true, shareAvatar: true })
+  writeGuestPrefs(storage, { name: 'Aki', sendMotion: true, shareAvatar: true }, false)
   expect(storage.values.has(GUEST_PREFS_KEY)).toBe(false)
-  storage.setItem(GUEST_PREFS_KEY, '{"sendMotion":"yes","name":7}')
-  expect(readGuestPrefs(storage)).toEqual({ name: '', sendMotion: false })
+  storage.setItem(GUEST_PREFS_KEY, '{"sendMotion":"yes","name":7,"shareAvatar":1}')
+  expect(readGuestPrefs(storage)).toEqual({ name: '', sendMotion: false, shareAvatar: false })
+  // A value from before the avatar consent has no avatar consent.
+  storage.setItem(GUEST_PREFS_KEY, '{"sendMotion":true,"name":"Aki"}')
+  expect(readGuestPrefs(storage)).toEqual({ name: 'Aki', sendMotion: true, shareAvatar: false })
   storage.setItem(GUEST_PREFS_KEY, 'not json')
-  expect(readGuestPrefs(storage)).toEqual({ name: '', sendMotion: false })
-  expect(readGuestPrefs(null)).toEqual({ name: '', sendMotion: false })
+  expect(readGuestPrefs(storage)).toEqual({ name: '', sendMotion: false, shareAvatar: false })
+  expect(readGuestPrefs(null)).toEqual({ name: '', sendMotion: false, shareAvatar: false })
 })

@@ -1,4 +1,4 @@
-use aes_gcm::aead::{Aead, KeyInit};
+use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey, StaticSecret};
@@ -74,6 +74,33 @@ pub fn open_pose(group_key: &[u8; 32], sealed: &[u8]) -> Option<Vec<u8>> {
         .ok()
 }
 
+/// Seals the model file of a guest for the host of the room. The key comes from the room key, apart from
+/// the pose key. The participant ID is associated data, so the blob of one guest does not open as the blob
+/// of another guest.
+pub fn seal_avatar(group_key: &[u8; 32], participant_id: &str, plain: &[u8]) -> Vec<u8> {
+    let nonce = random12();
+    let body = Aes256Gcm::new((&avatar_key(group_key)).into())
+        .encrypt(Nonce::from_slice(&nonce), Payload { msg: plain, aad: participant_id.as_bytes() })
+        .expect("seal avatar");
+    let mut out = Vec::with_capacity(12 + body.len());
+    out.extend_from_slice(&nonce);
+    out.extend_from_slice(&body);
+    out
+}
+
+pub fn open_avatar(group_key: &[u8; 32], participant_id: &str, sealed: &[u8]) -> Option<Vec<u8>> {
+    if sealed.len() < 12 + 16 {
+        return None;
+    }
+    Aes256Gcm::new((&avatar_key(group_key)).into())
+        .decrypt(Nonce::from_slice(&sealed[..12]), Payload { msg: &sealed[12..], aad: participant_id.as_bytes() })
+        .ok()
+}
+
+fn avatar_key(group_key: &[u8; 32]) -> [u8; 32] {
+    hkdf32(group_key, b"sekai-avatar/1")
+}
+
 fn wrap_key(shared: &[u8]) -> [u8; 32] {
     hkdf32(shared, b"sekai-wrap/1")
 }
@@ -136,5 +163,22 @@ mod tests {
         let pose = seal_pose(&group, b"{\"seq\":1}");
         assert_eq!(open_pose(&group, &pose).as_deref(), Some(&b"{\"seq\":1}"[..]));
         assert!(open_pose(&random_room_key(), &pose).is_none());
+    }
+
+    #[test]
+    fn an_avatar_opens_only_with_the_room_key_and_the_id_of_its_guest() {
+        let group = random_room_key();
+        let sealed = seal_avatar(&group, "guest-a", b"glTF model");
+        assert_eq!(sealed.len(), 12 + 10 + 16);
+        assert_eq!(open_avatar(&group, "guest-a", &sealed).as_deref(), Some(&b"glTF model"[..]));
+        // The relay cannot give this blob as the avatar of another guest.
+        assert!(open_avatar(&group, "guest-b", &sealed).is_none());
+        assert!(open_avatar(&random_room_key(), "guest-a", &sealed).is_none());
+        // The avatar key is not the pose key.
+        assert!(open_pose(&group, &sealed).is_none());
+        let mut changed = sealed.clone();
+        *changed.last_mut().unwrap() ^= 1;
+        assert!(open_avatar(&group, "guest-a", &changed).is_none());
+        assert!(open_avatar(&group, "guest-a", &sealed[..27]).is_none());
     }
 }

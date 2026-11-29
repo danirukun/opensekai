@@ -88,7 +88,15 @@ export async function bootstrapDesktop(canvas: HTMLCanvasElement, editorOptions?
    records = [...records.filter(record => record.id !== parsed.data.id), parsed.data];
    worker?.postMessage({ kind: 'assets', records });
   });
-  stopRecords = () => { void unlisten.then(off => off()).catch(() => {}); };
+  // The model of a guest goes when the guest goes. The session must not keep its record.
+  const unlistenRemoved = listen<unknown>('asset-removed', event => {
+   if (stopped || typeof event.payload !== 'string') return;
+   const id = event.payload;
+   if (!records.some(record => record.id === id)) return;
+   records = records.filter(record => record.id !== id);
+   worker?.postMessage({ kind: 'assets', records });
+  });
+  stopRecords = () => { for (const off of [unlisten, unlistenRemoved]) void off.then(stop => stop()).catch(() => {}); };
   const connected = await Promise.allSettled([connectClient(info.operator), connectClient(info.preview)]);
   for (const result of connected) if (result.status === 'fulfilled') clients.push(result.value);
   for (const result of connected) if (result.status === 'rejected') throw result.reason;

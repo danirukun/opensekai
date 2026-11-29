@@ -1,6 +1,7 @@
 import {invoke} from '@tauri-apps/api/core';
 import {toasts} from '@oshi-connect/ui';
-import {joinLink,safetyWords} from '@opensekai/contracts';
+import {AssetRecordSchema,joinLink,safetyWords,type AssetRecord} from '@opensekai/contracts';
+import {avatarChanges,sharedAvatar,withAvatars} from './guest-avatar';
 import {approveKnock,closedRoom,createRoomBody,emptyGuestRoom,endMessage,guestName,guestsGone,hostRoom,knockCall,knocksFromRelay,newKnocks,pastedJoin,poseSender,readGuestPrefs,relayBase,relayRoot,REQUEST_POLL_MS,setDelay,setRate,withKnocks,withoutGuest,writeGuestPrefs,type GuestRoom,type RoomGuest} from './guest-room';
 import {setPoseRate,setPoseSending,setRoomOffset} from './pose-link';
 
@@ -9,26 +10,32 @@ type Words=readonly [string,string,string];
 export type GuestPhase='idle'|'waiting'|'connected';
 // `hostId` is the participant ID of the host of the room that the guest is in. The host can share its motion with it.
 interface GuestState {phase:GuestPhase;id:string;hostId:string;words:Words|null;error:string|null}
-// What the guest needs to read its state in the room and to leave it.
-interface GuestSeat {relayUrl:string;roomId:string;participantId:string;waitSecret:string}
+// What the guest needs to read its state in the room and to leave it. The participant secret comes with the answer of the host.
+interface GuestSeat {relayUrl:string;roomId:string;participantId:string;waitSecret:string;participantSecret:string|null}
+// The avatar of the guest on its way to the host.
+interface AvatarState {phase:'idle'|'sending'|'sent'|'failed';error:string|null}
 const storage=(()=>{try{return globalThis.localStorage??null;}catch{return null;}})();
 const prefs=readGuestPrefs(storage);
 const idle=(error:string|null=null):GuestState=>({phase:'idle',id:'',hostId:'',words:null,error});
 
-let room=$state<GuestRoom>({...emptyGuestRoom(),sendMotion:prefs.sendMotion,rememberMotion:prefs.sendMotion});
+let room=$state<GuestRoom>({...emptyGuestRoom(),sendMotion:prefs.sendMotion,shareAvatar:prefs.shareAvatar,remember:prefs.sendMotion||prefs.shareAvatar});
 let starting=$state(false),hostError=$state<string|null>(null);
 let guest=$state<GuestState>(idle());
 let name=$state(prefs.name),link=$state('');
 // The character whose motion the guest sends. Null is the first character of the scene.
 let characterId=$state<string|null>(null);
+// The model of that character, and what the guest gave to the relay: the asset that it sent or sends now.
+let avatarAssetId:string|null=null,sentAvatar:string|null=null,avatarRun=0;
+let avatar=$state<AvatarState>({phase:'idle',error:null});
 let hostKey:Uint8Array|null=null,requestTimer:ReturnType<typeof setTimeout>|undefined,seat:GuestSeat|null=null,waitRun=0;
 const goneListeners=new Set<(participantIds:string[])=>void>();
+const avatarListeners=new Set<(event:{guest:RoomGuest;record:AssetRecord})=>void>(),avatarGoneListeners=new Set<(participantIds:string[])=>void>();
 
 const keyBytes=(text:string)=>Uint8Array.from(atob(text),char=>char.charCodeAt(0));
 const post=(url:string,body:unknown)=>invoke<{status:number;body:Record<string,unknown>}>('relay_call',{url,body});
 // A failed host call gives `{message}`. The text says which step failed, and why when the host said it.
 const failure=(what:string,cause:unknown)=>{const why=cause&&typeof cause==='object'&&'message' in cause&&typeof cause.message==='string'?cause.message:typeof cause==='string'?cause:'';return why?`${what}: ${why.slice(0,120)}`:what;};
-const remember=()=>writeGuestPrefs(storage,{name:name.trim(),sendMotion:room.sendMotion},room.rememberMotion);
+const remember=()=>writeGuestPrefs(storage,{name:name.trim(),sendMotion:room.sendMotion,shareAvatar:room.shareAvatar},room.remember);
 const closePose=()=>{void invoke('pose',{action:'close',payload:{}}).catch(()=>{});};
 // The sources of guests that are no longer in the room have no use: the scene owner removes them.
 const tellGone=(guests:readonly RoomGuest[])=>{if(guests.length)for(const listener of goneListeners)listener(guests.map(item=>item.id));};
@@ -38,7 +45,40 @@ function syncPose(){
  setPoseRate(room.rate);
  setPoseSending({sending:id!==null,participantId:id??'',hz:room.rate});
 }
-// The host side ends: the timer, the key, and the pose channel go, and the guest sources with them.
+// The guest gives the model of its character to the host, or takes it back (R45, R46).
+function syncAvatar(){
+ const wanted=sharedAvatar({connected:guest.phase==='connected',shareAvatar:room.shareAvatar,assetId:avatarAssetId}),current=seat;
+ if(wanted===sentAvatar)return;
+ const run=++avatarRun,had=sentAvatar;
+ sentAvatar=wanted;
+ if(!current?.participantSecret){avatar={phase:'idle',error:null};return;}
+ const url=`${relayRoot(current.relayUrl)}/${current.roomId}/avatar`,participantSecret=current.participantSecret;
+ const takeBack=()=>{void post(`${url}/remove`,{participantSecret}).catch(()=>{/* The relay drops the avatar with the guest. */});};
+ if(!wanted){avatar={phase:'idle',error:null};if(had)takeBack();return;}
+ avatar={phase:'sending',error:null};
+ invoke('guest_avatar',{action:'send',payload:{url,participantSecret,participantId:current.participantId,assetId:wanted}}).then(()=>{
+  if(run===avatarRun)avatar={phase:'sent',error:null};
+  // The guest cleared the consent while the model was on its way. The relay has it now, so it goes back.
+  else if(sentAvatar===null&&seat===current)takeBack();
+ },cause=>{if(run===avatarRun)avatar={phase:'failed',error:failure('Could not send the avatar',cause)};});
+}
+const tellAvatarGone=(guests:readonly RoomGuest[])=>{if(guests.length)for(const listener of avatarGoneListeners)listener(guests.map(item=>item.id));};
+// The host takes the avatar of one guest: the host process downloads it, opens it, and checks it (R48).
+async function takeAvatar(owner:RoomGuest,avatarId:string){
+ const {roomId,hostSecret,relayUrl}=room;
+ if(!roomId||!hostSecret)return;
+ const current=()=>room.roomId===roomId&&room.guests.some(item=>item.id===owner.id&&item.avatarId===avatarId);
+ try{
+  const reply=await invoke<{record:unknown}>('guest_avatar',{action:'take',payload:{url:`${relayRoot(relayUrl)}/${roomId}/avatar/read`,hostSecret,participantId:owner.id}});
+  const record=AssetRecordSchema.parse(reply.record);
+  // The guest can be gone, or can have another avatar, since the take started.
+  if(!current()){void invoke('guest_avatar',{action:'drop',payload:{assetIds:[record.id]}}).catch(()=>{});return;}
+  for(const listener of avatarListeners)listener({guest:owner,record});
+  // The host has the model, so the relay can drop the bytes.
+  await post(`${relayRoot(relayUrl)}/${roomId}/avatar/done`,{hostSecret,participantId:owner.id,avatarId});
+ }catch{if(current())toasts.push({variant:'error',message:`Could not load the avatar of ${owner.name}`},8000);}
+}
+// The host side ends: the timer, the key, and the pose channel go, and the guest sources and avatars with them.
 function endHosting(message:string|null=null){
  clearTimeout(requestTimer);
  const guests=room.guests;
@@ -46,6 +86,8 @@ function endHosting(message:string|null=null){
  syncPose();
  closePose();
  tellGone(guests);
+ // Without a room, the host process keeps no model of a guest (R51).
+ void invoke('guest_avatar',{action:'clear',payload:{}}).catch(()=>{});
 }
 async function readRequests(){
  const {roomId,hostSecret,relayUrl}=room,before=room.guests;
@@ -55,7 +97,7 @@ async function readRequests(){
  // The relay keeps rooms in memory. After a relay restart the room is not there.
  if(response.status===404){endHosting('The relay closed the room. Start hosting again.');return;}
  if(response.status!==200){hostError='Could not read the join requests';return;}
- const body=response.body as {knocks:{participantId:string;name:string;knockedAt:number;publicKey:string|null}[];guests?:string[]};
+ const body=response.body as {knocks:{participantId:string;name:string;knockedAt:number;publicKey:string|null}[];guests?:string[];avatars?:Record<string,unknown>};
  const requests=knocksFromRelay(body.knocks,hostKey,Date.now());
  const added=newKnocks(room.knocks,withKnocks(room,requests).knocks);
  // The guest reads the pose key only after Accept, so one wrap for each new request is enough.
@@ -71,6 +113,12 @@ async function readRequests(){
  for(const knock of added)toasts.push({variant:'info',message:`${knock.name} wants to join`},8000);
  for(const left of gone)toasts.push({variant:'info',message:`${left.name} left`},8000);
  tellGone(gone);
+ if(body.avatars&&typeof body.avatars==='object'){
+  const changes=avatarChanges(room.guests,body.avatars);
+  room={...room,guests:withAvatars(room.guests,body.avatars)};
+  tellAvatarGone(changes.gone);
+  for(const item of changes.take)void takeAvatar(item.guest,item.avatarId);
+ }
 }
 function pollRequests(){
  clearTimeout(requestTimer);
@@ -81,6 +129,8 @@ function pollRequests(){
 function endGuest(message:string|null=null){
  const host=guest.hostId;
  waitRun++;seat=null;
+ // The relay drops the avatar with the place of the guest.
+ avatarRun++;sentAvatar=null;avatar={phase:'idle',error:null};
  guest=idle(message);
  // The source that showed the motion of the host has no more use.
  if(host)tellGone([{id:host,name:''}]);
@@ -103,8 +153,10 @@ async function watchSeat(run:number){
    if(body.wrappedKey)await invoke('pose',{action:'unwrap',payload:{wrappedKey:body.wrappedKey}});
    await invoke('pose',{action:'connect',payload:{relayUrl:current.relayUrl,roomId:current.roomId,participantSecret:body.participantSecret}});
    if(run!==waitRun)return;
+   current.participantSecret=body.participantSecret;
    guest={...guest,phase:'connected',error:null};
    syncPose();
+   syncAvatar();
   }
   if(guest.phase==='connected')delay=REQUEST_POLL_MS;
  }catch{/* The next read tries again. */}
@@ -129,16 +181,27 @@ export const collab={
  get receiving(){return room.roomId!==null||guest.phase==='connected';},
  get characterId(){return characterId;},
  set characterId(value:string|null){characterId=value;},
+ /** The model of the shared character. The scene owner sets it. A change in a room sends the new model (R46). */
+ get avatarAssetId(){return avatarAssetId;},
+ set avatarAssetId(value:string|null){avatarAssetId=value;syncAvatar();},
+ /** The avatar of the guest on its way to the host. */
+ get avatar(){return avatar;},
  get name(){return name;},
  set name(value:string){name=value;remember();},
  get link(){return link;},
  set link(value:string){link=value;if(guest.phase==='idle'&&guest.error)guest=idle();},
  /** Calls the listener with the participant IDs of guests that left the room of this host, for each reason. */
  onGone(listener:(participantIds:string[])=>void){goneListeners.add(listener);return()=>{goneListeners.delete(listener);};},
+ /** Calls the listener with the checked model of a guest. The host process keeps the bytes; the record names them. */
+ onAvatar(listener:(event:{guest:RoomGuest;record:AssetRecord})=>void){avatarListeners.add(listener);return()=>{avatarListeners.delete(listener);};},
+ /** Calls the listener with the participant IDs of guests that are in the room and took their avatar back. */
+ onAvatarGone(listener:(participantIds:string[])=>void){avatarGoneListeners.add(listener);return()=>{avatarGoneListeners.delete(listener);};},
  /** An `opensekai://` join link that the OS gave to the app. It starts the join request at once: the person opened the link to join. */
  openLink(join:{roomId:string;secret:string},relayUrl:string|null|undefined){
   if(room.roomId!==null||guest.phase!=='idle'){toasts.push({variant:'info',message:'You are in a room. The invite link did not join.'},8000);return;}
   try{link=joinLink(join.roomId,join.secret.toLowerCase());}catch{link='';return;}
+  // The person did not select this room in the app, so a stored consent does not give the model file to its host (R43).
+  room={...room,shareAvatar:false};
   void this.join(relayUrl);
  },
  async start(relayUrl:string|null|undefined){
@@ -203,7 +266,7 @@ export const collab={
    if(response.status!==200||!body.roomId||!body.participantId||!body.waitSecret){guest=idle(target.kind==='code'?'Could not find the room. Check the code.':'Could not find the room. Ask for a new link.');return;}
    const host=body.hostPublicKey?keyBytes(body.hostPublicKey):null;
    guest={phase:'waiting',id:body.participantId,hostId:typeof body.hostParticipantId==='string'?body.hostParticipantId:'',words:host?safetyWords(keyBytes(prepared.publicKey),host):null,error:null};
-   seat={relayUrl:relay,roomId:body.roomId,participantId:body.participantId,waitSecret:body.waitSecret};
+   seat={relayUrl:relay,roomId:body.roomId,participantId:body.participantId,waitSecret:body.waitSecret,participantSecret:null};
    void watchSeat(++waitRun);
   }catch(cause){guest=idle(failure('Could not join',cause));}
  },
@@ -214,8 +277,10 @@ export const collab={
   endGuest();
   try{await post(`${relayRoot(current.relayUrl)}/${current.roomId}/leave`,{participantId:current.participantId,waitSecret:current.waitSecret});}catch{/* The host removes a guest that does not answer. */}
  },
- setSendMotion(value:boolean){room={...room,sendMotion:value,rememberMotion:value&&room.rememberMotion};remember();syncPose();},
- setRemember(value:boolean){room={...room,rememberMotion:value};remember();},
+ setSendMotion(value:boolean){room={...room,sendMotion:value,remember:(value||room.shareAvatar)&&room.remember};remember();syncPose();},
+ /** The guest gives the model of its character to the host, or takes it back. */
+ setShareAvatar(value:boolean){room={...room,shareAvatar:value,remember:(value||room.sendMotion)&&room.remember};remember();syncAvatar();},
+ setRemember(value:boolean){room={...room,remember:value};remember();},
  /** The host shares the motion of its character with each guest of the room, or stops that. */
  setShareMotion(value:boolean){room={...room,shareMotion:value};syncPose();},
  setRate(value:30|60){room=setRate(room,value);syncPose();},

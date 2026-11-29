@@ -12,10 +12,11 @@ export interface GuestKnock {
   words: readonly [string, string, string] | null
 }
 
-/** A guest that the host accepted. */
+/** A guest that the host accepted. `avatarId` names the avatar of the guest that the host took, or takes now. */
 export interface RoomGuest {
   id: string
   name: string
+  avatarId?: string | null
 }
 
 export interface GuestRoom {
@@ -30,19 +31,19 @@ export interface GuestRoom {
   rate: 30 | 60
   knocks: GuestKnock[]
   guests: RoomGuest[]
+  /** The guest gives the model of its character to the host of the room. */
   shareAvatar: boolean
   /** The guest sends the motion of its character to the room. */
   sendMotion: boolean
   /** The host sends the motion of its character to each guest of the room. */
   shareMotion: boolean
-  rememberAvatar: boolean
-  rememberMotion: boolean
-  license: string | null
+  /** The two consents of the guest and its name stay for the next start of the app. */
+  remember: boolean
 }
 
 export const emptyGuestRoom = (relayUrl = ''): GuestRoom => ({
   relayUrl, roomId: null, hostId: null, hostSecret: null, code: null, link: null, offsetMs: 0, rate: 60, knocks: [], guests: [],
-  shareAvatar: false, sendMotion: false, shareMotion: false, rememberAvatar: false, rememberMotion: false, license: null,
+  shareAvatar: false, sendMotion: false, shareMotion: false, remember: false,
 })
 
 export function hostRoom(room: GuestRoom, created: { roomId: string; hostSecret: string; linkSecret: string; roomCode: string | null; participantId?: string }, codeBytes: Uint8Array): GuestRoom {
@@ -139,7 +140,7 @@ export function poseRate(before: number, after: number, elapsedMs: number): numb
 
 /** A new host room keeps the choices of the person: the consent, the rate, and the delay. */
 export function closedRoom(room: GuestRoom): GuestRoom {
-  return { ...emptyGuestRoom(), offsetMs: room.offsetMs, rate: room.rate, shareAvatar: room.shareAvatar, sendMotion: room.sendMotion, rememberAvatar: room.rememberAvatar, rememberMotion: room.rememberMotion }
+  return { ...emptyGuestRoom(), offsetMs: room.offsetMs, rate: room.rate, shareAvatar: room.shareAvatar, sendMotion: room.sendMotion, remember: room.remember }
 }
 
 export function setDelay(room: GuestRoom, value: number): GuestRoom {
@@ -190,10 +191,6 @@ export function knockBody(name: string, publicKey: string) {
   return { name, publicKey }
 }
 
-export function avatarBody(participantSecret: string, bytes: string) {
-  return { participantSecret, bytes }
-}
-
 function decodeKey(value: string): Uint8Array | null {
   try {
     const bytes = Uint8Array.from(atob(value), char => char.charCodeAt(0))
@@ -206,23 +203,24 @@ function decodeKey(value: string): Uint8Array | null {
 export interface GuestPrefs {
   name: string
   sendMotion: boolean
+  shareAvatar: boolean
 }
 
 type PrefStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-/** The remembered name and motion consent. Without a stored value there is no consent. */
+/** The remembered name and the two consents. Without a stored value there is no consent. */
 export function readGuestPrefs(storage: PrefStorage | null): GuestPrefs {
   try {
     const value: unknown = JSON.parse(storage?.getItem(GUEST_PREFS_KEY) ?? 'null')
     if (value && typeof value === 'object') {
-      const { name, sendMotion } = value as Record<string, unknown>
-      return { name: typeof name === 'string' ? name.slice(0, 64) : '', sendMotion: sendMotion === true }
+      const { name, sendMotion, shareAvatar } = value as Record<string, unknown>
+      return { name: typeof name === 'string' ? name.slice(0, 64) : '', sendMotion: sendMotion === true, shareAvatar: shareAvatar === true }
     }
   } catch { /* A bad value is no value. */ }
-  return { name: '', sendMotion: false }
+  return { name: '', sendMotion: false, shareAvatar: false }
 }
 
-/** Remember stores the name and the consent. Without Remember, the stored value goes. */
+/** Remember stores the name and the two consents. Without Remember, the stored value goes. */
 export function writeGuestPrefs(storage: PrefStorage | null, prefs: GuestPrefs, remember: boolean) {
   try {
     if (remember) storage?.setItem(GUEST_PREFS_KEY, JSON.stringify(prefs))

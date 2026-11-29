@@ -1,6 +1,7 @@
 pub mod collab {
     pub use opensekai_transport_spike::run;
 }
+mod guest_avatar;
 mod pose;
 pub mod assets;
 pub mod blueprint_file;
@@ -592,6 +593,27 @@ async fn pose(
     require_window_label(window.label(), "main")?;
     pose::pose(&action, &payload).await
 }
+/// The avatar of a guest: the license facts, the send, the take, and the drop (guest rooms R44 to R51).
+#[tauri::command]
+async fn guest_avatar(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Arc<DesktopState>>,
+    action: String,
+    payload: serde_json::Value,
+) -> Result<serde_json::Value, AppError> {
+    use tauri::Emitter;
+    require_window_label(window.label(), "main")?;
+    let ports = state.ports().await?;
+    let reply = guest_avatar::guest_avatar(&ports, &action, &payload).await?;
+    // The session worker keeps the record list, so it learns each record that comes and goes.
+    if let Some(record) = &reply.added {
+        announce_record(&window, record);
+    }
+    for id in &reply.removed {
+        let _ = window.app_handle().emit_to("main", "asset-removed", id);
+    }
+    Ok(reply.body)
+}
 #[tauri::command]
 async fn relay_call(
     window: tauri::WebviewWindow,
@@ -637,7 +659,7 @@ async fn relay_call(
         .unwrap_or(serde_json::Value::Null);
     Ok(serde_json::json!({ "status": status, "body": body }))
 }
-fn relay_https_rooms(raw: &str) -> Result<reqwest::Url, AppError> {
+pub(crate) fn relay_https_rooms(raw: &str) -> Result<reqwest::Url, AppError> {
     let url = reqwest::Url::parse(raw).map_err(|_| AppError {
         code: ErrorCode::InvalidInput,
         message: "Invalid relay URL".into(),
@@ -918,6 +940,7 @@ pub fn run() {
             take_join_link,
             relay_call,
             pose,
+            guest_avatar,
             finish_blueprint_link,
             open_help
         ])
@@ -984,6 +1007,7 @@ mod command_boundary_tests {
             "allow-set-keystroke-capture",
             "allow-open-input-monitoring-settings",
             "allow-open-screenshots-folder",
+            "allow-guest-avatar",
             "allow-import-avatar",
             "allow-import-scene",
             "allow-import-image",

@@ -37,6 +37,7 @@
     "allow-take-join-link",
     "allow-relay-call",
     "allow-pose",
+    "allow-guest-avatar",
     "allow-finish-blueprint-link",
     "allow-open-help",
     "core:event:allow-listen",

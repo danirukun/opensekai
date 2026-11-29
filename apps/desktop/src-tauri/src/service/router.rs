@@ -405,7 +405,8 @@ impl Shared {
         if call.method == "assetList" {
             // The host owns the asset library, so it answers without the publisher.
             let after = call.params.get("after").and_then(Value::as_str);
-            let records = lock(&self.registry).records();
+            // A memory asset is the model of a guest. The operator API does not list it (guest rooms R49).
+            let records = lock(&self.registry).stored_records();
             return Reply::success(json!(opensekai_contracts::AssetList::page(&records, after)));
         }
         if matches!(

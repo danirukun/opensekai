@@ -10,6 +10,12 @@ export const OFFSET_MIN_MS = 0
 export const OFFSET_MAX_MS = 2000
 export const OFFSET_STEP_MS = 100
 export const OFFSET_DEFAULT_MS = 0
+// The largest model that a guest can share. The host process and the relay have the same value.
+export const GUEST_AVATAR_MAX_BYTES = 64 * 1024 * 1024
+// The ID prefix of a memory asset: the model of a guest, which the host process holds without a file.
+export const GUEST_ASSET_PREFIX = 'guest_'
+/** True for the model of a guest. It must not go to a show or to another person. */
+export const isGuestAsset = (assetId: string | null | undefined): boolean => typeof assetId === 'string' && assetId.startsWith(GUEST_ASSET_PREFIX)
 // The hosted relay. Settings can name another relay for a self-hosted room.
 export const DEFAULT_RELAY_URL = 'https://opensekai-relay.fly.dev'
 

@@ -30,7 +30,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
  import type {FaceKitCommands} from './editor/facekit';
  import type { Draft, Tool } from './editor/ui-message';
  import type {AssetLoadStatus} from '@opensekai/renderer';
- import {AssetRecordSchema,RecentShowSchema,ShowDocumentSchema,ShowTemplateSchema,type RecentShow,type ShowTemplate} from '@opensekai/contracts';
+ import {AssetRecordSchema,isGuestAsset,RecentShowSchema,ShowDocumentSchema,ShowTemplateSchema,type RecentShow,type ShowTemplate} from '@opensekai/contracts';
  import {makeAuthoringEntity,importFailure} from './editor/authoring';
  import {applyTrackingConfig} from './editor/tracking-activation';
  import {openShowDocument,showDirty,type ShowMark} from './editor/show-management';
@@ -49,7 +49,8 @@ import { createEditorMemory } from './blueprints/editor-memory';
  import SettingsPanel from './components/SettingsPanel.svelte';
  import CollabPanel from './components/CollabPanel.svelte';
  import {collab} from './editor/collab.svelte';
- import {guestSourceName,type RoomGuest} from './editor/guest-room';
+ import {guestName,guestSourceName,type RoomGuest} from './editor/guest-room';
+ import {withoutGuestCharacters} from './editor/guest-avatar';
  import ScenePane from './components/ScenePane.svelte';
  import StartScreen from './components/StartScreen.svelte';
  import HelpButton from './components/HelpButton.svelte';
@@ -228,9 +229,13 @@ import { createEditorMemory } from './blueprints/editor-memory';
   }catch{/* The pose channel is closed until a room is open. */}
  }
  // Accept gives the guest a source, so the guest shows in the hierarchy without a typed ID (R20).
- const characters=$derived((view.scene?.entities??[]).filter(entity=>entity.kind==='avatar').map(({id,name})=>({id,name})));
+ // A character with the model of a guest is not one that this person can share.
+ const characters=$derived((view.scene?.entities??[]).flatMap(entity=>entity.kind==='avatar'&&!isGuestAsset(entity.assetId)?[{id:entity.id,name:entity.name,assetId:entity.assetId}]:[]));
+ // The guest shares the model of the character whose motion it sends: the named one, or the first.
+ $effect(()=>{collab.avatarAssetId=(characters.find(item=>item.id===collab.characterId)??characters[0])?.assetId??null;});
  // The session makes guest poses only while the guest is in a room and gave the consent.
- $effect(()=>{session?.tracking.setGuestSend(collab.sending?collab.characterId:undefined);});
+ // The character is one of this person: the named one, or the first. The character of a guest does not go back out.
+ $effect(()=>{const own=(characters.find(item=>item.id===collab.characterId)??characters[0])?.id;session?.tracking.setGuestSend(collab.sending&&own?own:undefined);});
  async function admitGuest(guest:RoomGuest){
   const scene=model?.read().scene;
   if(!scene||!model)return;
@@ -238,6 +243,35 @@ import { createEditorMemory } from './blueprints/editor-memory';
   const entity=makeAuthoringEntity('remote',crypto.randomUUID(),scene.entities);
   if(entity.kind!=='tracking'||entity.config.kind!=='remote')return;
   await model.createEntity({...entity,name:guestSourceName(guest.name,scene.entities),config:{...entity.config,participantId:guest.id}},scene.revision);
+ }
+ // The model of each guest that the host process holds: participant ID to asset ID.
+ const guestAssets=new Map<string,string>();
+ // The avatar of a guest came in. It gets one character at the next free place, linked to the source of the guest (R50).
+ async function addGuestAvatar({guest,record}:{guest:RoomGuest;record:AssetRecord}){
+  assets=[...assets.filter(asset=>asset.id!==record.id),record];
+  guestAssets.set(guest.id,record.id);
+  await admitGuest(guest);
+  const scene=model?.read().scene;
+  if(!scene||!model||guestAssets.get(guest.id)!==record.id)return;
+  if(scene.entities.some(entity=>entity.kind==='avatar'&&entity.assetId===record.id))return;
+  const source=scene.entities.find(entity=>entity.kind==='tracking'&&entity.config.kind==='remote'&&entity.config.participantId===guest.id);
+  const entity=makeAuthoringEntity('character',crypto.randomUUID(),scene.entities);
+  if(entity.kind!=='avatar')return;
+  const sourceId=source?.id??null;
+  const reply=await model.createEntity({...entity,name:guestName(guest.name),assetId:record.id,tracking:{...entity.tracking,bodySourceId:sourceId,faceSourceId:sourceId}},scene.revision);
+  // A scene has a limit of characters. Without a place, the model has no use.
+  if(!reply.ok){toasts.push({variant:'error',message:`No free character place for the avatar of ${guestName(guest.name)}`},8000);await removeGuestAvatars([guest.id]);}
+ }
+ // The guest is gone, or took the avatar back: its character and the bytes of its model go (R51).
+ async function removeGuestAvatars(participantIds:string[]){
+  const gone=participantIds.flatMap(id=>{const assetId=guestAssets.get(id);guestAssets.delete(id);return assetId?[assetId]:[];});
+  if(!gone.length)return;
+  for(const entity of model?.read().scene?.entities??[]){
+   if(entity.kind!=='avatar'||!entity.assetId||!gone.includes(entity.assetId))continue;
+   await model?.removeEntity(entity.id,model.read().scene?.revision);
+  }
+  assets=assets.filter(asset=>!gone.includes(asset.id));
+  await invoke('guest_avatar',{action:'drop',payload:{assetIds:gone}}).catch(()=>{});
  }
  // A guest that left has a new participant ID when it comes back, so its source has no more use.
  async function removeGuestSources(participantIds:string[]){
@@ -274,7 +308,8 @@ import { createEditorMemory } from './blueprints/editor-memory';
    await sync?.idle();
    const blueprints=await api.blueprintInspect({});
    if(!blueprints.ok){showError=blueprints.error.message;return false;}
-   const document=ShowDocumentSchema.parse({schemaVersion:1,name:showName,scene:inspected.data,blueprints:blueprints.data.kind==='snapshot'?blueprints.data.blueprints:[]}) satisfies ShowDocument;
+   // A show is a file, and the model of a guest must not go to a file (R52).
+   const document=ShowDocumentSchema.parse({schemaVersion:1,name:showName,scene:withoutGuestCharacters(inspected.data),blueprints:blueprints.data.kind==='snapshot'?blueprints.data.blueprints:[]}) satisfies ShowDocument;
    const path=await invoke<string|null>(chooseFile?'save_show_as':'save_show',{document});
    if(!path)return false;
    startEnded=true;void refreshRecent();
@@ -323,7 +358,8 @@ import { createEditorMemory } from './blueprints/editor-memory';
   // The scene pane keeps at least 320 px beside the 320 px Inspector (R3).
   const resize=new ResizeObserver(()=>{maxWidth=Math.max(160,Math.min(360,shell.clientWidth-320-320));width=Math.min(width,maxWidth);});resize.observe(shell);
   const timer=setInterval(()=>{void poll?.poll();void debugFeed?.poll();},500);
-  const offGone=collab.onGone(ids=>{void removeGuestSources(ids);});
+  const offGone=collab.onGone(ids=>{void removeGuestAvatars(ids).then(()=>removeGuestSources(ids));});
+  const offAvatar=collab.onAvatar(event=>{void addGuestAvatar(event);}),offAvatarGone=collab.onAvatarGone(ids=>{void removeGuestAvatars(ids);});
   void getCurrentWindow().listen<unknown>('show-command',event=>runShowCommand(event.payload)).then(stop=>{if(disposed)stop();else offMenu=stop;});
   void takeJoin();
   void getCurrentWindow().listen<unknown>('app-link',()=>{linkWanted=true;void takeJoin();}).then(stop=>{if(disposed)stop();else offLink=stop;});
@@ -359,7 +395,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
    off=model.subscribe(next=>{const previous=view;view=next;if(previous.scene?.revision!==next.scene?.revision)draft=null;syncViewport();reconcileTracking();});
    poll=createEditorPoll(value.client.api,model,next=>{status=next;available=next.revision!==null;error=null;if(!available)cancelDrag();if(!savedMark&&next.revision!==null){savedMark={name:showName,revision:next.revision,blueprintRevision:next.blueprintRevision};startMark=savedMark;}syncViewport();},code=>{available=false;error=code;cancelDrag();syncViewport();},sync,()=>panel==='blueprints');await poll.poll();syncViewport();
   }).catch(cause=>{if(!disposed)error=cause instanceof Error?cause.message:'Session startup failed';});
-  return()=>{disposed=true;clearInterval(timer);offGone();offToasts();resize.disconnect();tracker?.shutdown();offClock();offTick();offGuestPose();offLoads();offPlayback();liveTransform?.close();liveField?.close();poll?.close();off();offMenu();offLink();offGraphs();stats.dom.remove();void session?.stop().catch(()=>{});};
+  return()=>{disposed=true;clearInterval(timer);offGone();offAvatar();offAvatarGone();offToasts();resize.disconnect();tracker?.shutdown();offClock();offTick();offGuestPose();offLoads();offPlayback();liveTransform?.close();liveField?.close();poll?.close();off();offMenu();offLink();offGraphs();stats.dom.remove();void session?.stop().catch(()=>{});};
  });
 </script>
 <svelte:window onkeydown={key}/>

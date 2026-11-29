@@ -53,6 +53,11 @@ fn lock() -> std::sync::MutexGuard<'static, Option<Link>> {
     LINK.lock().unwrap_or_else(|err| err.into_inner())
 }
 
+/// The room key of the open room, for the seal of an avatar.
+pub(crate) fn room_key() -> Option<[u8; 32]> {
+    lock().as_ref().and_then(|link| link.group)
+}
+
 fn num3(value: &Value) -> Option<[f64; 3]> {
     let list = value.as_array()?;
     if list.len() != 3 {
