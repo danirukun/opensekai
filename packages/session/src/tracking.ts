@@ -58,6 +58,8 @@ export function createTrackingComposer(){
  const peaks=new Map<string,{generation:number;values:Partial<Record<ArkitName,number>>}>();
  const filters=new Map<string,{key:string;filter:ReturnType<typeof createTrackingSampleFilter>}>();
  const remoteFrames=new Map<string,RemotePoseFrame[]>();
+ // The accepted poses of each remote source. The host has no receiver that counts them, so the status takes the count from here.
+ const remoteCounts=new Map<string,{generation:number;count:number}>();
  const settings=(source:Source)=>source.smoothing??DEFAULT_TRACKING_SMOOTHING;
  const settingsKey=(source:Source)=>{const s=settings(source);return `${s.enabled}:${s.minCutoff}:${s.beta}:${s.derivativeCutoff}`;};
  function filterSample(source:Source,sample:TrackingSample):TrackingSample {
@@ -66,7 +68,7 @@ export function createTrackingComposer(){
   return s.enabled?entry.filter.filter(sample):copy(sample);
  }
  function currentSample(sourceId:string,nowMs:number):TrackingSample|null{const sample=samples.get(sourceId);return sample&&nowMs-sample.receivedAtMs<=500?copy(sample):null;}
- function dropSample(id:string){samples.delete(id);rawSamples.delete(id);filters.delete(id);peaks.delete(id);remoteFrames.delete(id);}
+ function dropSample(id:string){samples.delete(id);rawSamples.delete(id);filters.delete(id);peaks.delete(id);remoteFrames.delete(id);remoteCounts.delete(id);}
  // The smoothed expressions under their canonical ARKit names. Two sender names for one channel merge by max.
  function canonicalValues(sample:TrackingSample){const values:Partial<Record<ArkitName,number>>={};for(const[name,value]of Object.entries(sample.expressions)){const key=canonicalArkitName(name)as ArkitName|undefined;if(key)values[key]=Math.max(values[key]??0,Math.min(1,Math.max(0,value)));}return values;}
  function recordPeaks(sample:TrackingSample){let entry=peaks.get(sample.sourceId);if(!entry||entry.generation!==sample.generation){entry={generation:sample.generation,values:{}};peaks.set(sample.sourceId,entry);}
@@ -87,6 +89,8 @@ export function createTrackingComposer(){
   if(source?.kind!=='tracking'||source.config.kind!=='remote'||!source.config.enabled)return{ok:false,error:{code:'INVALID_INPUT',message:'Remote source is not active',ids:[sourceId]}};
   const list=remoteFrames.get(sourceId)??[];
   list.push(frame);
+  const counted=remoteCounts.get(sourceId);
+  remoteCounts.set(sourceId,{generation:source.generation,count:counted?.generation===source.generation?counted.count+1:1});
   while(list.length>180)list.shift();
   remoteFrames.set(sourceId,list);
   return{ok:true,data:null};
@@ -113,7 +117,7 @@ export function createTrackingComposer(){
    const play=playRemote(frames,nowMs,source.config.offsetMs);
    const newest=frames[frames.length-1];
    if(!newest||play.phase==='empty'||play.phase==='buffer'){samples.delete(source.id);continue;}
-   const pose=play.phase==='show'?play.pose:{bones:Object.fromEntries(Object.entries(newest.bones).map(([name,bone])=>[name,{rotation:[...bone.rotation] as TrackingBone['rotation'],...(bone.position?{position:[...bone.position] as TrackingBone['position']}:{})}])),expressions:{...newest.expressions},...(newest.root?{root:{position:[...newest.root.position] as TrackingBone['position'],rotation:[...newest.root.rotation] as TrackingBone['rotation']}}:{})};
+   const pose=play.phase==='show'?play.pose:{bones:Object.fromEntries(Object.entries(newest.bones).map(([name,bone])=>[name,{rotation:[...bone.rotation] as TrackingBone['rotation'],...(bone.position?{position:[...bone.position] as TrackingBone['position']}:{})}])),expressions:{...newest.expressions},...(newest.root?{root:{position:[...newest.root.position] as Vec3,rotation:[...newest.root.rotation] as Quat}}:{})};
    const receivedAtMs=play.phase==='stale'?play.dueAtMs+500:nowMs;
    const bones=Object.fromEntries(Object.entries(pose.bones).map(([name,bone])=>[name,{space:'normalized' as const,rotation:bone.rotation,...(bone.position?{position:bone.position}:{})}]));
    samples.set(source.id,{sourceId:source.id,generation:source.generation,receivedAtMs,bones,expressions:pose.expressions,...(pose.root?{root:pose.root}:{})});
@@ -161,6 +165,7 @@ export function createTrackingComposer(){
    if(!source.config.enabled){status.state='stopped';status.lastReceivedAtMs=null;status.error=null;}
    else if(!failed(status.state)&&sample&&sample.generation===source.generation){status.state=nowMs-sample.receivedAtMs>500?'stale':'receiving';status.lastReceivedAtMs=sample.receivedAtMs;}
    else if(!failed(status.state))status.state='waiting';
+   if(source.config.kind==='remote'){const counted=remoteCounts.get(source.id);status.packets=counted?.generation===source.generation?counted.count:0;}
    return status;
   });
   return {avatarPoses,trackingStatus};

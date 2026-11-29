@@ -29,4 +29,8 @@ it('plays a remote pose through the session after the delay', () => {
   const shown = session.advance(1_130)
   expect(shown.avatarPoses?.find(pose => pose.avatarId === 'performer')?.bones.hips?.rotation).toEqual([0, 0, 0, 1])
   expect(shown.avatarPoses?.find(pose => pose.avatarId === 'performer')?.expressions.jawOpen).toBe(0.5)
+  // The status counts each accepted pose (R24).
+  expect(waiting.trackingStatus?.find(status => status.sourceId === 'guest')?.packets).toBe(1)
+  expect(session.ingestRemotePose('guest', { ...frame, seq: 2, sendAtMs: 16, arrivedAtMs: 1_140 }).ok).toBe(true)
+  expect(session.advance(1_150).trackingStatus?.find(status => status.sourceId === 'guest')?.packets).toBe(2)
 })
