@@ -32,6 +32,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
  import type {AssetLoadStatus} from '@opensekai/renderer';
  import {AssetRecordSchema,isGuestAsset,RecentShowSchema,ShowDocumentSchema,ShowTemplateSchema,type RecentShow,type ShowTemplate} from '@opensekai/contracts';
  import {makeAuthoringEntity,importFailure} from './editor/authoring';
+ import {EMPTY_IMPORTS,beginImport,canStartImport,endImport} from './editor/import-state';
  import {applyTrackingConfig} from './editor/tracking-activation';
  import {openShowDocument,showDirty,type ShowMark} from './editor/show-management';
  import {startScreenEnds,startScreenOpen} from './editor/start-screen';
@@ -82,7 +83,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
  async function refreshRecent(){try{recent=RecentShowSchema.array().max(5).parse(await invoke<unknown>('recent_show_list'));}catch{recent=[];}}
  $effect(()=>{if(canEdit)void invoke('set_show_dirty',{dirty}).catch(()=>{});});
  let importError=$state<{entityId:string;message:string}|null>(null),trackingError=$state<string|null>(null);
- let importingId=$state<string|null>(null);const importing=$derived(importingId!==null);let loads=$state<AssetLoadStatus[]>([]),modelInfo=$state.raw<((assetId:string)=>AssetDebug|null)|null>(null);
+ let imports=$state(EMPTY_IMPORTS);let loads=$state<AssetLoadStatus[]>([]),modelInfo=$state.raw<((assetId:string)=>AssetDebug|null)|null>(null);
  // The playing value of each video screen from the preview frames (B29 R19).
  let playback=$state.raw<PlaybackState>(new Map());
  // The editor-only capture commands (B31 R17, R18). The source list and the allow go only through this window.
@@ -150,12 +151,12 @@ import { createEditorMemory } from './blueprints/editor-memory';
  async function add(kind:AddKind,revision:number):Promise<string|undefined>{if(!model||!view.scene)return;const entity=makeAuthoringEntity(kind,crypto.randomUUID(),model.read().scene!.entities);const reply=await model.createEntity(entity,revision);if(!reply.ok)return;select(entity.id);return entity.id;}
  async function addCharacter(){if(!view.scene)return;startEnded=true;const id=await add('character',view.scene.revision);if(id)await chooseModel(id);}
  async function chooseModel(entityId:string){
-  if(importingId||!model||!view.scene)return;importingId=entityId;importError=null;
+  if(!canStartImport(imports,entityId)||!model||!view.scene)return;imports=beginImport(imports,entityId);importError=null;
   try{
    const result=await invoke<{record:AssetRecord;name:string}|null>('import_avatar');if(!result)return;
    const record=AssetRecordSchema.parse(result.record);assets=[...assets.filter(asset=>asset.id!==record.id),record];
    await model.setAvatarModel(entityId,record.id,model.read().scene?.revision);
-  }catch(cause){importError={entityId,message:importFailure(cause)};}finally{importingId=null;}
+  }catch(cause){importError={entityId,message:importFailure(cause)};}finally{imports=endImport(imports,entityId);}
  }
  // An environment and a prop take their model from the same scene library (prop import R8).
  function setSceneModel(entityId:string,assetId:string|null){
@@ -163,12 +164,12 @@ import { createEditorMemory } from './blueprints/editor-memory';
   return model.read().scene?.entities.some(entity=>entity.id===entityId&&entity.kind==='mesh')?model.setMeshModel(entityId,assetId,revision):model.setEnvironmentModel(entityId,assetId,revision);
  }
  async function chooseScene(entityId:string){
-  if(importingId||!model||!view.scene)return;importingId=entityId;importError=null;
+  if(!canStartImport(imports,entityId)||!model||!view.scene)return;imports=beginImport(imports,entityId);importError=null;
   try{
    const result=await invoke<{record:AssetRecord;name:string}|null>('import_scene');if(!result)return;
    const record=AssetRecordSchema.parse(result.record);assets=[...assets.filter(asset=>asset.id!==record.id),record];
    await setSceneModel(entityId,record.id);
-  }catch(cause){importError={entityId,message:importFailure(cause,'Could not import model')};}finally{importingId=null;}
+  }catch(cause){importError={entityId,message:importFailure(cause,'Could not import model')};}finally{imports=endImport(imports,entityId);}
  }
  // A screen shows the image; a camera takes it as its lens dirt (B37 R27). The effects are read at the time of the change.
  function setImage(entityId:string,assetId:string){
@@ -177,15 +178,15 @@ import { createEditorMemory } from './blueprints/editor-memory';
  }
  // The returned record goes only to the screen or the camera that asked for it (B28 R19, B37 R27).
  async function chooseImage(entityId:string){
-  if(importingId||!model||!view.scene)return;importingId=entityId;importError=null;
+  if(!canStartImport(imports,entityId)||!model||!view.scene)return;imports=beginImport(imports,entityId);importError=null;
   try{
    const result=await invoke<{record:AssetRecord;name:string}|null>('import_image');if(!result)return;
    const record=AssetRecordSchema.parse(result.record);assets=[...assets.filter(asset=>asset.id!==record.id),record];
    await setImage(entityId,record.id);
-  }catch(cause){importError={entityId,message:importFailure(cause,'Could not import image')};}finally{importingId=null;}
+  }catch(cause){importError={entityId,message:importFailure(cause,'Could not import image')};}finally{imports=endImport(imports,entityId);}
  }
  async function chooseHdr(entityId:string){
-  if(importingId||!model||!view.scene)return;importingId=entityId;importError=null;
+  if(!canStartImport(imports,entityId)||!model||!view.scene)return;imports=beginImport(imports,entityId);importError=null;
   const entity=model.read().scene?.entities.find(item=>item.id===entityId);
   const skyKind=entity?.kind==='camera'?entity.sky?.kind:undefined;
   try{
@@ -194,25 +195,25 @@ import { createEditorMemory } from './blueprints/editor-memory';
    const result=await invoke<{record:AssetRecord;name:string}|null>(isHdr?'import_hdr':'import_image');if(!result)return;
    const record=AssetRecordSchema.parse(result.record);assets=[...assets.filter(asset=>asset.id!==record.id),record];
    if(entity?.kind==='camera'&&skyKind)await model.setCameraSky(entityId,{...entity.sky??{kind:skyKind},kind:skyKind,assetId:record.id},model.read().scene?.revision);
-  }catch(cause){importError={entityId,message:importFailure(cause,`Could not import ${skyKind==='hdr'?'HDR':'image'}`)};}finally{importingId=null;}
+  }catch(cause){importError={entityId,message:importFailure(cause,`Could not import ${skyKind==='hdr'?'HDR':'image'}`)};}finally{imports=endImport(imports,entityId);}
  }
  async function chooseVideo(entityId:string){
-  if(importingId||!model||!view.scene)return;importingId=entityId;importError=null;
+  if(!canStartImport(imports,entityId)||!model||!view.scene)return;imports=beginImport(imports,entityId);importError=null;
   try{
    const result=await invoke<{record:AssetRecord;name:string}|null>('import_video');if(!result)return;
    const record=AssetRecordSchema.parse(result.record);assets=[...assets.filter(asset=>asset.id!==record.id),record];
    const entity=model.read().scene?.entities.find(item=>item.id===entityId);
    if(entity)await model.setScreenVideo(entityId,{...screenVideo(entity),assetId:record.id},model.read().scene?.revision);
-  }catch(cause){importError={entityId,message:importFailure(cause,'Could not import video')};}finally{importingId=null;}
+  }catch(cause){importError={entityId,message:importFailure(cause,'Could not import video')};}finally{imports=endImport(imports,entityId);}
  }
  async function chooseAnimation(entityId:string){
-  if(importingId||!model||!view.scene)return;importingId=entityId;importError=null;
+  if(!canStartImport(imports,entityId)||!model||!view.scene)return;imports=beginImport(imports,entityId);importError=null;
   try{
    const result=await invoke<{record:AssetRecord;name:string}|null>('import_animation');if(!result)return;
    const record=AssetRecordSchema.parse(result.record);assets=[...assets.filter(asset=>asset.id!==record.id),record];
    const entity=model.read().scene?.entities.find(item=>item.id===entityId);
    if(entity?.kind==='avatar')await model.setAvatarIdle(entityId,{kind:'clip',enabled:entity.idleAnimation?.enabled??true,assetId:record.id},model.read().scene?.revision);
-  }catch(cause){importError={entityId,message:importFailure(cause,'Could not import animation')};}finally{importingId=null;}
+  }catch(cause){importError={entityId,message:importFailure(cause,'Could not import animation')};}finally{imports=endImport(imports,entityId);}
  }
  let hostSourcePending=false;
  async function takePoses(now:number){
@@ -412,14 +413,14 @@ import { createEditorMemory } from './blueprints/editor-memory';
  <div class="editor-content">
   <div class="show-toolbar"><input aria-label="Show name" maxlength="128" bind:value={showName} disabled={!canEdit||showBusy}/><div class="spacer"></div><span class={['session-mark', sessionState]} role="status" title={sessionLabel}>{sessionState==='error'?sessionLabel:''}</span><Button variant="ghost" tooltip="Open show" tooltipPlacement="bottom-end" disabled={!canEdit||!available||showBusy||view.pending||guideFor!==null} onclick={openShow}><FolderOpen size={16}/></Button><Button variant="ghost" tooltip="Save show (⇧ Save As)" tooltipPlacement="bottom-end" disabled={!canEdit||!available||showBusy||view.pending} onclick={(event:MouseEvent)=>{void saveShow(event.shiftKey);}}><Save size={16}/></Button></div>
   <div bind:this={shell} class="editor-body">
-   {#if panel==='assets'}<div class="assets-column" style:width="{width}px" in:panelIn out:panelOut>{#if model}<Hierarchy {model} {view} onselect={select} ontool={setTool} disabled={!canEdit||!available||importing||livePending||fieldPending} onadd={add} loading={new Set(loads.filter(load=>load.stage!=='failed').map(load=>load.entityId))} ontrackingtoggle={toggleTracking}/>{/if}<div class="asset-list-footer">{view.scene?.entities.length??0} assets</div></div>
+   {#if panel==='assets'}<div class="assets-column" style:width="{width}px" in:panelIn out:panelOut>{#if model}<Hierarchy {model} {view} onselect={select} ontool={setTool} disabled={!canEdit||!available||livePending||fieldPending} onadd={add} loading={new Set(loads.filter(load=>load.stage!=='failed').map(load=>load.entityId))} ontrackingtoggle={toggleTracking}/>{/if}<div class="asset-list-footer">{view.scene?.entities.length??0} assets</div></div>
     <ResizeHandle value={width} min={160} max={maxWidth} onchange={value=>{width=value;}}/>
    {/if}
    <!-- The pane stays mounted on every tab, so the renderer and its loaded assets stay (R5). -->
-   <ScenePane bind:canvas bind:webBack bind:webFront bind:counterHost bind:monitorHost hidden={panel!=='assets'} {tool} {canEdit} {available} pending={view.pending} selectedName={selected?.name??''} selectedEditable={!!selected&&selected.kind!=='tracking'} {previewOn} {perfVisible} {loads} {names} ontool={setTool} onpreviewtoggle={()=>{previewOn=!previewOn;}} onperftoggle={togglePerf} ondismissload={id=>session?.dismissLoad(id)}>{#if startOpen}<StartScreen {recent} {templates} disabled={!canEdit||!available||showBusy||view.pending||importing} onaddcharacter={()=>{void addCharacter();}} onopen={()=>{void openShow();}} ontemplate={id=>{void openTemplate(id);}} onrecent={index=>{void openRecent(index);}} onclose={()=>{startEnded=true;}}/>{/if}</ScenePane>
+   <ScenePane bind:canvas bind:webBack bind:webFront bind:counterHost bind:monitorHost hidden={panel!=='assets'} {tool} {canEdit} {available} pending={view.pending} selectedName={selected?.name??''} selectedEditable={!!selected&&selected.kind!=='tracking'} {previewOn} {perfVisible} {loads} {names} ontool={setTool} onpreviewtoggle={()=>{previewOn=!previewOn;}} onperftoggle={togglePerf} ondismissload={id=>session?.dismissLoad(id)}>{#if startOpen}<StartScreen {recent} {templates} disabled={!canEdit||!available||showBusy||view.pending} onaddcharacter={()=>{void addCharacter();}} onopen={()=>{void openShow();}} ontemplate={id=>{void openTemplate(id);}} onrecent={index=>{void openRecent(index);}} onclose={()=>{startEnded=true;}}/>{/if}</ScenePane>
    <!-- The guide stays mounted while another rail panel shows, so a panel switch keeps the run (R14a). -->
    {#if model&&api&&guideFor}<div class="properties-column" hidden={panel!=='assets'}><TrackingGuide avatarId={guideFor} {model} {view} {api} {sync} {assets} localAddresses={status?.localAddresses??[]} trackingStatus={status?.trackingStatus??[]} {devices} faceKit={canEdit?faceKitCommands:null} isMac={isMac(currentPlatform())} disabled={!canEdit||!available} onclose={()=>{guideFor=null;}}/></div>{/if}
-   {#if panel==='assets'}{#if model&&!(api&&guideFor)}<div class="properties-column" in:panelIn out:panelOut><Inspector onguide={id=>{guideFor=id;}} {model} {view} onlivefield={request=>{liveField?.offer(request);}} onlivefieldend={()=>liveField?.end()} {assets} {loads} {modelInfo} {importingId} {importError} onchoosemodel={chooseModel} onchoosescene={chooseScene} onchooseimage={chooseImage} onchoosehdr={chooseHdr} onchoosevideo={chooseVideo} {playback} onpickimage={(id,assetId)=>{void model?.setScreenImage(id,assetId,model.read().scene?.revision);}} onpickscene={(id,assetId)=>{void setSceneModel(id,assetId);}} onrenderenvironment={(id,value,revision)=>model?.setCameraRenderEnvironment(id,value,revision)??Promise.resolve(undefined)} {expressionApi} onexpressionsettings={(id,name,settings,revision)=>model?.setAvatarExpression(id,name,settings,revision)??Promise.resolve(undefined)} onnavigation={(id,navigation,revision)=>model?.setCameraNavigation(id,navigation,revision)??Promise.resolve(undefined)} onscreenshot={id=>model?.cameraScreenshot(id)??Promise.resolve(undefined)} onopenscreenshots={()=>invoke<void>('open_screenshots_folder')} {draft} {transformError} {livePending} onlivetransform={transformLive} oncanceltransform={()=>liveTransform?.cancel()} onfinishtransform={()=>liveTransform?.end()} disabled={!canEdit||!available||importing} {devices} trackingStatus={status?.trackingStatus??[]} localAddresses={status?.localAddresses??[]} vmcSenders={status?.vmcSenders??[]} captureCommands={canEdit?captureCommands:null} faceKit={canEdit?faceKitCommands:null} captureStatus={status} onlens={async(id,lens,revision)=>{await model?.setCameraLens(id,lens,revision);}} onavataridle={async(id,idle,revision)=>{await model?.setAvatarIdle(id,idle,revision);}} onavatartracking={async(id,tracking,revision)=>{await model?.setAvatarTracking(id,tracking,revision);}} ontrackingsmoothing={async(id,smoothing,revision)=>{await model?.setTrackingSmoothing(id,smoothing,revision);}} ontrackingmapping={async(id,mapping,revision)=>{await model?.setTrackingMapping(id,mapping,revision);}} ontrackingcalibrate={(id,revision)=>model?.calibrateTracking(id,revision)??Promise.resolve(undefined)} ontrackingcalibrationreset={(id,revision)=>model?.resetTrackingCalibration(id,revision)??Promise.resolve(undefined)} ontrackingconfig={configureTracking} ontrackingtoggle={toggleTracking} onchooseanimation={chooseAnimation}/></div>{/if}
+   {#if panel==='assets'}{#if model&&!(api&&guideFor)}<div class="properties-column" in:panelIn out:panelOut><Inspector onguide={id=>{guideFor=id;}} {model} {view} onlivefield={request=>{liveField?.offer(request);}} onlivefieldend={()=>liveField?.end()} {assets} {loads} {modelInfo} importingIds={imports.entities} {importError} onchoosemodel={chooseModel} onchoosescene={chooseScene} onchooseimage={chooseImage} onchoosehdr={chooseHdr} onchoosevideo={chooseVideo} {playback} onpickimage={(id,assetId)=>{void model?.setScreenImage(id,assetId,model.read().scene?.revision);}} onpickscene={(id,assetId)=>{void setSceneModel(id,assetId);}} onrenderenvironment={(id,value,revision)=>model?.setCameraRenderEnvironment(id,value,revision)??Promise.resolve(undefined)} {expressionApi} onexpressionsettings={(id,name,settings,revision)=>model?.setAvatarExpression(id,name,settings,revision)??Promise.resolve(undefined)} onnavigation={(id,navigation,revision)=>model?.setCameraNavigation(id,navigation,revision)??Promise.resolve(undefined)} onscreenshot={id=>model?.cameraScreenshot(id)??Promise.resolve(undefined)} onopenscreenshots={()=>invoke<void>('open_screenshots_folder')} {draft} {transformError} {livePending} onlivetransform={transformLive} oncanceltransform={()=>liveTransform?.cancel()} onfinishtransform={()=>liveTransform?.end()} disabled={!canEdit||!available} {devices} trackingStatus={status?.trackingStatus??[]} localAddresses={status?.localAddresses??[]} vmcSenders={status?.vmcSenders??[]} captureCommands={canEdit?captureCommands:null} faceKit={canEdit?faceKitCommands:null} captureStatus={status} onlens={async(id,lens,revision)=>{await model?.setCameraLens(id,lens,revision);}} onavataridle={async(id,idle,revision)=>{await model?.setAvatarIdle(id,idle,revision);}} onavatartracking={async(id,tracking,revision)=>{await model?.setAvatarTracking(id,tracking,revision);}} ontrackingsmoothing={async(id,smoothing,revision)=>{await model?.setTrackingSmoothing(id,smoothing,revision);}} ontrackingmapping={async(id,mapping,revision)=>{await model?.setTrackingMapping(id,mapping,revision);}} ontrackingcalibrate={(id,revision)=>model?.calibrateTracking(id,revision)??Promise.resolve(undefined)} ontrackingcalibrationreset={(id,revision)=>model?.resetTrackingCalibration(id,revision)??Promise.resolve(undefined)} ontrackingconfig={configureTracking} ontrackingtoggle={toggleTracking} onchooseanimation={chooseAnimation}/></div>{/if}
    {:else if panel==='output'}<section class="output-panel panel-swap" in:panelIn out:panelOut><div class="panel-heading"><h2>Output</h2><HelpButton topic="output"/></div>{#if model}<OutputControls {model} {view} {status} {outputUrl} disabled={!canEdit||!available||livePending||fieldPending}/>{/if}</section>
    {:else if panel==='blueprints'}<div class="panel-swap" in:panelIn out:panelOut>{#if sync}<BlueprintPanel {api} {sync} debug={debugFeed} {memory} {status} {assets} scene={view.scene} selectedEntityId={view.selectedId} disabled={!canEdit||!available||view.pending} onrun={()=>{void model?.load();}} arrival={linkArrival}/>{/if}</div>
    {:else if panel==='settings'}<div class="panel-swap" in:panelIn out:panelOut><SettingsPanel {api} youtube={status?.youtube} relayUrl={status?.relayUrl} disabled={!canEdit} onchange={youtube=>{if(status)status={...status,youtube};}}/></div>
