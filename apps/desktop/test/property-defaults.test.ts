@@ -29,13 +29,13 @@ it('takes a light default from its current type (R1)',()=>{
 it('lists the reset fields of each kind and light type, and none of R4 (R3, R4)',()=>{
  const ids=(kind:AddKind)=>resetFieldIds(add(kind));
  const base=['visible','position','rotation','scale'];
- expect(ids('camera')).toEqual([...base,'renderEnvironment','antiAliasing','toneMapping','exposure','brightness','contrast','vibrance','tint','bloomIntensity','bloomThreshold','bloomRadius','lensDirt','vignetting','nightVision','blur','pixelate','focalLengthMm','fStop','focusDistance','autofocus','sensorPreset','near','far','controlMode','sensitivity']);
+ expect(ids('camera')).toEqual([...base,'renderEnvironment','antiAliasing','toneMapping','exposure','brightness','contrast','vibrance','tint','bloomIntensity','bloomThreshold','bloomRadius','lensDirt','vignetting','nightVision','blur','pixelate','depthOfField','lensFlare','anamorphicFlare','filmGrain','focalLengthMm','fStop','focusDistance','autofocus','sensorPreset','near','far','controlMode','sensitivity']);
  expect(ids('directionalLight')).toEqual([...base,'color','intensity','affectCharacters','affectProps','affectEnvironment','shadow']);
  expect(ids('pointLight')).toEqual([...base,'color','intensity','range','volumetric','affectCharacters','affectProps','affectEnvironment','shadow']);
  expect(ids('spotLight')).toEqual([...base,'color','intensity','range','angleDegrees','penumbra','beam','volumetric','affectCharacters','affectProps','affectEnvironment','shadow']);
  expect(ids('ambientLight')).toEqual([...base,'color','intensity','affectCharacters','affectProps','affectEnvironment']);
  expect(ids('haze')).toEqual([...base,'density','smoke','intensity','drift']);
- expect(ids('environment')).toEqual([...base,'reflectionsIntensity']);
+ expect(ids('environment')).toEqual([...base,'reflectionsIntensity','allowLightsToAffectCharacters']);
  expect(ids('character')).toEqual([...base,'idleAnimation','rimStrength','rimWidth','rimTint','shadowStrength','environmentFill','bodyMovementIntensity','trackedParts']);
  const tracking=['smoothing','minCutoff','beta','derivativeCutoff','headIntensity','headOffsetX','headOffsetY','headOffsetZ','eyeIntensity','blendShapeSensitivity','linkedBlink'];
  expect(ids('vmc')).toEqual(['bindAddress','port','address',...tracking]);

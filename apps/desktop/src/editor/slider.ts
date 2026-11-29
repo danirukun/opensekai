@@ -78,5 +78,7 @@ export const SLIDERS={
  anamorphicFlareIntensity:{min:0,max:1,step:0.01,curve:'linear'},
  anamorphicFlareSpread:{min:0,max:1,step:0.01,curve:'linear'},
  filmGrainIntensity:{min:0,max:1,step:0.01,curve:'linear'},
+ skyIntensity:{min:0,max:2,step:0.01,curve:'linear'},
+ skyBlurriness:{min:0,max:1,step:0.01,curve:'linear'},
 } as const satisfies Record<string,SliderRange>;
 export const lightIntensitySlider=(type:LightSettings['type']):SliderRange=>({min:0,max:1000,step:0.01,curve:'cubic',sliderMax:type==='directional'?10:type==='ambient'?2:100});

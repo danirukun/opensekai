@@ -894,6 +894,7 @@ mod command_boundary_tests {
             "allow-import-scene",
             "allow-import-image",
             "allow-import-video",
+            "allow-import-hdr",
             "allow-capture-source-list",
             "allow-capture-source-allow",
             "allow-open-capture-settings",

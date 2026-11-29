@@ -67,6 +67,8 @@ export function cameraOptions(entities:readonly SceneEntity[]){return entities.f
 
 export const toneMappingOptions=[{value:'none',label:'None'},{value:'aces',label:'ACES'},{value:'neutral',label:'Neutral'}];
 export const antiAliasingOptions=[{value:'none',label:'None'},{value:'fxaa',label:'FXAA'}];
+// The first color of a camera sky set to Color (ENV-02). It is scene data, not a theme color.
+export const DEFAULT_SKY_COLOR='#87ceeb';
 export const qualityOptions=[{value:'production_v1',label:'Production'},{value:'performance_v1',label:'Performance'},{value:'preview_v1',label:'Preview'}];
 // A rejected change leaves the scene value as it was, so Svelte does not reset the box; put the scene value back.
 export function settleCheckbox(box:{checked:boolean},reply:Reply<unknown>|undefined,current:boolean|undefined):void {if(!reply?.ok&&current!==undefined)box.checked=current;}
