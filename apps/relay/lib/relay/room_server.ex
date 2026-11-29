@@ -1,6 +1,7 @@
 defmodule Relay.RoomServer do
   @moduledoc false
-  use GenServer
+  # A room that its host closed stays closed. A room that stopped with an error starts again.
+  use GenServer, restart: :transient
 
   alias Relay.Fanout
 
@@ -111,6 +112,21 @@ defmodule Relay.RoomServer do
     call(room_id, {:get_avatar, host_secret})
   end
 
+  # A guest leaves the room, or takes back a join request. The wait secret names the guest.
+  def leave(room_id, participant_id, wait_secret) do
+    call(room_id, {:leave, participant_id, wait_secret})
+  end
+
+  # The host removes a guest, or refuses a join request.
+  def remove(room_id, host_secret, participant_id) do
+    call(room_id, {:remove, host_secret, participant_id})
+  end
+
+  # The host closes the room. The room process stops, and its code, keys, and avatar go with it.
+  def close(room_id, host_secret) do
+    call(room_id, {:close, host_secret})
+  end
+
   def via(id), do: {:via, Registry, {Relay.Registry, id}}
 
   @impl true
@@ -186,7 +202,42 @@ defmodule Relay.RoomServer do
           end
         end)
 
-      {:reply, {:ok, %{"knocks" => knocks}}, state}
+      # The guests in the room, so that the host sees when a guest left.
+      guests =
+        for {id, %{role: :guest, status: :approved}} <- state.participants, do: id
+
+      {:reply, {:ok, %{"knocks" => knocks, "guests" => guests}}, state}
+    end
+  end
+
+  def handle_call({:leave, participant_id, wait_secret}, _from, state) do
+    case state.participants do
+      %{^participant_id => %{role: :guest, wait_secret: ^wait_secret}} ->
+        {:reply, {:ok, %{"left" => true}}, drop_participant(state, participant_id)}
+
+      _ ->
+        {:reply, {:error, :forbidden}, state}
+    end
+  end
+
+  def handle_call({:remove, host_secret, participant_id}, _from, state) do
+    cond do
+      host_secret != state.host_secret ->
+        {:reply, {:error, :forbidden}, state}
+
+      match?(%{role: :guest}, state.participants[participant_id]) ->
+        {:reply, {:ok, %{"removed" => true}}, drop_participant(state, participant_id)}
+
+      true ->
+        {:reply, {:error, :not_found}, state}
+    end
+  end
+
+  def handle_call({:close, host_secret}, _from, state) do
+    if host_secret == state.host_secret do
+      {:stop, :normal, {:ok, %{"closed" => true}}, state}
+    else
+      {:reply, {:error, :forbidden}, state}
     end
   end
 
@@ -336,6 +387,11 @@ defmodule Relay.RoomServer do
 
   def handle_info({:ex_webrtc, _pc, _message}, state), do: {:noreply, state}
 
+  @impl true
+  def terminate(_reason, state) do
+    Enum.each(state.pcs, fn {_id, pc} -> close_pc(pc) end)
+  end
+
   defp call(room_id, message) do
     case Registry.lookup(Relay.Registry, room_id) do
       [{_pid, _}] -> GenServer.call(via(room_id), message, 15_000)
@@ -348,6 +404,26 @@ defmodule Relay.RoomServer do
   end
 
   defp find_by_secret(_state, _secret), do: nil
+
+  # The participant, its pose connection, and its channel leave the room.
+  defp drop_participant(state, id) do
+    close_pc(state.pcs[id])
+
+    %{
+      state
+      | participants: Map.delete(state.participants, id),
+        pcs: Map.delete(state.pcs, id),
+        channel_refs: Map.reject(state.channel_refs, fn {_ref, owner} -> owner == id end)
+    }
+  end
+
+  defp close_pc(nil), do: :ok
+
+  defp close_pc(pc) do
+    ExWebRTC.PeerConnection.close(pc)
+  catch
+    :exit, _reason -> :ok
+  end
 
   defp proof_ok?(:code, _state), do: true
 

@@ -14,6 +14,9 @@ defmodule RelayWeb.Router do
     post "/rooms/:id/knocks", RoomController, :knocks
     post "/rooms/:id/approve", RoomController, :approve
     post "/rooms/:id/wait", RoomController, :wait
+    post "/rooms/:id/leave", RoomController, :leave
+    post "/rooms/:id/remove", RoomController, :remove
+    post "/rooms/:id/close", RoomController, :close
     post "/rooms/:id/wrap", RoomController, :wrap
     post "/rooms/:id/signal", RoomController, :signal
     post "/rooms/:id/livekit", RoomController, :livekit

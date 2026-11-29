@@ -100,6 +100,26 @@ defmodule RelayWeb.RoomController do
 
   def avatar_get(conn, _params), do: error(conn, 403, :forbidden)
 
+  def leave(conn, %{"id" => id, "participantId" => participant_id, "waitSecret" => wait_secret})
+      when is_binary(participant_id) and is_binary(wait_secret) do
+    reply(conn, Relay.RoomServer.leave(id, participant_id, wait_secret))
+  end
+
+  def leave(conn, _params), do: error(conn, 403, :forbidden)
+
+  def remove(conn, %{"id" => id, "hostSecret" => secret, "participantId" => participant_id})
+      when is_binary(participant_id) do
+    reply(conn, Relay.RoomServer.remove(id, secret, participant_id))
+  end
+
+  def remove(conn, _params), do: error(conn, 403, :forbidden)
+
+  def close(conn, %{"id" => id, "hostSecret" => secret}) do
+    reply(conn, Relay.RoomServer.close(id, secret))
+  end
+
+  def close(conn, _params), do: error(conn, 403, :forbidden)
+
   def runtime(conn, _params) do
     {runtime, _wall} = :erlang.statistics(:runtime)
     json(conn, %{"erlangRuntimeMs" => runtime})

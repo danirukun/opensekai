@@ -153,6 +153,57 @@ defmodule RelayWeb.RoomControllerTest do
     assert knocked["roomId"] == first["roomId"]
   end
 
+  test "a guest leaves, the host removes a guest, and the host refuses a request" do
+    conn = build_conn()
+    created = post_json(conn, "/api/rooms", %{"name" => "host"})
+    room = "/api/rooms/#{created["roomId"]}"
+    host = %{"hostSecret" => created["hostSecret"]}
+    join = fn name -> post_json(conn, "#{room}/knock", %{"name" => name, "linkSecret" => created["linkSecret"]}) end
+    accept = fn guest -> post_json(conn, "#{room}/approve", Map.put(host, "participantId", guest["participantId"])) end
+    wait = fn guest -> post_json(conn, "#{room}/wait", Map.take(guest, ["participantId", "waitSecret"])) end
+
+    aki = join.("Aki")
+    xiu = join.("Xiu")
+    mio = join.("Mio")
+    assert accept.(aki)["participantSecret"]
+    assert accept.(xiu)["participantSecret"]
+
+    listed = post_json(conn, "#{room}/knocks", host)
+    assert Enum.sort(listed["guests"]) == Enum.sort([aki["participantId"], xiu["participantId"]])
+    assert Enum.map(listed["knocks"], & &1["participantId"]) == [mio["participantId"]]
+
+    # A guest needs its own wait secret to leave.
+    assert post_json(conn, "#{room}/leave", %{"participantId" => aki["participantId"], "waitSecret" => xiu["waitSecret"]}).status == 403
+    assert post_json(conn, "#{room}/leave", Map.take(aki, ["participantId", "waitSecret"]))["left"] == true
+    assert wait.(aki).status == 403
+
+    # Only the host removes a guest or refuses a request, and the host does not remove itself.
+    assert post_json(conn, "#{room}/remove", %{"hostSecret" => "wrong", "participantId" => xiu["participantId"]}).status == 403
+    assert post_json(conn, "#{room}/remove", Map.put(host, "participantId", created["participantId"])).status == 404
+    assert post_json(conn, "#{room}/remove", Map.put(host, "participantId", xiu["participantId"]))["removed"] == true
+    assert post_json(conn, "#{room}/remove", Map.put(host, "participantId", mio["participantId"]))["removed"] == true
+    assert wait.(xiu).status == 403
+    assert wait.(mio).status == 403
+
+    assert post_json(conn, "#{room}/knocks", host) == %{"knocks" => [], "guests" => []}
+  end
+
+  test "the host closes the room, and the room and its code are gone" do
+    conn = build_conn()
+    created = post_json(conn, "/api/rooms", %{"name" => "host", "roomCode" => "CL0S"})
+    room = "/api/rooms/#{created["roomId"]}"
+    guest = post_json(conn, "#{room}/knock", %{"name" => "guest", "linkSecret" => created["linkSecret"]})
+
+    assert post_json(conn, "#{room}/close", %{"hostSecret" => "wrong"}).status == 403
+    assert post_json(conn, "#{room}/close", %{"hostSecret" => created["hostSecret"]})["closed"] == true
+
+    assert post_json(conn, "#{room}/wait", Map.take(guest, ["participantId", "waitSecret"])).status == 404
+    assert post_json(conn, "/api/rooms/code/CL0S/knock", %{"name" => "guest"}).status == 404
+    # The supervisor does not start the closed room again.
+    Process.sleep(50)
+    assert post_json(conn, "#{room}/knocks", %{"hostSecret" => created["hostSecret"]}).status == 404
+  end
+
   defp post_json(conn, path, body) do
     conn =
       conn
