@@ -1,9 +1,9 @@
 # 0001. Multiplayer collab: relay, transport and trust model
 
-Status: Proposed (owner decisions below locked 2026-11-22; the transport choice waits for the spike)
+Status: Proposed (owner decisions below locked 2026-11-22; partial spike results recorded 2026-11-28; the transport choice waits for the owner and the open spike items)
 Date: 2026-11-22
 Owner: danirukun
-Related: [#219](https://github.com/danirukun/opensekai/issues/219) VRM protection, [#190](https://github.com/danirukun/opensekai/issues/190) / [#308](https://github.com/danirukun/opensekai/issues/308) deep links, [#67](https://github.com/danirukun/opensekai/issues/67) VMC sender, [#18](https://github.com/danirukun/opensekai/issues/18) / [#19](https://github.com/danirukun/opensekai/issues/19) VMC / iFacialMocap receive, [#16](https://github.com/danirukun/opensekai/issues/16) CHR-10 multiple characters, [#134](https://github.com/danirukun/opensekai/issues/134) stale source, [#135](https://github.com/danirukun/opensekai/issues/135) per-source smoothing, [#340](https://github.com/danirukun/opensekai/issues/340) 5-minute first run. Figma: [Flows · Draft – multiplayer](https://www.figma.com/board/9cW3tyqSn8CDBIsSlMiPcb/OpenSekai-Flows?node-id=68-700), [UI · Draft – multiplayer UI (low-fi)](https://www.figma.com/design/WSkWz6AUxzNxbweU4Tjmkz/OpenSekai-UI?node-id=109-10). Long-form research: the multiplayer epic draft (to be linked later). Collab spec in docs/superpowers/specs/ to follow.
+Related: [#365](https://github.com/danirukun/opensekai/issues/365) transport spike, [#368](https://github.com/danirukun/opensekai/pull/368) spike results, [#219](https://github.com/danirukun/opensekai/issues/219) VRM protection, [#190](https://github.com/danirukun/opensekai/issues/190) / [#308](https://github.com/danirukun/opensekai/issues/308) deep links, [#67](https://github.com/danirukun/opensekai/issues/67) VMC sender, [#18](https://github.com/danirukun/opensekai/issues/18) / [#19](https://github.com/danirukun/opensekai/issues/19) VMC / iFacialMocap receive, [#16](https://github.com/danirukun/opensekai/issues/16) CHR-10 multiple characters, [#134](https://github.com/danirukun/opensekai/issues/134) stale source, [#135](https://github.com/danirukun/opensekai/issues/135) per-source smoothing, [#340](https://github.com/danirukun/opensekai/issues/340) 5-minute first run. Figma: [Flows · Draft – multiplayer](https://www.figma.com/board/9cW3tyqSn8CDBIsSlMiPcb/OpenSekai-Flows?node-id=68-700), [UI · Draft – multiplayer UI (low-fi)](https://www.figma.com/design/WSkWz6AUxzNxbweU4Tjmkz/OpenSekai-UI?node-id=109-10). Long-form research: the multiplayer epic draft (to be linked later). Collab spec in docs/superpowers/specs/ to follow.
 
 Requested by danirukun.
 
@@ -183,7 +183,8 @@ What the docs say (Nov 2026):
 
 - **UDP needs a dedicated IPv4** ($2/month; no UDP over shared IPv4 or public IPv6) and the app must bind UDP to **`fly-global-services`** on the **same port** as the public one (Fly rewrites IPs, not ports). TCP (Phoenix, signalling) binds to `0.0.0.0` as usual.
 - **ICE candidates:** restrict `ex_ice` gathering to the `fly-global-services` address with `ice_ip_filter`, and advertise the **dedicated public IPv4** with `host_to_srflx_ip_mapper` (meant for 1:1 NAT), so clients get a candidate they can reach. No STUN needed on the server.
-- **Ports:** `ex_webrtc` binds one UDP port per PeerConnection from `ice_port_range` (no single-port mux; ICE-lite server mode isn't documented). Declare a UDP range in `fly.toml` (for example `start_port = 50000, end_port = 50999`, with internal = external ports). **Risk:** a Fly community report (Sep 2026) says a UDP service declared as a port range never received packets; the spike tests a range first and falls back to listing individual ports.
+- **Ports:** `ex_webrtc` binds one UDP port per PeerConnection from `ice_port_range` (no single-port mux; ICE-lite server mode isn't documented). Declare a UDP range in `fly.toml` (for example `start_port = 50000, end_port = 50999`, with internal = external ports). **Risk:** a Fly community report (Sep 2026) says a UDP service declared as a port range never received packets; the spike tests a range first and falls back to listing individual ports. **Spike result (2026-11-28):** the range service did not deliver UDP. One UDP service per port (50000–50099) delivered, and ICE succeeded through it. The port count sets the PeerConnection limit of one Machine, so a room-count target needs a matching number of service entries.
+- **Name resolution:** `<app>.fly.dev` had no address record with only the dedicated IPv4. A shared IPv4 made it resolve.
 - **No per-flow UDP load balancing:** one Machine per region receives all UDP for that IP. So **one relay Machine per region**, which matches "all of a room on one node". Signalling still uses Phoenix Channels over the shared/anycast HTTP path with **`fly-replay`** to the room's Machine; UDP has no replay, so multi-region later needs one app (and IPv4) per region, with the room's region chosen at creation.
 - **MTU:** WireGuard and the UDP proxy take ~72 B; SCTP messages of ~460 B are far below any limit.
 - **Deploys:** UDP associations die on restart; clients re-join (with one approval) and the jitter buffer holds, then idles.
@@ -193,6 +194,17 @@ What the docs say (Nov 2026):
 2. **WebTransport sidecar second:** only if (1) shows ICE failing where UDP 443 works, or the port range can't be routed.
 3. **Plan B** if Fly UDP fails (decided): switch the room's transport adapter to `CloudflareRealtime`; Phoenix stays on Fly. A pure-Elixir relay on a plain VM stays possible later through the same adapter.
 4. **LiveKit server (explore, not chosen).** Self-host the Go SFU. Phoenix issues a token only after host approval. The Rust host sends poses as lossy data (`reliable: false`). Measure the same numbers as (1), and check that a lost packet does not delay the next one. Also run the `livekit` crate on macOS and Windows. Do not switch the primary path unless those numbers are better. Leave TURN off. Do not use LiveKit Cloud in this spike.
+
+### Spike results (partial, 2026-11-28)
+
+The runbook is [the transport spike runbook](../spikes/2026-11-28-multiplayer-transport.md). It has all values and the run conditions. This section records the results that affect this decision. It does not select the transport.
+
+- **ICE on Fly `ams`:** 15 of 15 sessions succeeded with no TURN: 3 from a Linux cloud VM, 6 from macOS, and 6 from Windows. The macOS and Windows clients were behind a home NAT in Vienna. Windows ran in a VM on the macOS host, bridged on the same home network.
+- **Latency, EU home path:** each session put all 4 participants on one machine. Thus `p95Ms` is guest to `ams` to host on one clock, the two network legs of "added latency" above. From Vienna, p95 was 112–119 ms at 60 Hz and at 30 Hz, on macOS and on Windows. ICMP on that path had p50 29–30 ms and p95 102–103 ms, so most of the tail was the home Wi-Fi and the path. These numbers do not include the playout buffer or the render frame. Loss was 0 in all Fly sessions. Setup was 244–346 ms from Vienna and about 623 ms from the Linux VM.
+- **Deploy:** after a redeploy of the same image, the dedicated IPv4 did not change and ICE succeeded again.
+- **Relay CPU:** one room used about 16–26% of one shared Fly CPU (BEAM runtime over the session wall clock). CPU per 100 rooms is not measured.
+- **LiveKit (loopback only):** on Linux and on macOS, LiveKit 1.13.11 had 0–0.28% loss and p95 1.5–9.3 ms on loopback. The `ex_webrtc` loopback on macOS had 0 loss and p95 3.8–15.8 ms. Loopback numbers do not compare the two servers on a real path. LiveKit on Fly is not measured.
+- **Not measured yet:** NA and JP home paths, CPU per 100 rooms, the freeze target at 1% loss and 30 ms jitter (no netem on the test hosts), Windows on separate hardware, LiveKit on Fly.
 
 ## Consequences
 
@@ -213,6 +225,8 @@ What the docs say (Nov 2026):
 - The adapter layer is a small extra abstraction and must be kept honest: one shared conformance test suite (connect, send/receive at 60 and 30 Hz, loss handling, kick, close) runs against every implementation.
 - Plan B puts the mocap stream on a second vendor (Cloudflare). Poses stay E2E encrypted, so Cloudflare only forwards ciphertext.
 - A LiveKit selection would add a Go server and the `livekit` Rust crate beside the Elixir room. Select it only when the spike beats `ex_webrtc`.
+- **The `str0m` client needs its OpenSSL backend.** With the default `dimpl` backend, `str0m` 0.25.0 does not finish DTLS against `ex_dtls` 0.18.0 (spike result). The desktop host must then link OpenSSL on macOS and on Windows and ship it with the app. On Windows the spike used the ShiningLight OpenSSL 4.1.0 ARM64 libraries.
+- **`str0m` with OpenSSL and the `livekit` crate cannot share one macOS binary.** The prebuilt libwebrtc has BoringSSL, and in the linked binary the OpenSSL symbols resolve to BoringSSL. The `str0m` DTLS init then fails (panic, or SIGSEGV when the binary links with `-ObjC`, which libwebrtc needs on macOS). If LiveKit becomes an adapter beside `str0m` in the desktop host, this clash must be solved first.
 
 ### Follow-up work this ADR implies
 - `ARCHITECTURE.md`: new process boundary (collab client in the Rust host; `apps/relay` with `ex_webrtc`; the transport adapter).
