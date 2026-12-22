@@ -19,6 +19,10 @@ R12. MCP `blueprint_import` accepts `{ sceneId, template: 'face-only-body-motion
 R13. The tracking guide creates the template graph after a successful connect when the plan gives the character a face source and no body source, the show has fewer than 8 graphs, and no graph named "Face-Only Body Motion" targets the character. Cancel removes the graph that the guide created.
 R14. `docs/warudo-parity.md` records only the verified subset. TRK-06 stays unchecked.
 
+R15. The Blueprint panel has a **Character** control for the selected graph when the nodes of the graph name exactly one character of the scene and the scene has two or more characters. The control lists the characters of the scene and shows the character of the graph. A graph whose nodes name no character, or more than one character, has no control.
+
+R16. A change of **Character** points the graph at the new character: each node setting that names the old character (a Character field, or a field that takes any asset) names the new one. The wires, the variables, and the other settings do not change. The change is one edit of the graph for each 64 nodes, so one undo step takes it back for a graph of the template. With **Duplicate blueprint**, one character can have its own copy of a graph.
+
 ## E — Entities
 
 - `TrackingSample.headPosition?`, `AvatarPose.headPosition?`, `TrackingCalibration.headPosition?`; Rust mirrors.

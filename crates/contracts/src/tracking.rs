@@ -46,6 +46,13 @@ pub enum TrackingConfig {
         #[serde(rename = "deviceId")]
         device_id: String,
     },
+    Remote {
+        enabled: bool,
+        #[serde(rename = "participantId")]
+        participant_id: String,
+        #[serde(rename = "offsetMs")]
+        offset_ms: u16,
+    },
 }
 /// Which VMC bone positions the composer keeps. A missing rule means `All`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,7 +65,12 @@ pub enum VmcPositionRule {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum AvatarIdle {
-    Builtin { enabled: bool },
+    #[serde(rename_all = "camelCase")]
+    Builtin {
+        enabled: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pose: Option<OverlayPoseId>,
+    },
     #[serde(rename_all = "camelCase")]
     Clip { enabled: bool, asset_id: Id },
 }
@@ -419,6 +431,16 @@ impl Validate for TrackingConfig {
             Self::FaceKit { device_id, .. } => require(
                 device_id.encode_utf16().count() <= 512,
                 "invalid facekit config",
+            )?,
+            Self::Remote {
+                participant_id,
+                offset_ms,
+                ..
+            } => require(
+                participant_id.encode_utf16().count() <= 64
+                    && *offset_ms <= 2000
+                    && offset_ms % 100 == 0,
+                "invalid remote config",
             )?,
         }
         Ok(())

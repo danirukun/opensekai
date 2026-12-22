@@ -17,6 +17,12 @@ interface Pending { batchId: Id; ops: BlueprintOp[]; sent: boolean; revision?: n
 const isMove = (ops: BlueprintOp[]) => ops.length === 1 && ops[0]!.kind === 'moveNode';
 const sameMove = (a: BlueprintOp[], b: BlueprintOp[]) => isMove(a) && isMove(b) && a[0]!.kind === 'moveNode' && b[0]!.kind === 'moveNode' && a[0].graphId === b[0].graphId && a[0].nodeId === b[0].nodeId;
 
+const sameErrors = (a: readonly BlueprintStatus[], b: readonly BlueprintStatus[]) =>
+ a === b || (a.length === b.length && a.every((item, i) => {
+  const other = b[i]!;
+  return item.graphId === other.graphId && item.kind === other.kind && item.error.code === other.error.code && item.error.message === other.error.message && item.error.ids.length === other.error.ids.length && item.error.ids.every((id, j) => id === other.error.ids[j]);
+ }));
+
 export function createBlueprintSync(api: Pick<AppApi, 'blueprintEdit' | 'blueprintInspect'>, clientId: Id = crypto.randomUUID()): BlueprintSync {
  let confirmed: BlueprintGraph[] = [], view: BlueprintGraph[] = [], revision = 0, pending: Pending[] = [];
  let errors: BlueprintStatus[] = [], issue: SyncIssue = null;
@@ -34,28 +40,33 @@ export function createBlueprintSync(api: Pick<AppApi, 'blueprintEdit' | 'bluepri
   });
   show(next);
  };
- const adopt = async (reply: BlueprintInspect): Promise<void> => {
+ const adopt = async (reply: BlueprintInspect, notifyIfUnchanged = false): Promise<void> => {
   if (reply.revision < revision) return;
-  if (reply.kind === 'snapshot') confirmed = reply.blueprints;
+  let changed = false;
+  if (reply.kind === 'snapshot') { confirmed = reply.blueprints; changed = true; }
   else {
    if (reply.batches.length > 0 && reply.batches[0]!.revision !== revision + 1) return fetch();
    for (const batch of reply.batches) {
     const r = applyBlueprintOps(confirmed, batch.ops);
     if (!r.ok) return fetch();
     confirmed = r.data;
+    changed = true;
     if (batch.clientId === clientId) pending = pending.filter(p => p.batchId !== batch.batchId);
    }
   }
+  const errorsChanged = !sameErrors(errors, reply.errors);
+  const previousPending = pending.length;
   revision = reply.revision; errors = reply.errors;
   pending = pending.filter(p => p.revision === undefined || p.revision > revision);
-  rebuild();
+  if (changed || errorsChanged || notifyIfUnchanged || pending.length !== previousPending) rebuild();
  };
  const fetch = async (sinceRevision?: number): Promise<void> => {
   try {
    const reply = await api.blueprintInspect(sinceRevision === undefined ? {} : { sinceRevision });
    if (!reply.ok) { issue = { kind: 'unavailable' }; return; }
-   if (issue?.kind === 'unavailable' && !pending.some(p => !p.sent)) issue = null;
-   await adopt(reply.data);
+   const recovered = issue?.kind === 'unavailable' && !pending.some(p => !p.sent);
+   if (recovered) issue = null;
+   await adopt(reply.data, recovered);
   } catch { issue = { kind: 'unavailable' }; }
  };
  // Inspect calls run one at a time, so a late reply cannot overtake a newer one. A queued pull reads the revision when it starts.

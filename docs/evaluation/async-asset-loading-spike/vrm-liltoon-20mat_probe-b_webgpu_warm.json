@@ -1,0 +1,67 @@
+{
+  "track": "probe-b",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:15:51.109Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "warm",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "avatar_1b39ee4f1a9275de0f9ef9e7c4be661ff6a89de7c4dda6f2352c9b4eec101985",
+    "name": "RORO_vrm_arkit_02",
+    "kind": "avatar",
+    "bytes": 27781712,
+    "meshCount": 21,
+    "materialCount": 38,
+    "shaderProfile": "liltoon"
+  },
+  "totalMs": 1653,
+  "stalls": {
+    "maxRafGapMs": 18,
+    "p95RafGapMs": 17,
+    "rafGapsOver50Ms": 0,
+    "rafGapsOver100Ms": 0,
+    "maxBlockMs": 0,
+    "blocksOver50Ms": 0,
+    "blocksOver100Ms": 0,
+    "longBlocks": [],
+    "stages": {
+      "prepare": {
+        "durationMs": 1653,
+        "maxBlockMs": 0
+      },
+      "workerFetch": {
+        "durationMs": 292,
+        "maxBlockMs": null
+      },
+      "workerParse": {
+        "durationMs": 623,
+        "maxBlockMs": null
+      },
+      "workerPrepare": {
+        "durationMs": 492,
+        "maxBlockMs": null
+      },
+      "workerInstall": {
+        "durationMs": 80,
+        "maxBlockMs": null
+      }
+    }
+  },
+  "workerStability": {
+    "webgpuInitOk": true,
+    "renderOk": true,
+    "resizeOk": true,
+    "disposeRecreateOk": true,
+    "webgl2FallbackOk": true,
+    "pipelineErrors": [],
+    "failureReason": null
+  },
+  "clickProbe": {
+    "clickCount": 13,
+    "lastClickLatencyMs": 0,
+    "maxClickLatencyMs": 17
+  }
+}

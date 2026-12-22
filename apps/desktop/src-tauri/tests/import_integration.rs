@@ -241,3 +241,68 @@ async fn imported_video_is_served_with_its_content_type_and_survives_restart() {
     assert_eq!(reloaded, records);
     restarted.shutdown().await.unwrap();
 }
+// Real authenticated HTTP boundary: the model of a guest goes only to a renderer, and no file holds it (guest rooms R49).
+#[tokio::test]
+async fn the_model_of_a_guest_is_served_only_to_a_renderer_and_has_no_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut json = include_bytes!("fixtures/minimal-vrm1.json").to_vec();
+    while !json.len().is_multiple_of(4) {
+        json.push(b' ');
+    }
+    let mut bytes = b"glTF".to_vec();
+    bytes.extend(2u32.to_le_bytes());
+    bytes.extend((20 + json.len() as u32).to_le_bytes());
+    bytes.extend((json.len() as u32).to_le_bytes());
+    bytes.extend(0x4e4f534au32.to_le_bytes());
+    bytes.extend(json);
+    let service = start_service(ServiceConfig {
+        output_root: dir.path().into(),
+        asset_manifest: Default::default(),
+        evidence_root: dir.path().join("evidence"),
+        evaluation_enabled: false,
+    })
+    .await
+    .unwrap();
+    let record = opensekai_desktop_lib::assets::guest_avatar_record(&bytes, "guest-a").unwrap();
+    let ports = service.ports();
+    ports.put_guest_asset(record.clone(), bytes.clone());
+    assert_eq!(service.asset_records(), vec![record.clone()]);
+    assert!(ports.asset_file(&record.id).is_err());
+
+    let client = reqwest::Client::new();
+    let operator = service.operator_descriptor();
+    let url = format!("{}/assets/{}", operator.http_origin, record.id);
+    assert_eq!(client.get(&url).send().await.unwrap().status(), 401);
+    // The operator token of the MCP server and the publisher token do not read it.
+    assert_eq!(client.get(&url).bearer_auth(operator.token).send().await.unwrap().status(), 404);
+    assert_eq!(
+        client.get(&url).bearer_auth(service.publisher_descriptor().token).send().await.unwrap().status(),
+        404
+    );
+    let renderer = service.renderer_descriptor("output_main").unwrap();
+    let response = client.get(&url).bearer_auth(renderer.token).send().await.unwrap();
+    assert_eq!(response.status(), 200);
+    assert_eq!(response.headers()["cache-control"], "no-store");
+    assert_eq!(response.bytes().await.unwrap().as_ref(), bytes);
+
+    // No file under the app data has the model.
+    fn files(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+        for item in std::fs::read_dir(dir).unwrap() {
+            let path = item.unwrap().path();
+            if path.is_dir() {
+                files(&path, found);
+            } else {
+                found.push(path);
+            }
+        }
+    }
+    let mut found = vec![];
+    files(dir.path(), &mut found);
+    assert!(found.iter().all(|path| std::fs::read(path).unwrap() != bytes), "{found:?}");
+
+    assert_eq!(ports.drop_guest_assets(Some(&[record.id.clone()])), vec![record.id.clone()]);
+    let renderer = service.renderer_descriptor("output_main").unwrap();
+    assert_eq!(client.get(&url).bearer_auth(renderer.token).send().await.unwrap().status(), 404);
+    assert!(service.asset_records().is_empty());
+    service.shutdown().await.unwrap();
+}

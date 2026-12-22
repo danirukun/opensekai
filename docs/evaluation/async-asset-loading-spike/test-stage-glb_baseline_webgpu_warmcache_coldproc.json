@@ -1,0 +1,90 @@
+{
+  "track": "baseline",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:20:49.072Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "cold",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "scene_6eb170021aa3c791a7f1665b25076754f9d2c2262568f9fdd720b6c4f381d1ee",
+    "name": "OpenSekai Test Stage",
+    "kind": "environment",
+    "bytes": 15387580,
+    "meshCount": 30,
+    "materialCount": 13,
+    "shaderProfile": "pbr"
+  },
+  "totalMs": 636,
+  "stalls": {
+    "maxRafGapMs": 108,
+    "p95RafGapMs": 43,
+    "rafGapsOver50Ms": 1,
+    "rafGapsOver100Ms": 1,
+    "maxBlockMs": 107,
+    "blocksOver50Ms": 1,
+    "blocksOver100Ms": 1,
+    "longBlocks": [
+      {
+        "stage": "parse",
+        "durationMs": 28,
+        "atMs": 198
+      },
+      {
+        "stage": "parse",
+        "durationMs": 35,
+        "atMs": 237
+      },
+      {
+        "stage": "parse",
+        "durationMs": 47,
+        "atMs": 288
+      },
+      {
+        "stage": "parse",
+        "durationMs": 28,
+        "atMs": 352
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 107,
+        "atMs": 463
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 20,
+        "atMs": 495
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 21,
+        "atMs": 520
+      }
+    ],
+    "stages": {
+      "parse": {
+        "durationMs": 402,
+        "maxBlockMs": 47
+      },
+      "fetch": {
+        "durationMs": 156,
+        "maxBlockMs": 0
+      },
+      "prepare": {
+        "durationMs": 224,
+        "maxBlockMs": 107
+      },
+      "install": {
+        "durationMs": 5,
+        "maxBlockMs": 0
+      }
+    }
+  },
+  "clickProbe": {
+    "clickCount": 2,
+    "lastClickLatencyMs": 8,
+    "maxClickLatencyMs": 8
+  }
+}

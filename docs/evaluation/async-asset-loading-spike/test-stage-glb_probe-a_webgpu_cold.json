@@ -1,0 +1,306 @@
+{
+  "track": "probe-a",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:16:03.653Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "cold",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "scene_6eb170021aa3c791a7f1665b25076754f9d2c2262568f9fdd720b6c4f381d1ee",
+    "name": "OpenSekai Test Stage",
+    "kind": "environment",
+    "bytes": 15387580,
+    "meshCount": 30,
+    "materialCount": 13,
+    "shaderProfile": "pbr"
+  },
+  "totalMs": 919,
+  "stalls": {
+    "maxRafGapMs": 52,
+    "p95RafGapMs": 18,
+    "rafGapsOver50Ms": 1,
+    "rafGapsOver100Ms": 0,
+    "maxBlockMs": 53,
+    "blocksOver50Ms": 1,
+    "blocksOver100Ms": 0,
+    "longBlocks": [
+      {
+        "stage": "prepare",
+        "durationMs": 53,
+        "atMs": 708
+      }
+    ],
+    "stages": {
+      "fetch": {
+        "durationMs": 156,
+        "maxBlockMs": 0
+      },
+      "inspect": {
+        "durationMs": 477,
+        "maxBlockMs": 0
+      },
+      "parse": {
+        "durationMs": 7,
+        "maxBlockMs": 0
+      },
+      "prepare": {
+        "durationMs": 242,
+        "maxBlockMs": 53
+      },
+      "install": {
+        "durationMs": 9,
+        "maxBlockMs": 0
+      }
+    }
+  },
+  "perMaterialCompile": [
+    {
+      "meshName": "back_wall",
+      "materialNames": [
+        "wall grey"
+      ],
+      "syncMs": 5,
+      "totalMs": 20
+    },
+    {
+      "meshName": "chrome_ball",
+      "materialNames": [
+        "chrome"
+      ],
+      "syncMs": 3,
+      "totalMs": 7
+    },
+    {
+      "meshName": "chrome_ball_post",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "colour_checker",
+      "materialNames": [
+        "colour checker"
+      ],
+      "syncMs": 4,
+      "totalMs": 17
+    },
+    {
+      "meshName": "floor",
+      "materialNames": [
+        "floor grid"
+      ],
+      "syncMs": 1,
+      "totalMs": 3
+    },
+    {
+      "meshName": "focus_post_1",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 8
+    },
+    {
+      "meshName": "focus_post_2",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "focus_post_3",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 1,
+      "totalMs": 1
+    },
+    {
+      "meshName": "focus_target_1",
+      "materialNames": [
+        "siemens star"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "focus_target_1_back",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 3,
+      "totalMs": 7
+    },
+    {
+      "meshName": "focus_target_2",
+      "materialNames": [
+        "siemens star"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "focus_target_2_back",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "focus_target_3",
+      "materialNames": [
+        "siemens star"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "focus_target_3_back",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "green_cove",
+      "materialNames": [
+        "chroma green"
+      ],
+      "syncMs": 4,
+      "totalMs": 11
+    },
+    {
+      "meshName": "grey_ball",
+      "materialNames": [
+        "grey 18"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "grey_ball_post",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 1,
+      "totalMs": 1
+    },
+    {
+      "meshName": "height_ruler",
+      "materialNames": [
+        "height ruler"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "left_wall",
+      "materialNames": [
+        "wall grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 2
+    },
+    {
+      "meshName": "pbr_swatch",
+      "materialNames": [
+        "concrete floor 02"
+      ],
+      "syncMs": 4,
+      "totalMs": 30
+    },
+    {
+      "meshName": "resolution_chart",
+      "materialNames": [
+        "resolution chart"
+      ],
+      "syncMs": 1,
+      "totalMs": 5
+    },
+    {
+      "meshName": "shadow_cube",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "shadow_pole",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "shadow_sphere",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "siemens_star",
+      "materialNames": [
+        "siemens star"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "step_1",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "step_2",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "step_3",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "thin_plate",
+      "materialNames": [
+        "prop grey"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "zone_plate",
+      "materialNames": [
+        "zone plate"
+      ],
+      "syncMs": 0,
+      "totalMs": 2
+    }
+  ],
+  "clickProbe": {
+    "clickCount": 3,
+    "lastClickLatencyMs": 17,
+    "maxClickLatencyMs": 17
+  }
+}

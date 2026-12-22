@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pose"
+description = "Enables the pose command without any pre-configured scope."
+commands.allow = ["pose"]
+
+[[permission]]
+identifier = "deny-pose"
+description = "Denies the pose command without any pre-configured scope."
+commands.deny = ["pose"]

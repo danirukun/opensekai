@@ -18,7 +18,7 @@ afterEach(async () => {
 });
 
 test('readExpectedUiCommit reads the pin from dependencies.md', () => {
-  const pin = '348be1eb986ac3f371c425514bb66ef9022f78a8';
+  const pin = 'dede707687eb7edbf205afc18882034efa9a210b';
   expect(readExpectedUiCommit(`Expected source commit: ${pin} (kit 0.2.0)`)).toBe(pin);
   expect(() => readExpectedUiCommit('no pin here')).toThrow(/expected UI kit commit/);
 });
@@ -59,7 +59,7 @@ test('ensureUi refreshes a stale snapshot from a matching kit source', async () 
 test('ensureUi fails when no source can supply the pin', async () => {
   const root = await mkdtemp(join(tmpdir(), 'opensekai-ensure-ui-'));
   temporary.push(root);
-  const pin = '348be1eb986ac3f371c425514bb66ef9022f78a8';
+  const pin = 'dede707687eb7edbf205afc18882034efa9a210b';
   await mkdir(join(root, 'docs'), { recursive: true });
   await writeFile(join(root, 'docs/dependencies.md'), `Expected source commit: ${pin} (kit 0.2.0).\n`);
   const result = await ensureUi({ rootDir: root, sourceCandidates: [] });

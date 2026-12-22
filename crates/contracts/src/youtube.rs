@@ -256,16 +256,26 @@ impl Validate for YouTubeStatus {
 object!(YouTubeLinkParams {
     link: Option<String>
 });
-object!(IntegrationsSetParams {
-    youtube: YouTubeLinkParams
-});
+object!(RelayUrlParams { url: Option<String> });
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct IntegrationsSetParams {
+    pub youtube: YouTubeLinkParams,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<RelayUrlParams>,
+}
 impl Validate for IntegrationsSetParams {
     fn validate(&self) -> Result<(), AppError> {
         require(
             self.youtube
                 .link
                 .as_ref()
-                .is_none_or(|l| units(l) <= MAX_YOUTUBE_LINK),
+                .is_none_or(|l| units(l) <= MAX_YOUTUBE_LINK)
+                && self.relay.as_ref().is_none_or(|relay| {
+                    relay.url.as_ref().is_none_or(|url| {
+                        !url.is_empty() && url.len() <= 2048 && url.starts_with("https://")
+                    })
+                }),
             "invalid YouTube link",
         )
     }

@@ -1,4 +1,4 @@
-import {describe,expect,it} from 'vitest';
+import {describe,expect,it,vi} from 'vitest';
 import {cameraOptions,checkPatterns,matchLabels,visibleCameras,loadHiddenCameras,saveHiddenCameras,fitDevices,createHiddenCameras,DEFAULT_HIDDEN_CAMERAS,HIDDEN_CAMERAS_KEY,matchRequest,type WorkerPort} from '../src/tracking/hidden-cameras';
 
 const memory=(value:string|null=null)=>{const data=new Map<string,string>();if(value!==null)data.set(HIDDEN_CAMERAS_KEY,value);return {data,getItem:(key:string)=>data.get(key)??null,setItem:(key:string,next:string)=>{data.set(key,next);}};};
@@ -60,21 +60,25 @@ describe('fitDevices',()=>{
 // An in-process port: replies on the next task, or never when `stall` is set.
 // It posts ready after `load` ms, like a module Worker.
 const fakeWorker=(stall=false,load=0)=>{const made:{terminated:boolean}[]=[];return {made,spawn:():WorkerPort=>{const record={terminated:false};made.push(record);const port:WorkerPort={onmessage:null,postMessage:message=>{if(!stall)setTimeout(()=>{if(!record.terminated)port.onmessage?.({data:matchRequest(message as never)});});},terminate:()=>{record.terminated=true;}};setTimeout(()=>{if(!record.terminated)port.onmessage?.({data:{ready:true}});},load);return port;}};};
-const settle=()=>new Promise(resolve=>setTimeout(resolve,5));
+const settle=()=>new Promise(resolve=>setTimeout(resolve,20));
 
 describe('createHiddenCameras',()=>{
  const devices=[{deviceId:'a',label:'VSeeFace Camera'},{deviceId:'b',label:'OBS Virtual Camera'},{deviceId:'c',label:''}];
  it('hides matches, saves only valid patterns, and restores the defaults',async()=>{
+  // Fake timers: a fixed real-time wait can end before the Worker replies on a busy machine.
+  vi.useFakeTimers();
+  try{
   const storage=memory(),worker=fakeWorker(),store=createHiddenCameras({spawn:worker.spawn,storage});
-  store.setDevices(devices);await settle();
+  store.setDevices(devices);await vi.advanceTimersByTimeAsync(5);
   expect(store.state().hidden).toEqual(['a']);
-  store.setText(`${store.state().text}\nobs\n[`);await settle();
+  store.setText(`${store.state().text}\nobs\n[`);await vi.advanceTimersByTimeAsync(5);
   expect(store.state()).toMatchObject({hidden:['a','b'],alert:'Line 7 is not used.'});
   expect(JSON.parse(storage.data.get(HIDDEN_CAMERAS_KEY)!)).toEqual([...DEFAULT_HIDDEN_CAMERAS,'obs']);
   expect(store.state().text.endsWith('obs\n[')).toBe(true);
-  store.restoreDefaults();await settle();
+  store.restoreDefaults();await vi.advanceTimersByTimeAsync(5);
   expect(store.state()).toMatchObject({hidden:['a'],alert:null,text:DEFAULT_HIDDEN_CAMERAS.join('\n')});
   expect(worker.made).toHaveLength(1);
+  }finally{vi.useRealTimers();}
  });
  it('does not count a slow Worker start against the deadline, and a failed start shows every device',async()=>{
   const worker=fakeWorker(false,40),store=createHiddenCameras({spawn:worker.spawn,storage:memory(),deadline:10});

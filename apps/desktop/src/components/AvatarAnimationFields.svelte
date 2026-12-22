@@ -15,6 +15,7 @@
   defaultHandPin,
   handPoseOptions,
   handSideLabels,
+  isAnimatedOverlayEntry,
   isHandPoseId,
   isOverlayClipEntry,
   isOverlayPoseId,
@@ -106,7 +107,7 @@
      disabled={disabled || !oncommit}
      oncommit={value => commit(withOverlayWeight(current, entry.id, value))}
     />
-    {#if isOverlayClipEntry(entry)}
+    {#if isAnimatedOverlayEntry(entry)}
      <SliderField
       label="Speed"
       value={entry.speed ?? 1}

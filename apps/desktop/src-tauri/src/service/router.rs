@@ -365,6 +365,7 @@ impl Shared {
                 local_addresses: Some(computer_addresses()),
                 vmc_senders: Some(self.vmc_senders.statuses()).filter(|list| !list.is_empty()),
                 youtube: Some(self.youtube.status()),
+                relay_url: self.youtube.relay_url(),
             }));
         }
         if call.method == "cameraScreenshot" {
@@ -383,10 +384,17 @@ impl Shared {
         if call.method == "integrationsSet" {
             // The host owns the user settings and the chat client, so it answers itself (R3).
             let reply = match serde_json::from_value::<IntegrationsSetParams>(call.params) {
-                Ok(params) => match self.youtube.set_link(params.youtube.link).await {
-                    Ok(status) => Reply::success(json!(status)),
-                    Err(error) => Reply::failure(error),
-                },
+                Ok(params) => {
+                    if let Some(relay) = params.relay {
+                        if let Err(error) = self.youtube.set_relay(relay.url.as_deref()) {
+                            return Reply::failure(error);
+                        }
+                    }
+                    match self.youtube.set_link(params.youtube.link).await {
+                        Ok(status) => Reply::success(json!(status)),
+                        Err(error) => Reply::failure(error),
+                    }
+                }
                 Err(_) => Reply::failure(invalid("Invalid integrations call")),
             };
             return match validate_result("integrationsSet", &json!(reply)) {
@@ -397,7 +405,8 @@ impl Shared {
         if call.method == "assetList" {
             // The host owns the asset library, so it answers without the publisher.
             let after = call.params.get("after").and_then(Value::as_str);
-            let records = lock(&self.registry).records();
+            // A memory asset is the model of a guest. The operator API does not list it (guest rooms R49).
+            let records = lock(&self.registry).stored_records();
             return Reply::success(json!(opensekai_contracts::AssetList::page(&records, after)));
         }
         if matches!(

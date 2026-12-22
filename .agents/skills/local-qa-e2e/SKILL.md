@@ -93,6 +93,8 @@ After `setup`, wait until `app_status` shows `output_main` with `connected: true
 
 **VMC peer** for VMC Receiver and VMC Sender items. `pnpm evaluate:vmc-feed --port <receiver port>` sends a blink and vowel cycle to the receiver, so the character face moves without a tracker. `pnpm evaluate:vmc-feed --listen --port <sender port>` prints what a sender sends, one JSON line each second. See "VMC test peer" in `docs/testing.md`. A VSeeFace receiver in a VMPal VM shows the result to a person.
 
+**Windows VM** for Windows items and for flows that need a second client (guest room host and guest, relay, pose link). Use the `windows-vm-client` skill: it builds the branch in the VMPal VM, starts the app there, and reads its state and IPC. Put the camera side on the Mac.
+
 **Commands** for items that name a command (`pnpm check`, `cargo test …`). Keep the raw output with counts.
 
 Give each check exactly one verdict:

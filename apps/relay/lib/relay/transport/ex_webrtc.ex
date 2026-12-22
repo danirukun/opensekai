@@ -1,239 +1,282 @@
 defmodule Relay.Transport.ExWebRTC do
-  @moduledoc """
-  Fans pose frames out over `ex_webrtc` DataChannels, with a WebSocket fallback per receiver.
+  @moduledoc false
 
-  The state holds an ETS table owned by the room process:
-
-    * `{{:member, slot}, signal_pid}` for every slot in the room, from `open_session/2` to `close/2`.
-    * `{slot, peer_process, peer_connection, pose_channel_ref | nil}` while the slot has a peer
-      connection. `ExWebRTCPeer` writes it.
-    * atom keys are counters.
-
-  A receiver gets a frame over its open pose DataChannel, or as `{:ws_pose, frame}` to its
-  channel process when it has none. Each offer starts a fresh peer connection for the slot,
-  so a client can retry after a failure. Peer processes read the table to fan frames out
-  without going through the room process.
-  """
-
-  @behaviour Relay.Transport
+  require Logger
 
   alias ExWebRTC.{ICECandidate, PeerConnection, SessionDescription}
-  alias Relay.Transport.ExWebRTCPeer
 
-  @max_frame_bytes 1200
-  @counters [:frames_in, :frames_out, :bytes_in, :bytes_out, :dropped_oversize]
-  @key_cert_term {__MODULE__, :key_cert}
+  def negotiate(state, participant_id, %{"description" => %{"type" => "offer", "sdp" => sdp}} = message) do
+    # An offer is a new session of the client: the client makes a new connection for each try. A connection
+    # that this participant had before has no more use. When it failed, it cannot take the new offer, and
+    # each later try of the client failed with it.
+    state = drop_connection(state, participant_id)
+    {:ok, pc} = PeerConnection.start_link(ice_opts())
+    state = put_in(state, [:pcs, participant_id], pc)
+    offer = %SessionDescription{type: :offer, sdp: sdp}
 
-  @impl true
-  def open_session(%{room_id: room_id, transport_state: state, peer_pid: signal_pid}, slot) do
-    state = state || new_state(room_id)
-    stop_peer(state, slot)
-    true = :ets.insert(state.table, {{:member, slot}, signal_pid})
-    {:ok, state, %{kind: "ex_webrtc", slot: slot, ice_servers: []}}
-  end
-
-  @impl true
-  def negotiate(state, slot, signal) do
-    do_negotiate(state, slot, signal)
-  catch
-    :exit, reason -> {:error, {:peer_connection, reason}}
-  end
-
-  defp do_negotiate(state, slot, %{"type" => "offer", "sdp" => sdp}) when is_binary(sdp) do
-    with {:ok, signal_pid} <- fetch_member(state, slot),
-         {:ok, pc} <- restart_peer(state, slot, signal_pid),
-         :ok <-
-           PeerConnection.set_remote_description(pc, SessionDescription.from_json(%{"type" => "offer", "sdp" => sdp})),
+    with :ok <- PeerConnection.set_remote_description(pc, offer),
+         :ok <- add_remote_candidates(pc, Map.get(message, "candidates", [])),
          {:ok, answer} <- PeerConnection.create_answer(pc),
          :ok <- PeerConnection.set_local_description(pc, answer) do
-      {:ok, state, [%{"type" => "answer", "sdp" => answer.sdp}]}
+      {candidates, channel_ref} = gather(pc, [], nil, System.monotonic_time(:millisecond) + 2_000)
+      local = PeerConnection.get_local_description(pc) || answer
+      advertise = System.get_env("RELAY_SRFLX_IP")
+      sdp = advertise_sdp(local.sdp, advertise)
+      candidates = Enum.map(candidates, &advertise_ice(&1, advertise))
+
+      if is_binary(advertise) and advertise != "" do
+        Logger.info(
+          "advertised ice #{inspect(Enum.map(candidates, & &1.candidate), charlists: :as_lists)}"
+        )
+      end
+
+      state =
+        if is_reference(channel_ref) do
+          put_in(state, [:channel_refs, channel_ref], participant_id)
+        else
+          state
+        end
+
+      {:ok,
+       %{
+         "description" => %{"type" => "answer", "sdp" => sdp},
+         "candidates" => Enum.map(candidates, &encode_candidate/1)
+       }, state}
+    else
+      {:error, reason} -> {:error, reason, state}
+      other -> {:error, other, state}
     end
   end
 
-  defp do_negotiate(state, slot, %{"type" => "candidate", "candidate" => candidate} = signal)
-       when is_binary(candidate) do
-    candidate = %ICECandidate{
-      candidate: candidate,
-      sdp_mid: signal["sdpMid"],
-      sdp_m_line_index: signal["sdpMLineIndex"],
-      username_fragment: signal["usernameFragment"]
-    }
+  def negotiate(state, _participant_id, _message), do: {:error, :bad_signal, state}
 
-    with {:ok, pc} <- fetch_pc(state, slot),
-         :ok <- PeerConnection.add_ice_candidate(pc, candidate) do
-      {:ok, state, []}
-    end
-  end
-
-  defp do_negotiate(_state, _slot, _signal), do: {:error, :invalid_signal}
-
-  @impl true
-  def forward(_state, _from_slot, ciphertext) when byte_size(ciphertext) > @max_frame_bytes,
-    do: {:error, :oversize}
-
-  def forward(state, from_slot, ciphertext) do
-    fan_out(state.table, from_slot, ciphertext)
-    {:ok, state}
-  end
-
-  @doc """
-  Sends `<<from_slot, ciphertext>>` to every other member: over its open pose channel, or over
-  its WebSocket when it has none. Drops oversize input.
-  """
-  def fan_out(table, from_slot, ciphertext) when byte_size(ciphertext) > @max_frame_bytes do
-    _ = from_slot
-    bump(table, :dropped_oversize, 1)
-  end
-
-  def fan_out(table, from_slot, ciphertext) do
-    frame = <<from_slot::8, ciphertext::binary>>
-    receivers = for {slot, signal_pid} <- members(table), slot != from_slot, do: route(table, slot, signal_pid)
-
-    Enum.each(receivers, fn
-      {:data_channel, pc, ref} -> PeerConnection.send_data(pc, ref, frame, :binary)
-      {:websocket, pid} -> send(pid, {:ws_pose, frame})
-    end)
-
-    bump(table, :frames_in, 1)
-    bump(table, :bytes_in, byte_size(ciphertext))
-    bump(table, :frames_out, length(receivers))
-    bump(table, :bytes_out, length(receivers) * byte_size(frame))
-  end
-
-  @impl true
-  def stats(state) do
-    counters = Map.new(@counters, &{&1, counter(state.table, &1)})
-
-    Map.merge(counters, %{
-      kind: "ex_webrtc",
-      slots: state.table |> members() |> Enum.map(&elem(&1, 0)) |> Enum.sort(),
-      data_channel_slots: for({slot, _, _, ref} <- peers(state.table), ref != nil, do: slot) |> Enum.sort()
-    })
-  end
-
-  @impl true
-  def close(state, :all) do
-    state.table |> members() |> Enum.each(fn {slot, _} -> close(state, slot) end)
-    state.table |> peers() |> Enum.each(fn {slot, _, _, _} -> stop_peer(state, slot) end)
-    :ok
-  end
-
-  def close(state, slot) when slot in 0..3 do
-    :ets.delete(state.table, {:member, slot})
-    stop_peer(state, slot)
-    :ok
-  end
-
-  @doc false
-  def ec_key_cert do
-    case :persistent_term.get(@key_cert_term, nil) do
+  @doc "Closes the connection of one participant and forgets its channel."
+  def drop_connection(state, participant_id) do
+    case Map.get(state.pcs, participant_id) do
       nil ->
-        key_cert = generate_ec_key_cert()
-        :persistent_term.put(@key_cert_term, key_cert)
-        key_cert
+        state
 
-      key_cert ->
-        key_cert
+      pc ->
+        try do
+          PeerConnection.close(pc)
+        catch
+          :exit, _reason -> :ok
+        end
+
+        %{
+          state
+          | pcs: Map.delete(state.pcs, participant_id),
+            channel_refs: Map.reject(state.channel_refs, fn {_ref, owner} -> owner == participant_id end)
+        }
     end
   end
 
-  # str0m (dimpl) accepts only ECDSA DTLS certificates, and ex_dtls generates RSA by default.
-  defp generate_ec_key_cert do
-    %{cert: cert, key: key} =
-      :public_key.pkix_test_root_cert(~c"relay", [{:key, {:namedCurve, :secp256r1}}, {:digest, :sha256}])
+  def forward(state, from_id, bytes) do
+    deliveries = Relay.Fanout.fanout(state.participants, from_id, bytes)
 
-    {:public_key.der_encode(:ECPrivateKey, key), cert}
+    Enum.each(deliveries, fn {id, payload} ->
+      case Map.get(state.pcs, id) do
+        nil ->
+          :ok
+
+        pc ->
+          ref = ref_for(state, id)
+
+          if is_reference(ref) do
+            PeerConnection.send_data(pc, ref, payload, :binary)
+          end
+      end
+    end)
   end
 
-  defp new_state(room_id), do: %{room_id: room_id, table: :ets.new(:ex_webrtc_peers, [:set, :public])}
+  def ice_opts do
+    start_port = port_env("RELAY_ICE_PORT_START", 50_000)
+    end_port = port_env("RELAY_ICE_PORT_END", 50_099)
 
-  defp route(table, slot, signal_pid) do
-    case :ets.lookup(table, slot) do
-      [{^slot, _peer, pc, ref}] when ref != nil -> {:data_channel, pc, ref}
-      _ -> {:websocket, signal_pid}
-    end
-  end
-
-  defp restart_peer(state, slot, signal_pid) do
-    stop_peer(state, slot)
-
-    spec =
-      {ExWebRTCPeer, slot: slot, table: state.table, owner: self(), signal_pid: signal_pid, pc_opts: pc_opts()}
-
-    case DynamicSupervisor.start_child(Relay.PeerSupervisor, spec) do
-      {:ok, _pid} -> fetch_pc(state, slot)
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
-  defp stop_peer(state, slot) do
-    case :ets.lookup(state.table, slot) do
-      [{^slot, peer, _pc, _ref}] ->
-        :ets.delete(state.table, slot)
-        ExWebRTCPeer.stop(peer)
-
-      [] ->
-        :ok
-    end
-  end
-
-  defp fetch_member(state, slot) do
-    case :ets.lookup(state.table, {:member, slot}) do
-      [{{:member, ^slot}, signal_pid}] -> {:ok, signal_pid}
-      [] -> {:error, :not_in_room}
-    end
-  end
-
-  defp fetch_pc(state, slot) do
-    case :ets.lookup(state.table, slot) do
-      [{^slot, _peer, pc, _ref}] -> {:ok, pc}
-      [] -> {:error, :not_in_room}
-    end
-  end
-
-  defp members(table), do: :ets.select(table, [{{{:member, :"$1"}, :"$2"}, [], [{{:"$1", :"$2"}}]}])
-
-  defp peers(table),
-    do: :ets.select(table, [{{:"$1", :"$2", :"$3", :"$4"}, [{:is_integer, :"$1"}], [{{:"$1", :"$2", :"$3", :"$4"}}]}])
-
-  defp bump(table, key, by), do: :ets.update_counter(table, key, by, {key, 0})
-
-  defp counter(table, key) do
-    case :ets.lookup(table, key) do
-      [{^key, value}] -> value
-      [] -> 0
-    end
-  end
-
-  defp pc_opts do
-    bind_ip = parse_bind_ip(Application.fetch_env!(:relay, :udp_bind_ip))
-
-    [
-      ice_ip_filter: ip_filter(bind_ip),
-      ice_port_range: Application.fetch_env!(:relay, :ice_port_min)..Application.fetch_env!(:relay, :ice_port_max),
+    opts = [
+      controlling_process: self(),
+      ice_port_range: start_port..end_port,
       ice_aggressive_nomination: true,
-      key_cert: ec_key_cert()
+      features: []
     ]
-    |> put_srflx_mapper(Application.get_env(:relay, :public_ipv4))
+
+    case advertise_tuple() do
+      nil ->
+        opts
+
+      advertise ->
+        case fly_global_ips() do
+          [] ->
+            Logger.warning("RELAY_SRFLX_IP is set and fly-global-services did not resolve")
+            opts
+
+          bind_ips ->
+            opts
+            |> Keyword.put(:ice_ip_filter, fn ip -> ip in bind_ips end)
+            |> Keyword.put(:host_to_srflx_ip_mapper, fn ip -> srflx_for(ip, bind_ips, advertise) end)
+        end
+    end
   end
 
-  defp ip_filter({0, 0, 0, 0}), do: fn _ip -> true end
-  defp ip_filter(bind_ip), do: fn ip -> ip == bind_ip end
+  def advertise_candidate(candidate, ip) when is_binary(candidate) and is_binary(ip) do
+    parts = String.split(candidate, " ")
 
-  defp parse_bind_ip("fly-global-services") do
-    {:ok, ip} = :inet.getaddr(~c"fly-global-services", :inet)
-    ip
+    if length(parts) < 6 do
+      candidate
+    else
+      parts |> List.replace_at(4, ip) |> Enum.join(" ")
+    end
   end
 
-  defp parse_bind_ip(value) do
-    {:ok, ip} = value |> String.to_charlist() |> :inet.parse_address()
-    ip
+  def advertise_sdp(sdp, nil), do: sdp
+  def advertise_sdp(sdp, ""), do: sdp
+
+  def advertise_sdp(sdp, ip) when is_binary(sdp) and is_binary(ip) do
+    sdp
+    |> String.split("\n")
+    |> Enum.map_join("\n", fn line ->
+      {body, ending} =
+        if String.ends_with?(line, "\r") do
+          {String.trim_trailing(line, "\r"), "\r"}
+        else
+          {line, ""}
+        end
+
+      if String.starts_with?(body, "a=candidate:") or String.starts_with?(body, "candidate:") do
+        advertise_candidate(body, ip) <> ending
+      else
+        line
+      end
+    end)
   end
 
-  defp put_srflx_mapper(opts, value) when value in [nil, ""], do: opts
+  def srflx_for(host_ip, bind_ips, advertise) do
+    if host_ip in bind_ips and tuple_size(host_ip) == tuple_size(advertise) do
+      advertise
+    else
+      nil
+    end
+  end
 
-  defp put_srflx_mapper(opts, value) do
-    {:ok, public_ip} = value |> String.to_charlist() |> :inet.parse_address()
-    Keyword.put(opts, :host_to_srflx_ip_mapper, fn _ip -> public_ip end)
+  defp advertise_ice(candidate, nil), do: candidate
+  defp advertise_ice(candidate, ""), do: candidate
+
+  defp advertise_ice(%ICECandidate{} = candidate, ip) do
+    %{candidate | candidate: advertise_candidate(candidate.candidate, ip)}
+  end
+
+  defp advertise_tuple do
+    case System.get_env("RELAY_SRFLX_IP") do
+      nil -> nil
+      "" -> nil
+      value ->
+        case :inet.parse_address(String.to_charlist(value)) do
+          {:ok, ip} -> ip
+          {:error, _} ->
+            Logger.warning("RELAY_SRFLX_IP is not an IP address")
+            nil
+        end
+    end
+  end
+
+  defp fly_global_ips do
+    name = ~c"fly-global-services"
+
+    Enum.flat_map([:inet, :inet6], fn family ->
+      case :inet.getaddr(name, family) do
+        {:ok, ip} -> [ip]
+        {:error, _} -> []
+      end
+    end)
+  end
+
+  defp port_env(name, default) do
+    case System.get_env(name) do
+      nil -> default
+      value -> String.to_integer(value)
+    end
+  end
+
+  defp add_remote_candidates(_pc, []), do: :ok
+
+  defp add_remote_candidates(pc, candidates) do
+    Enum.reduce_while(candidates, :ok, fn candidate, :ok ->
+      case decode_candidate(candidate) do
+        {:ok, ice} ->
+          case PeerConnection.add_ice_candidate(pc, ice) do
+            :ok -> {:cont, :ok}
+            {:error, reason} -> {:halt, {:error, reason}}
+          end
+
+        :skip ->
+          {:cont, :ok}
+      end
+    end)
+  end
+
+  defp decode_candidate(%{"candidate" => ""}), do: :skip
+
+  defp decode_candidate(%{"candidate" => candidate} = map) do
+    {:ok,
+     %ICECandidate{
+       candidate: strip_prefix(candidate),
+       sdp_mid: map["sdpMid"] || "0",
+       sdp_m_line_index: map["sdpMLineIndex"] || 0,
+       username_fragment: map["usernameFragment"]
+     }}
+  end
+
+  defp decode_candidate(_), do: :skip
+
+  defp strip_prefix("a=" <> rest), do: rest
+  defp strip_prefix(other), do: other
+
+  defp encode_candidate(candidate) do
+    ICECandidate.to_json(candidate)
+  end
+
+  defp gather(_pc, acc, channel_ref, deadline) when deadline < 0 do
+    {Enum.reverse(acc), channel_ref}
+  end
+
+  defp gather(pc, acc, channel_ref, deadline) do
+    timeout = max(deadline - System.monotonic_time(:millisecond), 0)
+
+    receive do
+      {:ex_webrtc, _from, {:ice_candidate, candidate}} ->
+        gather(pc, [candidate | acc], channel_ref, deadline)
+
+      {:ex_webrtc, _from, {:data_channel, channel}} ->
+        gather(pc, acc, channel.ref, deadline)
+
+      {:ex_webrtc, _from, {:ice_gathering_state_change, :complete}} ->
+        drain_candidates(acc, channel_ref)
+
+      {:ex_webrtc, _from, _other} ->
+        gather(pc, acc, channel_ref, deadline)
+    after
+      timeout -> {Enum.reverse(acc), channel_ref}
+    end
+  end
+
+  defp drain_candidates(acc, channel_ref) do
+    receive do
+      {:ex_webrtc, _from, {:ice_candidate, candidate}} ->
+        drain_candidates([candidate | acc], channel_ref)
+
+      {:ex_webrtc, _from, {:data_channel, channel}} ->
+        drain_candidates(acc, channel.ref)
+
+      {:ex_webrtc, _from, _other} ->
+        drain_candidates(acc, channel_ref)
+    after
+      50 -> {Enum.reverse(acc), channel_ref}
+    end
+  end
+
+  defp ref_for(state, participant_id) do
+    Enum.find_value(state.channel_refs, fn {ref, id} ->
+      if id == participant_id, do: ref
+    end)
   end
 end

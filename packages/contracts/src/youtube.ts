@@ -32,7 +32,10 @@ export const YouTubeStatusSchema = z.strictObject({
  items: counter, skipped: counter, redemptions: counter, dropped: counter,
 }).refine(status => (status.error !== null) === (status.state === 'error'), 'An error text belongs to the error state only');
 // Only the host parses the link (Rust `parse_stream_link`); this schema checks the shape and the length.
-export const IntegrationsSetParamsSchema = z.strictObject({ youtube: z.strictObject({ link: z.string().max(MAX_YOUTUBE_LINK).nullable() }) });
+export const IntegrationsSetParamsSchema = z.strictObject({
+ youtube: z.strictObject({ link: z.string().max(MAX_YOUTUBE_LINK).nullable() }),
+ relay: z.strictObject({ url: z.string().max(2048).startsWith('https://').nullable() }).optional(),
+});
 
 export type YouTubeStreamStatus = z.infer<typeof YouTubeStreamStatusSchema>;
 export type YouTubeEvent = z.infer<typeof YouTubeEventSchema>;

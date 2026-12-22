@@ -12,8 +12,9 @@ pub use mixamo::prepare_mixamo_fbx;
 pub use hdr::{parse_hdr, HdrHeader};
 pub use image::{parse_image, ImageHeader};
 pub use registry::{
-    prepare_scene, read_located, resolve_asset, stage_animation, stage_avatar, stage_hdr, stage_image,
-    stage_scene, stage_video, AssetRegistry, ImportResult, PreparedScene, StagedAsset,
+    avatar_meta, guest_avatar_record, prepare_scene, read_located, resolve_asset, stage_animation,
+    stage_avatar, stage_hdr, stage_image, stage_scene, stage_video, AssetRegistry, ImportResult,
+    PreparedScene, StagedAsset, GUEST_ASSET_PREFIX, GUEST_AVATAR_MAX_BYTES,
 };
 pub use scene_import::{pack_scene, Limits, PackedScene};
 pub use video::{parse_video, VideoHeader};

@@ -1,0 +1,67 @@
+{
+  "track": "probe-b",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:16:09.791Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "cold",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "scene_6eb170021aa3c791a7f1665b25076754f9d2c2262568f9fdd720b6c4f381d1ee",
+    "name": "OpenSekai Test Stage",
+    "kind": "environment",
+    "bytes": 15387580,
+    "meshCount": 30,
+    "materialCount": 13,
+    "shaderProfile": "pbr"
+  },
+  "totalMs": 946,
+  "stalls": {
+    "maxRafGapMs": 18,
+    "p95RafGapMs": 18,
+    "rafGapsOver50Ms": 0,
+    "rafGapsOver100Ms": 0,
+    "maxBlockMs": 0,
+    "blocksOver50Ms": 0,
+    "blocksOver100Ms": 0,
+    "longBlocks": [],
+    "stages": {
+      "prepare": {
+        "durationMs": 946,
+        "maxBlockMs": 0
+      },
+      "workerFetch": {
+        "durationMs": 157,
+        "maxBlockMs": null
+      },
+      "workerParse": {
+        "durationMs": 245,
+        "maxBlockMs": null
+      },
+      "workerPrepare": {
+        "durationMs": 275,
+        "maxBlockMs": null
+      },
+      "workerInstall": {
+        "durationMs": 80,
+        "maxBlockMs": null
+      }
+    }
+  },
+  "workerStability": {
+    "webgpuInitOk": true,
+    "renderOk": true,
+    "resizeOk": true,
+    "disposeRecreateOk": true,
+    "webgl2FallbackOk": true,
+    "pipelineErrors": [],
+    "failureReason": null
+  },
+  "clickProbe": {
+    "clickCount": 12,
+    "lastClickLatencyMs": 13,
+    "maxClickLatencyMs": 15
+  }
+}

@@ -1,7 +1,5 @@
 import Config
 
-config :relay, Relay.Endpoint, server: false
-
-config :relay, :room_idle_timeout_ms, 200
-
-config :logger, level: :warning
+config :relay, RelayWeb.Endpoint,
+  http: [ip: {127, 0, 0, 1}, port: 4002],
+  server: false

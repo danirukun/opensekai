@@ -57,16 +57,20 @@ export function parseMappingDraft(draft:MappingDraft,ranges:ReadonlySet<string>)
  return parsed.success?parsed.data:null;
 }
 // The config field that the Inspector shows as the address of a UDP source.
-export const addressKey=(config:Exclude<TrackingConfig,{kind:'mediapipe'|'facekit'}>)=>config.kind==='ifacialmocap'?'phoneAddress':'senderAddress';
-export function parseTrackingConfig(config:TrackingConfig,values:{bindAddress:string;port:string;address:string}):TrackingConfig|null {const candidate=config.kind==='mediapipe'||config.kind==='facekit'?config:{...config,bindAddress:values.bindAddress.trim(),port:values.port.trim()===''?NaN:Number(values.port),[addressKey(config)]:values.address.trim()||null};const parsed=TrackingConfigSchema.safeParse(candidate);return parsed.success?parsed.data:null;}
+export const addressKey=(config:Exclude<TrackingConfig,{kind:'mediapipe'|'facekit'|'remote'}>)=>config.kind==='ifacialmocap'?'phoneAddress':'senderAddress';
+export function parseTrackingConfig(config:TrackingConfig,values:{bindAddress:string;port:string;address:string;offsetMs?:string}):TrackingConfig|null {
+ if(config.kind==='remote'){const parsed=TrackingConfigSchema.safeParse({...config,offsetMs:values.offsetMs?.trim()===''?NaN:Number(values.offsetMs)});return parsed.success?parsed.data:null;}
+ const candidate=config.kind==='mediapipe'||config.kind==='facekit'?config:{...config,bindAddress:values.bindAddress.trim(),port:values.port.trim()===''?NaN:Number(values.port),[addressKey(config)]:values.address.trim()||null};const parsed=TrackingConfigSchema.safeParse(candidate);return parsed.success?parsed.data:null;}
 export function matchingStatus(statuses:TrackingStatus[],id:string,generation:number){return statuses.find(status=>status.sourceId===id&&status.generation===generation);}
 
-export function initialTrackingDraft(config:TrackingConfig){const udp=config.kind!=='mediapipe'&&config.kind!=='facekit';return {config:{...config},bindAddress:udp?config.bindAddress:'',port:udp?String(config.port):'',address:config.kind==='ifacialmocap'?config.phoneAddress??'':udp?config.senderAddress??'':''};}
+export function initialTrackingDraft(config:TrackingConfig){const udp=config.kind!=='mediapipe'&&config.kind!=='facekit'&&config.kind!=='remote';return {config:{...config},bindAddress:udp?config.bindAddress:'',port:udp?String(config.port):'',address:config.kind==='ifacialmocap'?config.phoneAddress??'':udp?config.senderAddress??'':'',offsetMs:config.kind==='remote'?String(config.offsetMs):''};}
 
 export function cameraOptions(entities:readonly SceneEntity[]){return entities.filter(entity=>entity.kind==='camera').map(entity=>({value:entity.id,label:entity.name}));}
 
 export const toneMappingOptions=[{value:'none',label:'None'},{value:'aces',label:'ACES'},{value:'neutral',label:'Neutral'}];
 export const antiAliasingOptions=[{value:'none',label:'None'},{value:'fxaa',label:'FXAA'}];
+// The first color of a camera sky set to Color (ENV-02). It is scene data, not a theme color.
+export const DEFAULT_SKY_COLOR='#87ceeb';
 export const qualityOptions=[{value:'production_v1',label:'Production'},{value:'performance_v1',label:'Performance'},{value:'preview_v1',label:'Preview'}];
 // A rejected change leaves the scene value as it was, so Svelte does not reset the box; put the scene value back.
 export function settleCheckbox(box:{checked:boolean},reply:Reply<unknown>|undefined,current:boolean|undefined):void {if(!reply?.ok&&current!==undefined)box.checked=current;}

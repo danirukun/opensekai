@@ -1,0 +1,75 @@
+{
+  "track": "baseline",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:20:39.772Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "warm",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "avatar_12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2",
+    "name": "VRM1_Constraint_Twist_Sample",
+    "kind": "avatar",
+    "bytes": 10776032,
+    "meshCount": 13,
+    "materialCount": 20,
+    "shaderProfile": "mtoon"
+  },
+  "totalMs": 543,
+  "stalls": {
+    "maxRafGapMs": 46,
+    "p95RafGapMs": 46,
+    "rafGapsOver50Ms": 0,
+    "rafGapsOver100Ms": 0,
+    "maxBlockMs": 41,
+    "blocksOver50Ms": 0,
+    "blocksOver100Ms": 0,
+    "longBlocks": [
+      {
+        "stage": "parse",
+        "durationMs": 33,
+        "atMs": 166
+      },
+      {
+        "stage": "parse",
+        "durationMs": 41,
+        "atMs": 211
+      },
+      {
+        "stage": "parse",
+        "durationMs": 20,
+        "atMs": 242
+      },
+      {
+        "stage": "prepare",
+        "durationMs": 36,
+        "atMs": 345
+      }
+    ],
+    "stages": {
+      "parse": {
+        "durationMs": 287,
+        "maxBlockMs": 41
+      },
+      "fetch": {
+        "durationMs": 119,
+        "maxBlockMs": 0
+      },
+      "prepare": {
+        "durationMs": 246,
+        "maxBlockMs": 36
+      },
+      "install": {
+        "durationMs": 9,
+        "maxBlockMs": 0
+      }
+    }
+  },
+  "clickProbe": {
+    "clickCount": 2,
+    "lastClickLatencyMs": 7,
+    "maxClickLatencyMs": 7
+  }
+}

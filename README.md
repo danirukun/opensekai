@@ -92,6 +92,7 @@ The design follows these rules:
 ## Requirements
 
 - macOS (the first target).
+- Windows ARM64, for a second client in a test: OpenSSL from Shining Light Productions, with `OPENSSL_LIB_DIR` and `OPENSSL_INCLUDE_DIR` set for the build. The guest pose client (`str0m`) links OpenSSL, and that target has no system OpenSSL.
 - Node 26.10.0 (see `.node-version`) and pnpm 12.8.1 (see `packageManager`). Do not use npm or yarn.
 - Rust 1.93.1 (pinned in `rust-toolchain.toml`).
 - Nix with flakes, and direnv. The dev shell puts the Cargo build output of all worktrees in one directory.

@@ -1,0 +1,67 @@
+{
+  "track": "probe-b",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:16:26.494Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "cold",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "scene_126a7fc75d5951fd8e869e4c8272b373c1a49586b2fe3f4094de2fae1f0d2957",
+    "name": "TV01 Stage",
+    "kind": "environment",
+    "bytes": 4075308,
+    "meshCount": 25,
+    "materialCount": 25,
+    "shaderProfile": "pbr"
+  },
+  "totalMs": 554,
+  "stalls": {
+    "maxRafGapMs": 18,
+    "p95RafGapMs": 18,
+    "rafGapsOver50Ms": 0,
+    "rafGapsOver100Ms": 0,
+    "maxBlockMs": 0,
+    "blocksOver50Ms": 0,
+    "blocksOver100Ms": 0,
+    "longBlocks": [],
+    "stages": {
+      "prepare": {
+        "durationMs": 553,
+        "maxBlockMs": 0
+      },
+      "workerFetch": {
+        "durationMs": 49,
+        "maxBlockMs": null
+      },
+      "workerParse": {
+        "durationMs": 24,
+        "maxBlockMs": null
+      },
+      "workerPrepare": {
+        "durationMs": 206,
+        "maxBlockMs": null
+      },
+      "workerInstall": {
+        "durationMs": 84,
+        "maxBlockMs": null
+      }
+    }
+  },
+  "workerStability": {
+    "webgpuInitOk": true,
+    "renderOk": true,
+    "resizeOk": true,
+    "disposeRecreateOk": true,
+    "webgl2FallbackOk": true,
+    "pipelineErrors": [],
+    "failureReason": null
+  },
+  "clickProbe": {
+    "clickCount": 6,
+    "lastClickLatencyMs": 8,
+    "maxClickLatencyMs": 10
+  }
+}

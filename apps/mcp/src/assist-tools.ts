@@ -19,6 +19,7 @@ const INTENT_DESCRIPTIONS: Record<SceneTool, string> = {
  haze_set: 'Set the haze density; off sets the density to 0.',
  output_camera: 'Show a camera on the first output.',
  blueprint_build: 'Make a Blueprint from one trigger and 1 to 8 actions in sequence, or rebuild a Blueprint that these tools made (replace); a hotkey is an accelerator such as Control+Shift+H and needs a Control, Alt, or Meta modifier.',
+ sky_set: 'Set the sky of a camera: none, a color word, or an image or HDR asset; ibl also lights the environment and props from the sky.',
 };
 const SCENE_TOOLS = Object.keys(INTENT_DESCRIPTIONS) as SceneTool[];
 

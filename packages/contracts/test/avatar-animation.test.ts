@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {
-  AvatarAnimationSchema, MAX_OVERLAY_POSES, OVERLAY_POSE_IDS, SceneEntitySchema, ScenePatchSchema, makeSmokeScene,
+  AvatarAnimationSchema, AvatarIdleSchema, BUILTIN_POSE_CATALOG, MAX_OVERLAY_POSES, OVERLAY_POSE_IDS,
+  SceneEntitySchema, ScenePatchSchema, makeSmokeScene,
 } from '../src/index';
 
 const animation = {
@@ -51,5 +52,19 @@ describe('AvatarAnimation', () => {
       ...animation,
       overlayingPoses: [{id: 'c1', kind: 'clip', maskedBodyParts: ['leftArm'], weight: 1}],
     }).success).toBe(false);
+  });
+
+  it('exposes the 85-pose built-in catalog and accepts optional builtin idle pose', () => {
+    expect(OVERLAY_POSE_IDS.length).toBe(85);
+    expect(BUILTIN_POSE_CATALOG.map(entry => entry.id)).toEqual([...OVERLAY_POSE_IDS]);
+    for (const id of OVERLAY_POSE_IDS) {
+      expect(AvatarAnimationSchema.safeParse({
+        ...animation,
+        overlayingPoses: [{id: 'o1', pose: id, maskedBodyParts: ['body'], weight: 1}],
+      }).success).toBe(true);
+      expect(AvatarIdleSchema.safeParse({kind: 'builtin', enabled: true, pose: id}).success).toBe(true);
+    }
+    expect(AvatarIdleSchema.safeParse({kind: 'builtin', enabled: true}).success).toBe(true);
+    expect(AvatarIdleSchema.safeParse({kind: 'builtin', enabled: true, pose: 'unknownPose'}).success).toBe(false);
   });
 });

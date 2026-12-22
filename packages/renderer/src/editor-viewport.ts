@@ -6,6 +6,7 @@ import { persistentTransform } from './transform-edit';
 import { createViewportNavigation, type NavigationEdit } from './viewport-navigation';
 import { createNavigationCommitter, type NavigationCommitter, type NavigationEnd } from './navigation-commits';
 import { SHADOW_BOX } from './scene-lights';
+import { clientToNdc, createDomViewportSurface, isViewportSurface, type ViewportKeyEvent, type ViewportPointerEvent, type ViewportSurface } from './viewport-surface';
 export type EditorTool = 'translate' | 'rotate' | 'scale';
 export interface EditorTransformEdit { entityId: Id; expectedRevision: number; transform: Transform }
 export interface EditorViewportState { scene: SceneView | null; selectedId: Id | null; tool: EditorTool; enabled: boolean }
@@ -102,8 +103,9 @@ export function assertEditorScope(outputId: Id, diagnostics: boolean) {
 export function pickRoots<T extends {root:Object3D;pickable?:boolean}>(objects: Map<string,T>): [string,T][] {
     return [...objects.entries()].filter(([,value])=>value.root.visible&&value.pickable!==false);
 }
-export function createEditorViewport(canvas: HTMLCanvasElement, camera: PerspectiveCamera, scene: Scene, objects: Map<string,{root:Object3D;pickable?:boolean}>, options: EditorOptions) {
-    const controls = new TransformControls(camera,canvas);
+export function createEditorViewport(target: HTMLCanvasElement | ViewportSurface, camera: PerspectiveCamera, scene: Scene, objects: Map<string,{root:Object3D;pickable?:boolean}>, options: EditorOptions) {
+    const surface = isViewportSurface(target) ? target : createDomViewportSurface(target);
+    const controls = new TransformControls(camera, surface.domCanvas ?? undefined);
     const helper = controls.getHelper();
     scene.add(helper);
     let state: EditorViewportState = {scene:null,selectedId:null,tool:'translate',enabled:false};
@@ -114,8 +116,46 @@ export function createEditorViewport(canvas: HTMLCanvasElement, camera: Perspect
     let settle: {id:Id; revision:number; transform:Transform} | null = null;
     let pending = false, disposed = false;
     let down: {x:number;y:number;gizmo:boolean} | null = null;
+    let gizmoPointerId: number | null = null;
+    const detach: (() => void)[] = [];
+    // Worker mode: drive TransformControls directly through its public NDC pointer API without a DOM or document shim (ADR 0002).
+    if (!surface.domCanvas) {
+        // @types/three declares PointerEvent here, while TransformControls.js takes `{ x, y, button }` in NDC.
+        const toPointer = (event: ViewportPointerEvent): PointerEvent | null => {
+            const ndc = clientToNdc(event.clientX, event.clientY, surface.rect());
+            return ndc ? ({ x: ndc.x, y: ndc.y, button: event.button } as unknown as PointerEvent) : null;
+        };
+        detach.push(
+            surface.on('pointermove', event => {
+                if (!controls.enabled) return;
+                const pointer = toPointer(event);
+                if (!pointer) return;
+                if (gizmoPointerId !== null && event.pointerId === gizmoPointerId) controls.pointerMove(pointer);
+                else if (event.pointerType === 'mouse' || event.pointerType === 'pen') controls.pointerHover(pointer);
+            }),
+            surface.on('pointerdown', event => {
+                if (!controls.enabled) return;
+                const pointer = toPointer(event);
+                if (!pointer) return;
+                controls.pointerHover(pointer);
+                if (controls.axis !== null) helper.updateMatrixWorld(true);
+                controls.pointerDown(pointer);
+                if (controls.dragging) {
+                    gizmoPointerId = event.pointerId;
+                    try { surface.setPointerCapture(event.pointerId); } catch {}
+                }
+            }),
+            surface.on('pointerup', event => {
+                if (gizmoPointerId === null || event.pointerId !== gizmoPointerId) return;
+                gizmoPointerId = null;
+                try { surface.releasePointerCapture(event.pointerId); } catch {}
+                const pointer = toPointer(event) ?? ({ x: 0, y: 0, button: event.button } as unknown as PointerEvent);
+                controls.pointerUp(pointer);
+            }),
+        );
+    }
     const navigation = options.onNavigate ? createViewportNavigation({
-        canvas,
+        canvas: surface,
         allowed: () => state.enabled && !pending && !disposed && !gesture && !controls.dragging,
         gizmoHit: () => controls.axis !== null || controls.dragging,
         persistent: () => state.scene,
@@ -213,34 +253,39 @@ export function createEditorViewport(canvas: HTMLCanvasElement, camera: Perspect
         if (gesture && !gesture.committer.owns(revision)) stop();
         if (settle && revision >= settle.revision) settle = null;
     };
-    const pointerDown = (event:PointerEvent) => {if(event.button!==0)return;canvas.focus();down={x:event.clientX,y:event.clientY,gizmo:controls.axis!==null || controls.dragging};};
-    const pointerUp = (event:PointerEvent) => {
+    const pointerDown = (event:ViewportPointerEvent) => {if(event.button!==0)return;surface.focus();down={x:event.clientX,y:event.clientY,gizmo:controls.axis!==null || controls.dragging};};
+    const pointerUp = (event:ViewportPointerEvent) => {
         const click=down;down=null;
         if(!click || click.gizmo || controls.dragging || gesture || !state.enabled || pending || Math.hypot(event.clientX-click.x,event.clientY-click.y)>4)return;
-        const rect=canvas.getBoundingClientRect();
-        if(!rect.width || !rect.height)return;
-        const ray=new Raycaster();ray.setFromCamera(new Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),camera);
+        const ndc=clientToNdc(event.clientX,event.clientY,surface.rect());
+        if(!ndc)return;
+        const ray=new Raycaster();ray.setFromCamera(new Vector2(ndc.x,ndc.y),camera);
         const roots=pickRoots(objects);
         const hit=ray.intersectObjects(roots.map(([,v])=>v.root),true)[0];
         let node: Object3D | undefined=hit?.object;
         while(node){const match=roots.find(([,v])=>v.root===node);if(match){options.onSelect(match[0]);return;}node=node.parent??undefined;}
         options.onSelect(null);
     };
-    const abort = () => {down=null;cancel();};
-    const key = (event:KeyboardEvent) => {
-        if(event.key==='Escape' && (gesture || down || controls.dragging)){event.preventDefault();abort();return;}
-        if(event.key==='Tab' && !event.shiftKey && !event.altKey && !event.metaKey && options.onCycleCamera && !navigation?.active()){event.preventDefault();options.onCycleCamera(event.ctrlKey?-1:1);}
+    const abort = () => {
+        if (gizmoPointerId !== null) { try { surface.releasePointerCapture(gizmoPointerId); } catch {} gizmoPointerId = null; }
+        down=null;cancel();
+    };
+    const key = (event:ViewportKeyEvent) => {
+        if(event.key==='Escape' && (gesture || down || controls.dragging)){event.preventDefault?.();abort();return;}
+        if(event.key==='Tab' && !event.shiftKey && !event.altKey && !event.metaKey && options.onCycleCamera && !navigation?.active()){event.preventDefault?.();options.onCycleCamera(event.ctrlKey?-1:1);}
     };
     controls.addEventListener('mouseDown',begin);
     controls.addEventListener('objectChange',draft);
     controls.addEventListener('mouseUp',release);
-    canvas.addEventListener('pointerdown',pointerDown);
-    canvas.addEventListener('pointerup',pointerUp);
-    canvas.addEventListener('pointercancel',abort);
-    canvas.addEventListener('lostpointercapture',abort);
-    canvas.addEventListener('blur',abort);
-    canvas.addEventListener('keydown',key);
-    canvas.ownerDocument.defaultView?.addEventListener('blur',abort);
+    detach.push(
+        surface.on('pointerdown',pointerDown),
+        surface.on('pointerup',pointerUp),
+        surface.on('pointercancel',abort),
+        surface.on('lostpointercapture',abort),
+        surface.on('blur',abort),
+        surface.on('keydown',key),
+        surface.on('windowblur',abort),
+    );
     refresh();
     return {
         sync(next:EditorViewportState) {if(gesture && (next.selectedId!==gesture.id || !next.scene || !next.enabled || next.tool!==state.tool))stop();if(next.scene)owned(next.scene.revision);state=next;navigation?.allowedChanged();refresh();},
@@ -254,6 +299,6 @@ export function createEditorViewport(canvas: HTMLCanvasElement, camera: Perspect
         // The navigation draft of a camera, drawn instead of the scene value during a gesture.
         cameraTransform(id:Id) {return navigation?.transform(id) ?? null;},
         refresh,
-        dispose() {if(disposed)return;disposed=true;down=null;stop();settle=null;navigation?.dispose();controls.removeEventListener('mouseDown',begin);controls.removeEventListener('objectChange',draft);controls.removeEventListener('mouseUp',release);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',abort);canvas.removeEventListener('lostpointercapture',abort);canvas.removeEventListener('blur',abort);canvas.removeEventListener('keydown',key);canvas.ownerDocument.defaultView?.removeEventListener('blur',abort);controls.detach();controls.dispose();helper.removeFromParent();}
+        dispose() {if(disposed)return;disposed=true;down=null;stop();settle=null;navigation?.dispose();controls.removeEventListener('mouseDown',begin);controls.removeEventListener('objectChange',draft);controls.removeEventListener('mouseUp',release);for(const off of detach)off();controls.detach();if(surface.domCanvas)controls.dispose();else helper.dispose();helper.removeFromParent();}
     };
 }

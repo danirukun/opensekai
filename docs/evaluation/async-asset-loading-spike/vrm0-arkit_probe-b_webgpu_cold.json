@@ -1,0 +1,67 @@
+{
+  "track": "probe-b",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:15:09.892Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "cold",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "avatar_7b7c689e4e2ad3e6f6fe6cdb615ffad76d81ff788fcf61e7b9473fa73e024373",
+    "name": "Catboy with black hoodie",
+    "kind": "avatar",
+    "bytes": 22771036,
+    "meshCount": 74,
+    "materialCount": 82,
+    "shaderProfile": "mtoon"
+  },
+  "totalMs": 1251,
+  "stalls": {
+    "maxRafGapMs": 18,
+    "p95RafGapMs": 17,
+    "rafGapsOver50Ms": 0,
+    "rafGapsOver100Ms": 0,
+    "maxBlockMs": 0,
+    "blocksOver50Ms": 0,
+    "blocksOver100Ms": 0,
+    "longBlocks": [],
+    "stages": {
+      "prepare": {
+        "durationMs": 1251,
+        "maxBlockMs": 0
+      },
+      "workerFetch": {
+        "durationMs": 241,
+        "maxBlockMs": null
+      },
+      "workerParse": {
+        "durationMs": 207,
+        "maxBlockMs": null
+      },
+      "workerPrepare": {
+        "durationMs": 442,
+        "maxBlockMs": null
+      },
+      "workerInstall": {
+        "durationMs": 159,
+        "maxBlockMs": null
+      }
+    }
+  },
+  "workerStability": {
+    "webgpuInitOk": true,
+    "renderOk": true,
+    "resizeOk": true,
+    "disposeRecreateOk": true,
+    "webgl2FallbackOk": true,
+    "pipelineErrors": [],
+    "failureReason": null
+  },
+  "clickProbe": {
+    "clickCount": 15,
+    "lastClickLatencyMs": 6,
+    "maxClickLatencyMs": 16
+  }
+}

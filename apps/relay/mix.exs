@@ -5,18 +5,18 @@ defmodule Relay.MixProject do
     [
       app: :relay,
       version: "0.1.0",
-      elixir: "~> 1.18",
-      elixirc_paths: elixirc_paths(Mix.env()),
+      elixir: "~> 1.17",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
+      elixirc_paths: elixirc_paths(Mix.env()),
       releases: [relay: [include_executables_for: [:unix]]]
     ]
   end
 
   def application do
     [
-      mod: {Relay.Application, []},
-      extra_applications: [:logger, :runtime_tools, :inets, :ssl, :crypto]
+      extra_applications: [:logger, :crypto],
+      mod: {Relay.Application, []}
     ]
   end
 
@@ -25,11 +25,11 @@ defmodule Relay.MixProject do
 
   defp deps do
     [
-      {:phoenix, "~> 1.8.0"},
-      {:bandit, "~> 1.15.0"},
+      {:phoenix, "~> 1.7.18"},
       {:jason, "~> 1.4"},
-      {:ex_webrtc, "~> 0.18.0"},
-      {:ex_sctp, "~> 0.1.3"}
+      {:plug_cowboy, "~> 2.7"},
+      {:ex_webrtc, "0.18.0"},
+      {:ex_sctp, "0.1.3"}
     ]
   end
 end

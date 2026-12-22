@@ -51,6 +51,16 @@ fn animation_patch_rejects_unknown_pose() {
     assert!(validate_value::<ScenePatch>(&v).is_err());
     v["operations"][0]["animation"]["overlayingPoses"][0]["pose"] = json!("wave");
     assert!(validate_value::<ScenePatch>(&v).is_ok());
+    for pose in [
+        "idleGeneric",
+        "layerNodOnce",
+        "emoteWalk",
+        "sitNormalFemale",
+        "sleepRelaxed",
+    ] {
+        v["operations"][0]["animation"]["overlayingPoses"][0]["pose"] = json!(pose);
+        assert!(validate_value::<ScenePatch>(&v).is_ok(), "failed for {pose}");
+    }
 }
 
 #[test]

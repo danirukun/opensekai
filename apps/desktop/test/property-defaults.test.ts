@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {DEFAULT_AVATAR_LIGHTING,DEFAULT_CAMERA_GRADING,DEFAULT_TRACKING_SMOOTHING,type SceneEntity} from '@opensekai/contracts';
+import {DEFAULT_AVATAR_LIGHTING,DEFAULT_CAMERA_GRADING,DEFAULT_REMOTE_SMOOTHING,DEFAULT_TRACKING_SMOOTHING,type SceneEntity} from '@opensekai/contracts';
 import {makeAuthoringEntity} from '../src/editor/authoring';
 import type {AddKind} from '../src/editor/live-fields';
 import {changedFields,defaultsFor,resetFieldIds,sameValue,valuesFor} from '../src/editor/property-defaults';
@@ -29,13 +29,13 @@ it('takes a light default from its current type (R1)',()=>{
 it('lists the reset fields of each kind and light type, and none of R4 (R3, R4)',()=>{
  const ids=(kind:AddKind)=>resetFieldIds(add(kind));
  const base=['visible','position','rotation','scale'];
- expect(ids('camera')).toEqual([...base,'renderEnvironment','antiAliasing','toneMapping','exposure','brightness','contrast','vibrance','tint','bloomIntensity','bloomThreshold','bloomRadius','lensDirt','vignetting','nightVision','blur','pixelate','focalLengthMm','fStop','focusDistance','autofocus','sensorPreset','near','far','controlMode','sensitivity']);
+ expect(ids('camera')).toEqual([...base,'renderEnvironment','antiAliasing','toneMapping','exposure','brightness','contrast','vibrance','tint','bloomIntensity','bloomThreshold','bloomRadius','lensDirt','vignetting','nightVision','blur','pixelate','depthOfField','lensFlare','anamorphicFlare','filmGrain','focalLengthMm','fStop','focusDistance','autofocus','sensorPreset','near','far','controlMode','sensitivity']);
  expect(ids('directionalLight')).toEqual([...base,'color','intensity','affectCharacters','affectProps','affectEnvironment','shadow']);
  expect(ids('pointLight')).toEqual([...base,'color','intensity','range','volumetric','affectCharacters','affectProps','affectEnvironment','shadow']);
  expect(ids('spotLight')).toEqual([...base,'color','intensity','range','angleDegrees','penumbra','beam','volumetric','affectCharacters','affectProps','affectEnvironment','shadow']);
  expect(ids('ambientLight')).toEqual([...base,'color','intensity','affectCharacters','affectProps','affectEnvironment']);
  expect(ids('haze')).toEqual([...base,'density','smoke','intensity','drift']);
- expect(ids('environment')).toEqual([...base,'reflectionsIntensity']);
+ expect(ids('environment')).toEqual([...base,'reflectionsIntensity','allowLightsToAffectCharacters']);
  expect(ids('character')).toEqual([...base,'idleAnimation','rimStrength','rimWidth','rimTint','shadowStrength','environmentFill','bodyMovementIntensity','trackedParts']);
  const tracking=['smoothing','minCutoff','beta','derivativeCutoff','headIntensity','headOffsetX','headOffsetY','headOffsetZ','eyeIntensity','blendShapeSensitivity','linkedBlink'];
  expect(ids('vmc')).toEqual(['bindAddress','port','address',...tracking]);
@@ -84,6 +84,11 @@ it('treats a missing optional field as its fallback (R2)',()=>{
  expect(changedFields(atOrigin({...environment,reflectionsIntensity:undefined})).size).toBe(0);
  expect(changedFields({...source,smoothing:undefined,mapping:undefined}).size).toBe(0);
  expect(changedFields({...source,smoothing:{...DEFAULT_TRACKING_SMOOTHING,beta:2}})).toEqual(new Set(['beta']));
+ // A guest source has its own smoothing default: the default of a local source shows as a change on it.
+ const guest=makeAuthoringEntity('remote','guest',[]),smoothed=(entity:SceneEntity)=>[...changedFields(entity)].filter(id=>['smoothing','minCutoff','beta','derivativeCutoff'].includes(id));
+ expect(smoothed(guest)).toEqual([]);
+ expect(smoothed({...guest,smoothing:{...DEFAULT_REMOTE_SMOOTHING}} as SceneEntity)).toEqual([]);
+ expect(smoothed({...guest,smoothing:{...DEFAULT_TRACKING_SMOOTHING}} as SceneEntity)).toEqual(['minCutoff']);
  const avatar=add('character');
  if(avatar.kind!=='avatar')throw new Error('avatar');
  // A missing idle animation shows off; the add default is on.

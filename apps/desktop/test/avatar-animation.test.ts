@@ -54,4 +54,20 @@ describe('avatar animation editor helpers', () => {
     copy.overrideHandPoses.left!.enabled = false;
     expect(raw.overrideHandPoses.left.enabled).toBe(true);
   });
+
+  it('applies defaultMask when switching pose categories unless the user customized the mask', () => {
+    const base = animationOf(undefined);
+    const entry = newOverlayEntry([]);
+    const withEntry = {...base, overlayingPoses: [entry!]};
+    const sitting = withOverlayPose(withEntry, 'overlay-1', 'sitNormalFemale');
+    expect(sitting.overlayingPoses[0]?.maskedBodyParts).toContain('leftLeg');
+    expect(sitting.overlayingPoses[0]?.maskedBodyParts).toContain('body');
+
+    const custom = {
+      ...base,
+      overlayingPoses: [{id: 'overlay-1', pose: 'rest' as const, maskedBodyParts: ['rightArm' as const], weight: 1}],
+    };
+    const kept = withOverlayPose(custom, 'overlay-1', 'sitNormalFemale');
+    expect(kept.overlayingPoses[0]?.maskedBodyParts).toEqual(['rightArm']);
+  });
 });

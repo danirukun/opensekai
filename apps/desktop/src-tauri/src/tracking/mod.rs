@@ -166,7 +166,9 @@ fn route_source(id: &str, name: &str, config: &TrackingConfig) -> Option<Result<
             port,
             sender_address,
         ),
-        TrackingConfig::Mediapipe { .. } | TrackingConfig::FaceKit { .. } => return None,
+        TrackingConfig::Mediapipe { .. }
+        | TrackingConfig::FaceKit { .. }
+        | TrackingConfig::Remote { .. } => return None,
     };
     if !enabled {
         return None;
@@ -271,7 +273,9 @@ impl TrackingManager {
                     ..
                 } if !matches!(
                     config,
-                    TrackingConfig::Mediapipe { .. } | TrackingConfig::FaceKit { .. }
+                    TrackingConfig::Mediapipe { .. }
+                        | TrackingConfig::FaceKit { .. }
+                        | TrackingConfig::Remote { .. }
                 ) =>
                 {
                     Some((id.clone(), name.clone(), *generation, config.clone()))

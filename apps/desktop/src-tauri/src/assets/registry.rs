@@ -12,6 +12,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -26,10 +27,16 @@ struct Entry {
     record: AssetRecord,
     path: PathBuf,
 }
+/// A model that the host process holds in memory only: the avatar of a guest (guest rooms R48, R49).
+struct MemoryAsset {
+    record: AssetRecord,
+    bytes: Arc<Vec<u8>>,
+}
 pub struct AssetRegistry {
     root: PathBuf,
     library: PathBuf,
     entries: HashMap<String, Entry>,
+    memory: HashMap<String, MemoryAsset>,
 }
 fn error(code: ErrorCode, id: &str) -> AppError {
     AppError {
@@ -60,6 +67,11 @@ fn hex(bytes: &[u8]) -> String {
 }
 pub const MAX_IMPORT_BYTES: u64 = 256 * 1024 * 1024;
 pub const MAX_GLB_JSON_BYTES: usize = 16 * 1024 * 1024;
+/// The largest model that a guest can share (guest rooms `GUEST_AVATAR_MAX_BYTES`). It is the import limit,
+/// so a guest can share each model that it can import.
+pub const GUEST_AVATAR_MAX_BYTES: u64 = MAX_IMPORT_BYTES;
+/// The ID prefix of a memory asset. The same value is `GUEST_ASSET_PREFIX` in `packages/contracts`.
+pub const GUEST_ASSET_PREFIX: &str = "guest_";
 impl AssetRegistry {
     pub fn empty(root: &Path) -> Result<Self, AppError> {
         std::fs::create_dir_all(root).map_err(|_| error(ErrorCode::Unavailable, ""))?;
@@ -70,6 +82,7 @@ impl AssetRegistry {
             library: root.join("library"),
             root,
             entries: HashMap::new(),
+            memory: HashMap::new(),
         };
         result.load_library()?;
         Ok(result)
@@ -366,10 +379,11 @@ impl AssetRegistry {
             library: root.join("library"),
             root,
             entries,
+            memory: HashMap::new(),
         })
     }
     pub fn fixture_records(&self) -> Vec<AssetRecord> {
-        self.records()
+        self.stored_records()
             .into_iter()
             .filter(|r| {
                 !r.id.starts_with("avatar_")
@@ -380,10 +394,51 @@ impl AssetRegistry {
             })
             .collect()
     }
+    /// Each record that the session and the Editor know: the stored assets and the memory assets.
     pub fn records(&self) -> Vec<AssetRecord> {
+        let mut records: Vec<_> = self
+            .entries
+            .values()
+            .map(|e| e.record.clone())
+            .chain(self.memory.values().map(|m| m.record.clone()))
+            .collect();
+        records.sort_by(|a, b| a.id.cmp(&b.id));
+        records
+    }
+    /// The records of the assets that have a file. The operator API lists only these (guest rooms R49).
+    pub fn stored_records(&self) -> Vec<AssetRecord> {
         let mut records: Vec<_> = self.entries.values().map(|e| e.record.clone()).collect();
         records.sort_by(|a, b| a.id.cmp(&b.id));
         records
+    }
+    /// Keeps the checked model of a guest in memory. It writes no file.
+    pub fn put_memory(&mut self, record: AssetRecord, bytes: Vec<u8>) {
+        self.memory.insert(
+            record.id.clone(),
+            MemoryAsset {
+                record,
+                bytes: Arc::new(bytes),
+            },
+        );
+    }
+    /// The bytes and the record of a memory asset.
+    pub fn memory(&self, id: &str) -> Option<(Arc<Vec<u8>>, AssetRecord)> {
+        self.memory
+            .get(id)
+            .map(|asset| (asset.bytes.clone(), asset.record.clone()))
+    }
+    /// Drops the named memory assets and returns the IDs that it had.
+    pub fn remove_memory(&mut self, ids: &[String]) -> Vec<String> {
+        ids.iter()
+            .filter(|id| self.memory.remove(id.as_str()).is_some())
+            .cloned()
+            .collect()
+    }
+    /// Drops each memory asset and returns the IDs.
+    pub fn clear_memory(&mut self) -> Vec<String> {
+        let mut ids: Vec<_> = self.memory.drain().map(|(id, _)| id).collect();
+        ids.sort();
+        ids
     }
     pub fn read(&self, id: &str) -> Result<Vec<u8>, AppError> {
         let (path, record) = self.locate(id)?;
@@ -899,11 +954,6 @@ pub fn stage_avatar(library: &Path, path: &Path) -> Result<StagedAsset, AppError
     let (json, raw) = validate_import_file(copy.as_file_mut(), count)?;
     // Only a new import: a record that is already stored is not checked again.
     super::check_required(&json, super::VRM_REQUIRED)?;
-    let expressions = super::vrm::vrm_expressions(&json, &raw);
-    let eye_bones = Some(super::vrm::vrm_has_eye_bones(&json));
-    let rig = super::vrm::vrm_rig(&json);
-    let meshes = Some(super::vrm::vrm_meshes(&json));
-    let materials = Some(super::materials::model_materials(&json));
     let sha256 = hex(&hash.finalize());
     let id = format!("avatar_{sha256}");
     let name = meta_name(&json)
@@ -913,26 +963,7 @@ pub fn stage_avatar(library: &Path, path: &Path) -> Result<StagedAsset, AppError
                 .and_then(bounded_name)
         })
         .unwrap_or_else(|| "Avatar".into());
-    let record = AssetRecord {
-        id: id.clone(),
-        format: AssetFormat::Vrm,
-        sha256,
-        bytes: count,
-        source_url: None,
-        license_label: "User supplied".into(),
-        importer_version: 1,
-        name: name.clone(),
-        credits: None,
-        catalog: None,
-        expressions,
-        eye_bones,
-        rig,
-        meshes,
-        materials,
-        image: None,
-        video: None,
-        animation: None,
-    };
+    let record = avatar_record(&json, &raw, id.clone(), sha256, count, name.clone(), "User supplied");
     copy.as_file()
         .sync_all()
         .map_err(|_| error(ErrorCode::Unavailable, ""))?;
@@ -944,6 +975,75 @@ pub fn stage_avatar(library: &Path, path: &Path) -> Result<StagedAsset, AppError
         files: vec![(copy, format!("{id}.vrm")), json],
         deduplicate: false,
     })
+}
+/// The record of a checked VRM: the names, the rig, the meshes, and the materials come from its JSON chunk.
+fn avatar_record(
+    json: &Value,
+    raw: &[u8],
+    id: String,
+    sha256: String,
+    bytes: u64,
+    name: String,
+    license_label: &str,
+) -> AssetRecord {
+    AssetRecord {
+        id,
+        format: AssetFormat::Vrm,
+        sha256,
+        bytes,
+        source_url: None,
+        license_label: license_label.into(),
+        importer_version: 1,
+        name,
+        credits: None,
+        catalog: None,
+        expressions: super::vrm::vrm_expressions(json, raw),
+        eye_bones: Some(super::vrm::vrm_has_eye_bones(json)),
+        rig: super::vrm::vrm_rig(json),
+        meshes: Some(super::vrm::vrm_meshes(json)),
+        materials: Some(super::materials::model_materials(json)),
+        image: None,
+        video: None,
+        animation: None,
+    }
+}
+/// Checks the model that a guest sent, as a VRM import does, and gives its record. It reads only the
+/// bytes: the model of another person gets no file (guest rooms R48). `owner` is the participant ID of
+/// the guest, so two guests with the same file have two assets.
+pub fn guest_avatar_record(bytes: &[u8], owner: &str) -> Result<AssetRecord, AppError> {
+    if bytes.len() as u64 > GUEST_AVATAR_MAX_BYTES {
+        return Err(invalid("Avatar exceeds the guest budget"));
+    }
+    let json = validate_glb(bytes)?;
+    validate_vrm_json(&json)?;
+    super::check_required(&json, super::VRM_REQUIRED)?;
+    // `validate_glb` passed, so the JSON chunk starts at byte 20 and has the length of the word at byte 12.
+    let json_len = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
+    if json_len > MAX_GLB_JSON_BYTES {
+        return Err(invalid("GLB JSON exceeds budget"));
+    }
+    let raw = &bytes[20..20 + json_len];
+    let sha256 = hex(&Sha256::digest(bytes));
+    let mut owned = Sha256::new();
+    owned.update(owner.as_bytes());
+    owned.update(b":");
+    owned.update(sha256.as_bytes());
+    let id = format!("{GUEST_ASSET_PREFIX}{}", hex(&owned.finalize()));
+    let name = meta_name(&json).unwrap_or_else(|| "Guest avatar".into());
+    let record = avatar_record(&json, raw, id, sha256, bytes.len() as u64, name, "Guest");
+    record.validate()?;
+    Ok(record)
+}
+/// The VRM version (0 or 1) and the meta object of a stored avatar, for the consent of a guest that
+/// shares it. None when the file does not open as a VRM, or its meta is larger than 16 KiB.
+pub fn avatar_meta(path: &Path) -> Option<(u8, Value)> {
+    let (json, _) = stored_vrm(path)?;
+    let (version, meta) = match json.pointer("/extensions/VRMC_vrm/meta") {
+        Some(meta) => (1, meta),
+        None => (0, json.pointer("/extensions/VRM/meta")?),
+    };
+    let small = meta.is_object() && serde_json::to_vec(meta).is_ok_and(|text| text.len() <= 16 * 1024);
+    small.then(|| (version, meta.clone()))
 }
 pub fn resolve_asset(id: &str, registry: &AssetRegistry) -> Result<PathBuf, AppError> {
     if !opaque(id) {
@@ -1634,6 +1734,66 @@ mod import_tests {
         b
     }
     #[test]
+    fn the_model_of_a_guest_is_checked_and_stays_in_memory() {
+        let dir = tempfile::tempdir().unwrap();
+        let bytes = vrm(include_str!("../../tests/fixtures/minimal-vrm1.json"));
+        let record = guest_avatar_record(&bytes, "guest-a").unwrap();
+        assert!(record.id.starts_with(GUEST_ASSET_PREFIX));
+        assert!(opaque(&record.id));
+        assert_eq!(record.sha256, hex(&Sha256::digest(&bytes)));
+        assert_eq!(record.bytes, bytes.len() as u64);
+        assert_eq!(record.name, "Test avatar");
+        assert_eq!(record.license_label, "Guest");
+        assert!(record.rig.is_some());
+        // Two guests with the same file have two assets, so one guest that leaves does not take the model of the other.
+        let other = guest_avatar_record(&bytes, "guest-b").unwrap();
+        assert_ne!(other.id, record.id);
+        assert_eq!(guest_avatar_record(&bytes, "guest-a").unwrap().id, record.id);
+
+        let mut r = AssetRegistry::empty(dir.path()).unwrap();
+        r.put_memory(record.clone(), bytes.clone());
+        r.put_memory(other.clone(), bytes.clone());
+        assert_eq!(r.memory(&record.id).unwrap().0.as_ref(), &bytes);
+        assert_eq!(r.records().len(), 2);
+        // It has no file, and the stored lists do not have it.
+        assert!(r.stored_records().is_empty());
+        assert!(r.fixture_records().is_empty());
+        assert!(r.locate(&record.id).is_err());
+        assert_eq!(std::fs::read_dir(r.library()).unwrap().count(), 0);
+        assert_eq!(r.remove_memory(&[record.id.clone(), "guest_missing".into()]), vec![record.id.clone()]);
+        assert!(r.memory(&record.id).is_none());
+        assert_eq!(r.clear_memory(), vec![other.id]);
+        assert!(r.records().is_empty());
+    }
+    #[test]
+    fn the_model_of_a_guest_passes_the_checks_of_an_import() {
+        let good = include_str!("../../tests/fixtures/minimal-vrm1.json");
+        // Not a GLB container, a GLB that is not a VRM, an external URI, and a required extension that the renderer cannot read.
+        assert!(guest_avatar_record(b"not a model", "guest").is_err());
+        assert!(guest_avatar_record(&vrm(r#"{"asset":{"version":"2.0"}}"#), "guest").is_err());
+        let external = good.replacen("\"asset\"", "\"images\":[{\"uri\":\"https://example.com/a.png\"}],\"asset\"", 1);
+        assert_ne!(external, good);
+        assert!(guest_avatar_record(&vrm(&external), "guest").is_err());
+        let required = good.replacen("\"asset\"", "\"extensionsRequired\":[\"KHR_draco_mesh_compression\"],\"asset\"", 1);
+        assert!(guest_avatar_record(&vrm(&required), "guest").is_err());
+        let mut cut = vrm(good);
+        cut.truncate(cut.len() - 4);
+        assert!(guest_avatar_record(&cut, "guest").is_err());
+    }
+    #[test]
+    fn the_meta_of_a_stored_avatar_gives_the_license_facts() {
+        let dir = tempfile::tempdir().unwrap();
+        let one = dir.path().join("one.vrm");
+        std::fs::write(&one, vrm(include_str!("../../tests/fixtures/minimal-vrm1.json"))).unwrap();
+        let (version, meta) = avatar_meta(&one).unwrap();
+        assert_eq!(version, 1);
+        assert_eq!(meta["name"], "Test avatar");
+        let zero = dir.path().join("zero.vrm");
+        std::fs::write(&zero, vrm(include_str!("../../tests/fixtures/minimal-vrm0.json"))).unwrap();
+        assert_eq!(avatar_meta(&zero).unwrap().0, 0);
+        assert!(avatar_meta(&dir.path().join("missing.vrm")).is_none());
+    }
+    #[test]
     fn managed_import_copies_content_and_deduplicates() {
         let source = tempfile::tempdir().unwrap();
         let managed = tempfile::tempdir().unwrap();
@@ -2101,6 +2261,11 @@ fn stored_glb(path: &Path) -> Option<Value> {
 /// Validates a stored or imported VRM and returns its JSON chunk, parsed and raw.
 fn validate_import_file(file: &mut std::fs::File, len: u64) -> Result<(Value, Vec<u8>), AppError> {
     let (json, raw) = read_glb_json(file, len)?;
+    validate_vrm_json(&json)?;
+    Ok((json, raw))
+}
+/// The VRM rules of an import: no external URI, one VRM extension of a known version, and a humanoid.
+fn validate_vrm_json(json: &Value) -> Result<(), AppError> {
     fn external(v: &Value) -> bool {
         match v {
             Value::Object(o) => o.iter().any(|(k, v)| k == "uri" || external(v)),
@@ -2108,7 +2273,7 @@ fn validate_import_file(file: &mut std::fs::File, len: u64) -> Result<(Value, Ve
             _ => false,
         }
     }
-    if external(&json) {
+    if external(json) {
         return Err(invalid("External GLB URI"));
     }
     let vrm1 = json.pointer("/extensions/VRMC_vrm");
@@ -2120,8 +2285,7 @@ fn validate_import_file(file: &mut std::fs::File, len: u64) -> Result<(Value, Ve
     {
         return Err(invalid("Unsupported VRM version"));
     }
-    super::vrm::validate_humanoid(&json, vrm0.is_some())?;
-    Ok((json, raw))
+    super::vrm::validate_humanoid(json, vrm0.is_some())
 }
 /// Reads the GLB container of a file and returns its JSON chunk, parsed and raw. It skips the binary chunk.
 fn read_glb_json(file: &mut std::fs::File, len: u64) -> Result<(Value, Vec<u8>), AppError> {

@@ -152,7 +152,8 @@ export function createEnvironmentLight(renderer: WebGPURenderer, makeMap: () => 
             };
         },
         room(light) { share.fill.value = light.fill; share.reflections.value.setRGB(...light.reflections); },
-        clearIbl() { activeIblKey = null; applyEnvMap(texture()); },
+        // Each frame without a sky IBL calls this: copies already hold the room map, so only a swap back does work or makes the map.
+        clearIbl() { if (activeIblKey === null) return; activeIblKey = null; applyEnvMap(texture()); },
         iblFromEquirect(source, key) {
             cachedPmrem(`equirect:${key}`, generator => generator.fromEquirectangular(source));
         },

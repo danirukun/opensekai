@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
-import { makeSmokeScene, upperBodyRotationTemplate, type SceneEntity } from '@opensekai/contracts';
+import { applyBlueprintOps, cameraSwayTemplate, importBlueprint, makeSmokeScene, upperBodyRotationTemplate, type SceneEntity } from '@opensekai/contracts';
 import { boneOptions } from '../src/blueprints/fields';
 import { availableTemplates, cameraSway, templateAvatar, templateCamera, templatesEnabled, faceOnlyBodyMotion } from '../src/blueprints/templates';
 import { currentInputValues, currentPropertyValue } from '../src/blueprints/current-value';
+import { graphCharacter, graphCharacters, retargetOps } from '../src/blueprints/retarget';
 
 const twoAvatars = () => {
  const scene = makeSmokeScene();
@@ -37,6 +38,53 @@ it('imports an enabled Face-Only Body Motion graph for the target character, and
  expect(new Set(targets)).toEqual(new Set(['second']));
  expect(faceOnlyBodyMotion({ ...twoAvatars(), entities: [] }, null, () => 'g').ok).toBe(false);
  expect(upperBodyRotationTemplate({ id: 'second', name: 'Second' }).graph.name).toBe('Upper Body Rotation');
+});
+
+it('points a graph at another character: each node that names the old character names the new one', () => {
+ const scene = twoAvatars();
+ const reply = faceOnlyBodyMotion(scene, 'performer', () => 'g');
+ if (!reply.ok) throw new Error(reply.error.message);
+ const graph = reply.data.graph;
+ expect(graphCharacter(graph, scene)).toBe('performer');
+ const ops = retargetOps(graph, 'performer', 'second');
+ // One edit for each node that names the character, and no edit for the math and variable nodes.
+ const naming = graph.nodes.filter(node => 'entityId' in node.settings);
+ expect(ops).toHaveLength(naming.length);
+ expect(ops.length).toBeLessThanOrEqual(64);
+ const applied = applyBlueprintOps([graph], ops);
+ if (!applied.ok) throw new Error(applied.error.message);
+ const moved = applied.data[0]!;
+ expect(graphCharacter(moved, scene)).toBe('second');
+ expect(JSON.stringify(moved)).not.toContain('"performer"');
+ // Only the character changes: the same nodes, wires, variables, and other settings.
+ expect(moved.connections).toEqual(graph.connections);
+ expect(moved.variables).toEqual(graph.variables);
+ expect(JSON.stringify(moved.nodes).replaceAll('"second"', '"performer"')).toBe(JSON.stringify(graph.nodes));
+ expect(retargetOps(moved, 'second', 'second')).toEqual([]);
+ expect(retargetOps(moved, 'performer', 'second')).toEqual([]);
+});
+
+it('has one character for a graph only when its nodes name exactly one character of the scene', () => {
+ const scene = twoAvatars();
+ const face = faceOnlyBodyMotion(scene, 'second', () => 'g');
+ if (!face.ok) throw new Error(face.error.message);
+ expect(graphCharacters(face.data.graph, scene)).toEqual(['second']);
+ // A graph for a camera names no character.
+ const main = scene.outputs.find(output => output.id === 'output_main')!.cameraId;
+ const camera = scene.entities.find(entity => entity.id === main)!;
+ if (camera.kind !== 'camera') throw new Error('fixture');
+ const sway = importBlueprint(cameraSwayTemplate({ id: camera.id, name: camera.name, position: camera.transform.position, rotation: camera.transform.rotation, fovDegrees: camera.lens.fovDegrees }), scene, () => 'c');
+ if (!sway.ok) throw new Error(sway.error.message);
+ expect(graphCharacter(sway.data.graph, scene)).toBeNull();
+ // A graph that names two characters has no single one to change.
+ const first = face.data.graph.nodes.find(node => 'entityId' in node.settings)!;
+ const mixed = { ...face.data.graph, nodes: face.data.graph.nodes.map(node => node.id === first.id ? { ...node, settings: { ...node.settings, entityId: 'performer' } } as typeof node : node) };
+ expect(graphCharacters(mixed, scene)).toEqual(['performer', 'second']);
+ expect(graphCharacter(mixed, scene)).toBeNull();
+ // A character that is no longer in the scene is not a character of the graph.
+ expect(graphCharacter(face.data.graph, { ...scene, entities: scene.entities.filter(entity => entity.id !== 'second') })).toBeNull();
+ expect(graphCharacter(null, scene)).toBeNull();
+ expect(graphCharacter(face.data.graph, null)).toBeNull();
 });
 
 it('labels humanoid bones for the bone picker', () => {

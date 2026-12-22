@@ -539,12 +539,31 @@ impl Shared {
     }
     /// Locates under the registry lock, then reads and verifies the file without it.
     /// Returns the bytes and the content type of the record format (B28 R6).
-    fn read_asset(&self, id: &str) -> Result<(Vec<u8>, &'static str), AppError> {
+    /// A memory asset is the model of a guest: only a renderer gets it, and the reply is not for a cache (guest rooms R49).
+    fn read_asset(&self, id: &str, renderer: bool) -> Result<AssetBody, AppError> {
+        if let Some((bytes, record)) = lock(&self.registry).memory(id) {
+            if !renderer {
+                return Err(err(ErrorCode::NotFound, "Asset unavailable or invalid"));
+            }
+            return Ok(AssetBody {
+                bytes: bytes.as_ref().clone(),
+                content_type: record.format.content_type(),
+                private: true,
+            });
+        }
         let (path, record) = lock(&self.registry).locate(id)?;
         self.asset_step(AssetStep::Read(id.into()));
-        crate::assets::read_located(&path, &record)
-            .map(|bytes| (bytes, record.format.content_type()))
+        crate::assets::read_located(&path, &record).map(|bytes| AssetBody {
+            bytes,
+            content_type: record.format.content_type(),
+            private: false,
+        })
     }
+}
+struct AssetBody {
+    bytes: Vec<u8>,
+    content_type: &'static str,
+    private: bool,
 }
 pub async fn start_service(config: ServiceConfig) -> Result<ServiceHandle, AppError> {
     start_service_with(config, crate::youtube::YouTubeConfig::default()).await
@@ -694,6 +713,22 @@ async fn deny_framing(mut response: axum::response::Response) -> axum::response:
 impl ServicePorts {
     pub fn now_ms(&self) -> u64 {
         self.shared.now_ms()
+    }
+    /// The file and the record of a stored asset. A memory asset has no file, so it is not found.
+    pub fn asset_file(&self, id: &str) -> Result<(PathBuf, AssetRecord), AppError> {
+        lock(&self.shared.registry).locate(id)
+    }
+    /// Keeps the checked model of a guest in memory (guest rooms R48).
+    pub fn put_guest_asset(&self, record: AssetRecord, bytes: Vec<u8>) {
+        lock(&self.shared.registry).put_memory(record, bytes);
+    }
+    /// Drops the named memory assets, or each one without a list. Returns the IDs that it dropped.
+    pub fn drop_guest_assets(&self, ids: Option<&[String]>) -> Vec<String> {
+        let mut registry = lock(&self.shared.registry);
+        match ids {
+            Some(ids) => registry.remove_memory(ids),
+            None => registry.clear_memory(),
+        }
     }
     pub fn set_key_monitor(&self, monitor: Arc<dyn crate::input::monitor::KeyMonitor>) {
         *lock(&self.shared.monitor) = monitor;
@@ -952,7 +987,7 @@ impl ServicePorts {
                 ));
             }
             for record in expected {
-                shared.read_asset(&record.id)?;
+                shared.read_asset(&record.id, false)?;
             }
             Ok(())
         })
@@ -1384,23 +1419,31 @@ async fn asset(
     else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    let authorized = token == shared.publisher_token
-        || token == shared.operator_token
-        || lock(&shared.inner).tickets.values().any(|t| t == token);
+    let renderer = lock(&shared.inner).tickets.values().any(|t| t == token);
+    let authorized = renderer || token == shared.publisher_token || token == shared.operator_token;
     if !authorized {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let registry = shared.clone();
-    let result = tokio::task::spawn_blocking(move || registry.read_asset(&id)).await;
+    let result = tokio::task::spawn_blocking(move || registry.read_asset(&id, renderer)).await;
     let mut response = match result {
-        Ok(Ok((bytes, content_type))) => (
-            [
-                ("content-type", content_type),
-                ("x-content-type-options", "nosniff"),
-            ],
-            bytes,
-        )
-            .into_response(),
+        Ok(Ok(body)) => {
+            let mut response = (
+                [
+                    ("content-type", body.content_type),
+                    ("x-content-type-options", "nosniff"),
+                ],
+                body.bytes,
+            )
+                .into_response();
+            if body.private {
+                // The model of a guest stays in memory: a client must not write it to its cache.
+                response
+                    .headers_mut()
+                    .insert("cache-control", axum::http::HeaderValue::from_static("no-store"));
+            }
+            response
+        }
         Ok(Err(e)) if e.code == ErrorCode::NotFound => StatusCode::NOT_FOUND.into_response(),
         _ => StatusCode::BAD_REQUEST.into_response(),
     };

@@ -1,0 +1,266 @@
+{
+  "track": "probe-a",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:16:22.216Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "cold",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "scene_126a7fc75d5951fd8e869e4c8272b373c1a49586b2fe3f4094de2fae1f0d2957",
+    "name": "TV01 Stage",
+    "kind": "environment",
+    "bytes": 4075308,
+    "meshCount": 25,
+    "materialCount": 25,
+    "shaderProfile": "pbr"
+  },
+  "totalMs": 526,
+  "stalls": {
+    "maxRafGapMs": 51,
+    "p95RafGapMs": 18,
+    "rafGapsOver50Ms": 1,
+    "rafGapsOver100Ms": 0,
+    "maxBlockMs": 52,
+    "blocksOver50Ms": 1,
+    "blocksOver100Ms": 0,
+    "longBlocks": [
+      {
+        "stage": "prepare",
+        "durationMs": 52,
+        "atMs": 324
+      }
+    ],
+    "stages": {
+      "fetch": {
+        "durationMs": 45,
+        "maxBlockMs": 0
+      },
+      "inspect": {
+        "durationMs": 198,
+        "maxBlockMs": 0
+      },
+      "parse": {
+        "durationMs": 9,
+        "maxBlockMs": 0
+      },
+      "prepare": {
+        "durationMs": 218,
+        "maxBlockMs": 52
+      },
+      "install": {
+        "durationMs": 13,
+        "maxBlockMs": 0
+      }
+    }
+  },
+  "perMaterialCompile": [
+    {
+      "meshName": "Object_32",
+      "materialNames": [
+        "material"
+      ],
+      "syncMs": 7,
+      "totalMs": 23
+    },
+    {
+      "meshName": "Object_33",
+      "materialNames": [
+        "material_1"
+      ],
+      "syncMs": 3,
+      "totalMs": 7
+    },
+    {
+      "meshName": "Object_34",
+      "materialNames": [
+        "material_2"
+      ],
+      "syncMs": 4,
+      "totalMs": 9
+    },
+    {
+      "meshName": "Object_35",
+      "materialNames": [
+        "material_3"
+      ],
+      "syncMs": 1,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Object_36",
+      "materialNames": [
+        "material_4"
+      ],
+      "syncMs": 1,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Object_37",
+      "materialNames": [
+        "material_5"
+      ],
+      "syncMs": 1,
+      "totalMs": 2
+    },
+    {
+      "meshName": "Object_38",
+      "materialNames": [
+        "TV_0"
+      ],
+      "syncMs": 5,
+      "totalMs": 17
+    },
+    {
+      "meshName": "Object_39",
+      "materialNames": [
+        "material_7"
+      ],
+      "syncMs": 1,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Object_40",
+      "materialNames": [
+        "TV_1"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Object_41",
+      "materialNames": [
+        "TV_0_9"
+      ],
+      "syncMs": 3,
+      "totalMs": 7
+    },
+    {
+      "meshName": "Object_42",
+      "materialNames": [
+        "material_10"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Object_43",
+      "materialNames": [
+        "material_11"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Object_44",
+      "materialNames": [
+        "NOSIGNAL"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Object_45",
+      "materialNames": [
+        "material_13"
+      ],
+      "syncMs": 4,
+      "totalMs": 24
+    },
+    {
+      "meshName": "Object_46",
+      "materialNames": [
+        "material_14"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Object_47",
+      "materialNames": [
+        "material_15"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Object_48",
+      "materialNames": [
+        "material_16"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Object_49",
+      "materialNames": [
+        "TV_0_17"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Object_50",
+      "materialNames": [
+        "TV_1_18"
+      ],
+      "syncMs": 0,
+      "totalMs": 3
+    },
+    {
+      "meshName": "Object_51",
+      "materialNames": [
+        "material_19"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Object_52",
+      "materialNames": [
+        "TVNOSIGNAL"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Object_53",
+      "materialNames": [
+        "material_21"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Object_54",
+      "materialNames": [
+        "NOSIGNALAL"
+      ],
+      "syncMs": 0,
+      "totalMs": 0
+    },
+    {
+      "meshName": "Object_55",
+      "materialNames": [
+        "material_23"
+      ],
+      "syncMs": 1,
+      "totalMs": 1
+    },
+    {
+      "meshName": "Object_56",
+      "materialNames": [
+        "material_24"
+      ],
+      "syncMs": 0,
+      "totalMs": 1
+    }
+  ],
+  "clickProbe": {
+    "clickCount": 2,
+    "lastClickLatencyMs": 23,
+    "maxClickLatencyMs": 23
+  }
+}

@@ -20,7 +20,7 @@ function inferenceHarness(){
  const bitmap={close:vi.fn()} as unknown as ImageBitmap;
  const tracker=createMediaPipeTracker({now:()=>4444,onSample,onInference,onStatus:s=>statuses.push(s),dependencies:{getUserMedia:async()=>({getTracks:()=>[cameraTrack],getVideoTracks:()=>[cameraTrack]}) as unknown as MediaStream,enumerateDevices:async()=>[],createWorker:()=>worker,createVideo:()=>video,createBitmap:async()=>bitmap}});
  const reply=(inferenceMs:number,expressions:Record<string,number>)=>worker.onmessage?.({data:{kind:'sample',inferenceMs,sample:{sourceId:source.id,generation:source.generation,receivedAtMs:4321.125,bones:{},expressions}}} as MessageEvent<WorkerReply>);
- return {tracker,statuses,onSample,onInference,worker,messages,reply,stopTrack,disconnect:()=>cameraTrack.onended?.()};
+ return {tracker,statuses,onSample,onInference,worker,messages,reply,stopTrack,video:video as unknown as {currentTime:number},disconnect:()=>cameraTrack.onended?.()};
 }
 it.each([true,false])('exposes completed inference timing with landmarks=%s and clears timing on Stop',async landmarks=>{
  const h=inferenceHarness();h.tracker.reconcile([source]);await vi.advanceTimersByTimeAsync(0);
@@ -39,4 +39,14 @@ it.each([NaN,Infinity,-1,60001])('rejects invalid measured worker inference dura
 it('clears completed inference timing when the active camera disconnects',async()=>{
  const h=inferenceHarness();h.tracker.reconcile([source]);await vi.advanceTimersByTimeAsync(0);h.reply(9.25,{jawOpen:.5});await vi.advanceTimersByTimeAsync(0);expect(h.statuses.at(-1)).toHaveProperty('inferenceMs',9.25);
  h.disconnect();expect(h.statuses.at(-1)).toMatchObject({state:'error',error:'Error: Camera device disconnected'});expect(h.statuses.at(-1)).not.toHaveProperty('inferenceMs');expect(h.stopTrack).toHaveBeenCalledOnce();await vi.advanceTimersByTimeAsync(100);h.tracker.shutdown();
+});
+it('takes a camera frame on pump when the window timer does not run',async()=>{
+ const h=inferenceHarness();h.tracker.reconcile([source]);await vi.advanceTimersByTimeAsync(0);
+ expect(h.messages.map(m=>m.kind)).toEqual(['init','frame']);
+ h.reply(5,{jawOpen:.5});await vi.advanceTimersByTimeAsync(0);
+ // The fake timers do not advance, as in a covered window. The camera has a new frame 40 ms later.
+ const now=performance.now();vi.spyOn(performance,'now').mockReturnValue(now+40);h.video.currentTime=2;
+ h.tracker.pump();h.tracker.pump();await Promise.resolve();await Promise.resolve();
+ expect(h.messages.filter(m=>m.kind==='frame')).toHaveLength(2);
+ vi.restoreAllMocks();h.tracker.shutdown();
 });

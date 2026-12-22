@@ -1,0 +1,67 @@
+{
+  "track": "probe-b",
+  "status": "pass",
+  "error": null,
+  "timestampUtc": "2026-11-28T23:21:04.748Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "backend": "webgpu",
+  "qualityProfile": "preview_v1",
+  "cacheState": "cold",
+  "withSnow": false,
+  "fixture": {
+    "assetId": "avatar_e5475ed3ce2b4156ecf7066bf6e11baa2cf7d2a81f03ecfabb5b2225f0375654",
+    "name": "Rem Kanashibari",
+    "kind": "avatar",
+    "bytes": 60847492,
+    "meshCount": 15,
+    "materialCount": 19,
+    "shaderProfile": "liltoon"
+  },
+  "totalMs": 3153,
+  "stalls": {
+    "maxRafGapMs": 67,
+    "p95RafGapMs": 18,
+    "rafGapsOver50Ms": 1,
+    "rafGapsOver100Ms": 0,
+    "maxBlockMs": 0,
+    "blocksOver50Ms": 0,
+    "blocksOver100Ms": 0,
+    "longBlocks": [],
+    "stages": {
+      "prepare": {
+        "durationMs": 3152,
+        "maxBlockMs": 0
+      },
+      "workerFetch": {
+        "durationMs": 620,
+        "maxBlockMs": null
+      },
+      "workerParse": {
+        "durationMs": 1574,
+        "maxBlockMs": null
+      },
+      "workerPrepare": {
+        "durationMs": 681,
+        "maxBlockMs": null
+      },
+      "workerInstall": {
+        "durationMs": 93,
+        "maxBlockMs": null
+      }
+    }
+  },
+  "workerStability": {
+    "webgpuInitOk": true,
+    "renderOk": true,
+    "resizeOk": true,
+    "disposeRecreateOk": true,
+    "webgl2FallbackOk": true,
+    "pipelineErrors": [],
+    "failureReason": null
+  },
+  "clickProbe": {
+    "clickCount": 24,
+    "lastClickLatencyMs": 10,
+    "maxClickLatencyMs": 16
+  }
+}

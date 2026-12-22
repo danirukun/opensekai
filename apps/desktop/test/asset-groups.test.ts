@@ -11,6 +11,7 @@ it('groups stable asset types and preserves scene order inside each group',()=>{
  const entities=[tracking('mediapipe','mp'),camera('second'),prop,tracking('vmc','v'),avatar,camera('first'),tracking('ifacialmocap','i'),tracking('openseeface','o')];
  expect(groupEntities(entities).map(group=>[group.key,group.entities.map(entity=>entity.id)])).toEqual([['camera',['second','first']],['avatar',['avatar']],['mesh',['prop']],['vmc',['v']],['ifacialmocap',['i']],['openseeface',['o']],['mediapipe',['mp']]]);
  expect(groupEntities([tracking('openseeface','o')])[0]?.label).toBe('OpenSeeFace Receivers');
+ expect(groupEntities([makeAuthoringEntity('remote','r',[])]).map(group=>[group.key,group.label])).toEqual([['remote','Guests']]);
 });
 it('omits empty groups and retains hidden matches in case-insensitive search',()=>{
  const hidden={...camera('hidden'),name:'Side Camera',visible:false};

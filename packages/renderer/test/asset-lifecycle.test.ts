@@ -10,13 +10,17 @@ it("reports missing asset and permits retry", async () => { const load = vi.fn()
 
 import { inspectContainer, disposeObject } from "../src/assets";
 import { Group, Mesh, BoxGeometry, MeshStandardNodeMaterial, Texture } from "three/webgpu";
+vi.mock("../src/environment-light", async importOriginal => ({
+    ...await importOriginal<typeof import("../src/environment-light")>(),
+    roomEnvironmentMap: () => () => ({ texture: new Texture(), dispose() {} })
+}));
 it("rejects external resource references before loading",()=>{const json=new TextEncoder().encode(JSON.stringify({asset:{version:"2.0"},images:[{uri:"https://example.invalid/image.png"}]}));const bytes=new ArrayBuffer(20+json.length);const view=new DataView(bytes);view.setUint32(0,0x46546c67,true);view.setUint32(4,2,true);view.setUint32(8,bytes.byteLength,true);view.setUint32(12,json.length,true);view.setUint32(16,0x4e4f534a,true);new Uint8Array(bytes,20).set(json);expect(()=>inspectContainer(bytes)).toThrow("resources are not supported");});
 it("disposes shared geometry material and texture once",()=>{const geometry=new BoxGeometry();const texture=new Texture();const material=new MeshStandardNodeMaterial({map:texture});const root=new Group();root.add(new Mesh(geometry,material),new Mesh(geometry,material));const a=vi.spyOn(geometry,"dispose"),b=vi.spyOn(material,"dispose"),c=vi.spyOn(texture,"dispose");disposeObject(root);expect(a).toHaveBeenCalledTimes(1);expect(b).toHaveBeenCalledTimes(1);expect(c).toHaveBeenCalledTimes(1);});
 
 const rendererPorts = vi.hoisted(() => ({ load: vi.fn(), render: vi.fn(), dispose: vi.fn(), setSize: vi.fn() }));
 vi.mock("../src/backend", () => ({ initializeBackend: async (canvas: HTMLCanvasElement) => ({
     backend: "webgl2",
-    renderer: { shadowMap: { enabled: false }, info: {memory: {geometries: 7, textures: 9}}, setSize: rendererPorts.setSize.mockImplementation((width: number, height: number) => {canvas.width = width; canvas.height = height;}), renderAsync: rendererPorts.render, compileAsync: vi.fn(async () => {}), dispose: rendererPorts.dispose }
+    renderer: { shadowMap: { enabled: false }, info: {memory: {geometries: 7, textures: 9}}, hasInitialized: () => true, setSize: rendererPorts.setSize.mockImplementation((width: number, height: number) => {canvas.width = width; canvas.height = height;}), renderAsync: rendererPorts.render, compileAsync: vi.fn(async () => {}), dispose: rendererPorts.dispose }
 }) }));
 vi.mock("../src/assets", async importOriginal => ({
     ...await importOriginal<typeof import("../src/assets")>(),

@@ -2,10 +2,11 @@ import type { CameraNavigation, Id, PatchOp, Reply, SceneEntity, SceneView, Tran
 import { NAVIGATION, freeLookFromTransform, freeLookStep, freeLookTurn, orbitDrag, orbitFromTransform, orbitPan, orbitPivot, orbitZoom, transformFromFreeLook, transformFromOrbit, type FreeLookState, type OrbitState } from './camera-navigation';
 import { createNavigationCommitter, type NavigationCommitter, type NavigationDraft } from './navigation-commits';
 import { add, followOffset, followShift, persistentCamera, shiftTransform, type Follow } from './orbit-follow';
+import { createDomViewportSurface, isViewportSurface, type ViewportKeyEvent, type ViewportMouseEvent, type ViewportPointerEvent, type ViewportSurface, type ViewportWheelEvent } from './viewport-surface';
 
 export interface NavigationEdit { sceneId: Id; expectedRevision: number; operations: PatchOp[] }
 export interface NavigationHost {
-    canvas: HTMLCanvasElement;
+    canvas: HTMLCanvasElement | ViewportSurface;
     // Selection and gizmo state allow navigation (R9), and the press did not hit a gizmo handle.
     allowed(): boolean;
     gizmoHit(): boolean;
@@ -35,8 +36,7 @@ export function wheelSteps(event: Pick<WheelEvent, 'deltaY' | 'deltaMode'>): num
 }
 
 export function createViewportNavigation(host: NavigationHost) {
-    const { canvas } = host;
-    const view = canvas.ownerDocument.defaultView;
+    const surface = isViewportSurface(host.canvas) ? host.canvas : createDomViewportSurface(host.canvas);
     let scene: SceneView | null = null;
     let gesture: Gesture | null = null;
     let press: Press | null = null;
@@ -48,7 +48,7 @@ export function createViewportNavigation(host: NavigationHost) {
 
     const navigation = (camera: Camera): CameraNavigation => camera.navigation ?? { mode: 'none' };
     const draft = (): NavigationDraft | null => gesture?.transform ? { transform: gesture.transform, ...(gesture.pivotOffset ? { pivotOffset: gesture.pivotOffset } : {}) } : null;
-    const stopKeys = () => { keys.clear(); fast = false; if (frameRequest !== null) view?.cancelAnimationFrame(frameRequest); frameRequest = null; lastStep = null; };
+    const stopKeys = () => { keys.clear(); fast = false; if (frameRequest !== null) surface.cancelFrame(frameRequest); frameRequest = null; lastStep = null; };
     const stopWheel = () => { if (wheelTimer !== null) clearTimeout(wheelTimer); wheelTimer = null; };
 
     const begin = (camera: Camera): Gesture | null => {
@@ -154,22 +154,22 @@ export function createViewportNavigation(host: NavigationHost) {
         const input = { forward: 0, right: 0, up: 0, fast, sensitivity: active.navigation.mode === 'none' ? 1 : active.navigation.sensitivity };
         for (const code of keys) { const [axis, sign] = KEYS[code]!; input[axis] += sign; }
         if (dt > 0) update(active, { kind: 'freeLook', state: freeLookStep(active.mode.state, input, dt) });
-        frameRequest = view?.requestAnimationFrame(step) ?? null;
+        frameRequest = surface.requestFrame(step);
     };
 
-    const pointerDown = (event: PointerEvent) => {
+    const pointerDown = (event: ViewportPointerEvent) => {
         if (press || event.button > 2) return;
         const camera = navigationCamera(scene);
         if (!camera || !host.allowed()) return;
         const mode = navigation(camera).mode;
         if (mode === 'none' || (mode === 'freeLook' && event.button !== 2) || (event.button === 0 && host.gizmoHit())) return;
-        if (event.button !== 0) event.preventDefault();
-        canvas.focus();
-        try { canvas.setPointerCapture(event.pointerId); } catch { return; }
+        if (event.button !== 0) event.preventDefault?.();
+        surface.focus();
+        try { surface.setPointerCapture(event.pointerId); } catch { return; }
         press = { button: event.button, pointerId: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false };
         if (event.button === 2) suppressMenu = true;
     };
-    const pointerMove = (event: PointerEvent) => {
+    const pointerMove = (event: ViewportPointerEvent) => {
         if (!press || event.pointerId !== press.pointerId) return;
         if (!press.moved && Math.hypot(event.clientX - press.x, event.clientY - press.y) <= CLICK_PX) return;
         const camera = navigationCamera(scene);
@@ -183,12 +183,12 @@ export function createViewportNavigation(host: NavigationHost) {
         const mode = active.mode;
         if (mode.kind === 'freeLook') update(active, { kind: 'freeLook', state: freeLookTurn(mode.state, dx, dy, sensitivity) });
         else if (press.button === 1) {
-            const panned = orbitPan(mode.state, dx, dy, canvas.getBoundingClientRect().height, active.fov);
+            const panned = orbitPan(mode.state, dx, dy, surface.rect().height, active.fov);
             if (active.navigation.mode === 'orbitCharacter') active.pivotOffset = (active.pivotOffset ?? active.navigation.pivotOffset).map((value, i) => value + panned.delta[i]!) as Vec3;
             update(active, { kind: 'orbit', state: panned.state, panned: true });
         } else update(active, { kind: 'orbit', state: orbitDrag(mode.state, dx, dy, sensitivity), panned: mode.panned });
     };
-    const pointerUp = (event: PointerEvent) => {
+    const pointerUp = (event: ViewportPointerEvent) => {
         const ended = press;
         if (!ended || event.pointerId !== ended.pointerId) return;
         press = null;
@@ -196,54 +196,56 @@ export function createViewportNavigation(host: NavigationHost) {
             // A right drag does not open the context menu; a right click still does (R7).
             if (menuTimer !== null) clearTimeout(menuTimer);
             menuTimer = setTimeout(() => { suppressMenu = false; menuTimer = null; }, 300);
-            if (!ended.moved) canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: event.clientX, clientY: event.clientY, button: 2 }));
+            if (!ended.moved) surface.dispatchContextMenu(event.clientX, event.clientY);
         }
         finish();
     };
-    const lostCapture = (event: PointerEvent) => { if (press && event.pointerId === press.pointerId) { press = null; finish(); } };
+    const lostCapture = (event: ViewportPointerEvent) => { if (press && event.pointerId === press.pointerId) { press = null; finish(); } };
     const blur = () => { press = null; stopWheel(); finish(); };
-    const contextMenu = (event: MouseEvent) => {
+    const contextMenu = (event: ViewportMouseEvent) => {
         if (!event.isTrusted || !suppressMenu) return;
-        event.preventDefault();
-        event.stopPropagation();
+        event.preventDefault?.();
+        event.stopPropagation?.();
     };
-    const middleDown = (event: MouseEvent) => { if (event.button === 1 && navigationCamera(scene)?.navigation?.mode === 'orbitCharacter') event.preventDefault(); };
-    const wheel = (event: WheelEvent) => {
+    const middleDown = (event: ViewportMouseEvent) => { if (event.button === 1 && navigationCamera(scene)?.navigation?.mode === 'orbitCharacter') event.preventDefault?.(); };
+    const wheel = (event: ViewportWheelEvent) => {
         const camera = navigationCamera(scene);
         if (!camera || navigation(camera).mode !== 'orbitCharacter') return;
-        event.preventDefault();
+        event.preventDefault?.();
         const active = begin(camera);
         if (!active || active.mode.kind !== 'orbit') return;
         update(active, { ...active.mode, state: orbitZoom(active.mode.state, wheelSteps(event)) });
         stopWheel();
         wheelTimer = setTimeout(() => { wheelTimer = null; finish(); }, WHEEL_IDLE_MS);
     };
-    const keyDown = (event: KeyboardEvent) => {
+    const keyDown = (event: ViewportKeyEvent) => {
         if (!press || press.button !== 2 || !(event.code in KEYS || event.key === 'Shift')) return;
         const camera = navigationCamera(scene);
         if (!camera || navigation(camera).mode !== 'freeLook') return;
-        event.preventDefault();
+        event.preventDefault?.();
         fast = event.shiftKey;
         if (!(event.code in KEYS)) return;
         if (!begin(camera)) return;
         press.moved = true;
         keys.add(event.code);
-        if (frameRequest === null) frameRequest = view?.requestAnimationFrame(step) ?? null;
+        if (frameRequest === null) frameRequest = surface.requestFrame(step);
     };
-    const keyUp = (event: KeyboardEvent) => { fast = event.shiftKey; if (keys.delete(event.code)) event.preventDefault(); };
+    const keyUp = (event: ViewportKeyEvent) => { fast = event.shiftKey; if (keys.delete(event.code)) event.preventDefault?.(); };
 
-    canvas.addEventListener('pointerdown', pointerDown);
-    canvas.addEventListener('pointermove', pointerMove);
-    canvas.addEventListener('pointerup', pointerUp);
-    canvas.addEventListener('pointercancel', lostCapture);
-    canvas.addEventListener('lostpointercapture', lostCapture);
-    canvas.addEventListener('mousedown', middleDown);
-    canvas.addEventListener('contextmenu', contextMenu);
-    canvas.addEventListener('wheel', wheel, { passive: false });
-    canvas.addEventListener('keydown', keyDown);
-    canvas.addEventListener('keyup', keyUp);
-    canvas.addEventListener('blur', blur);
-    view?.addEventListener('blur', blur);
+    const detach = [
+        surface.on('pointerdown', pointerDown),
+        surface.on('pointermove', pointerMove),
+        surface.on('pointerup', pointerUp),
+        surface.on('pointercancel', lostCapture),
+        surface.on('lostpointercapture', lostCapture),
+        surface.on('mousedown', middleDown),
+        surface.on('contextmenu', contextMenu),
+        surface.on('wheel', wheel, { passive: false }),
+        surface.on('keydown', keyDown),
+        surface.on('keyup', keyUp),
+        surface.on('blur', blur),
+        surface.on('windowblur', blur),
+    ];
     return {
         frame(next: SceneView) {
             scene = next;
@@ -267,18 +269,7 @@ export function createViewportNavigation(host: NavigationHost) {
         dispose() {
             abort();
             if (menuTimer !== null) clearTimeout(menuTimer);
-            canvas.removeEventListener('pointerdown', pointerDown);
-            canvas.removeEventListener('pointermove', pointerMove);
-            canvas.removeEventListener('pointerup', pointerUp);
-            canvas.removeEventListener('pointercancel', lostCapture);
-            canvas.removeEventListener('lostpointercapture', lostCapture);
-            canvas.removeEventListener('mousedown', middleDown);
-            canvas.removeEventListener('contextmenu', contextMenu);
-            canvas.removeEventListener('wheel', wheel);
-            canvas.removeEventListener('keydown', keyDown);
-            canvas.removeEventListener('keyup', keyUp);
-            canvas.removeEventListener('blur', blur);
-            view?.removeEventListener('blur', blur);
+            for (const off of detach) off();
         },
     };
 }

@@ -109,6 +109,37 @@ export interface WebLayerFrame {
     cssWidth: number; cssHeight: number;
     selectedId: Id | null;
 }
+/** Plain-data transform snapshot for rendering DOM CSS3D web layers on the main thread from a preview worker (ADR 0002). */
+export interface WebLayerScreenMatrix { entityId: Id; matrixWorld: number[]; visible: boolean }
+export interface WebLayerSnapshot {
+    plans: WebScreenPlan[];
+    screens: WebLayerScreenMatrix[];
+    projectionMatrix: number[];
+    matrixWorldInverse: number[];
+    near: number;
+    width: number;
+    height: number;
+    selectedId: Id | null;
+}
+
+export function captureWebLayerSnapshot(input: Omit<WebLayerFrame, "cssWidth" | "cssHeight">): WebLayerSnapshot {
+    const screens: WebLayerScreenMatrix[] = [];
+    for (const plan of input.plans) {
+        const root = input.root(plan.entityId);
+        if (!root) continue;
+        screens.push({ entityId: plan.entityId, matrixWorld: [...root.matrixWorld.elements], visible: root.visible });
+    }
+    return {
+        plans: input.plans.map(plan => ({ ...plan })),
+        screens,
+        projectionMatrix: [...input.camera.projectionMatrix.elements],
+        matrixWorldInverse: [...input.camera.matrixWorldInverse.elements],
+        near: input.camera.near,
+        width: input.width,
+        height: input.height,
+        selectedId: input.selectedId,
+    };
+}
 
 /**
  * The two page layers of one renderer instance (R5, R6, R7). Each layer has one CSS3DRenderer with its own scene. The
@@ -156,25 +187,76 @@ export function createWebLayers(layers: WebLayers) {
             frame.plan = plan;
         }
     };
+    const screenMatrix = new Matrix4();
+    const viewInverse = new Matrix4();
+    const renderCommon = (
+        plans: readonly WebScreenPlan[],
+        lookup: (entityId: Id) => { matrixWorld: Matrix4; visible: boolean } | undefined,
+        projectionMatrix: Matrix4,
+        cameraViewInverse: Matrix4,
+        near: number,
+        width: number,
+        height: number,
+        cssWidth: number,
+        cssHeight: number,
+        selectedId: Id | null,
+    ) => {
+        sync(plans);
+        if (width <= 0 || height <= 0) return;
+        for (const layer of [back, front]) {
+            layer.renderer.setSize(width, height);
+            layer.element.style.transform = `scale(${cssWidth / width}, ${cssHeight / height})`;
+        }
+        for (const frame of frames.values()) {
+            const root = lookup(frame.plan.entityId);
+            const aspect = webQuadWidth(frame.plan);
+            // The element is width × height px; the scale makes it 1 m high, on the quad (R7), in the CSS world.
+            if (root) frame.object.matrix.copy(world).multiply(root.matrixWorld).multiply(scale.makeScale(1 / frame.plan.height, 1 / frame.plan.height, 1));
+            const shown = !!root && frame.plan.visible && root.visible && quadInFront(root.matrixWorld, cameraViewInverse, aspect, near);
+            frame.element.style.visibility = shown ? "visible" : "hidden";
+            frame.element.style.opacity = !layers.interactive && frame.plan.onTop && frame.plan.entityId === selectedId ? "0.4" : "";
+        }
+        cssCamera.projectionMatrix.copy(projectionMatrix);
+        cssViewMatrix(cameraViewInverse, cssCamera.matrixWorldInverse);
+        for (const layer of [back, front]) layer.renderer.render(layer.scene, cssCamera);
+    };
+    const projection = new Matrix4();
     return {
         render(input: WebLayerFrame) {
-            sync(input.plans);
-            for (const layer of [back, front]) {
-                layer.renderer.setSize(input.width, input.height);
-                layer.element.style.transform = `scale(${input.cssWidth / input.width}, ${input.cssHeight / input.height})`;
-            }
-            for (const frame of frames.values()) {
-                const root = input.root(frame.plan.entityId);
-                const aspect = webQuadWidth(frame.plan);
-                // The element is width × height px; the scale makes it 1 m high, on the quad (R7), in the CSS world.
-                if (root) frame.object.matrix.copy(world).multiply(root.matrixWorld).multiply(scale.makeScale(1 / frame.plan.height, 1 / frame.plan.height, 1));
-                const shown = !!root && frame.plan.visible && root.visible && quadInFront(root.matrixWorld, input.camera.matrixWorldInverse, aspect, input.camera.near);
-                frame.element.style.visibility = shown ? "visible" : "hidden";
-                frame.element.style.opacity = !layers.interactive && frame.plan.onTop && frame.plan.entityId === input.selectedId ? "0.4" : "";
-            }
-            cssCamera.projectionMatrix.copy(input.camera.projectionMatrix);
-            cssViewMatrix(input.camera.matrixWorldInverse, cssCamera.matrixWorldInverse);
-            for (const layer of [back, front]) layer.renderer.render(layer.scene, cssCamera);
+            renderCommon(
+                input.plans,
+                id => { const root = input.root(id); return root ? { matrixWorld: root.matrixWorld, visible: root.visible } : undefined; },
+                input.camera.projectionMatrix,
+                input.camera.matrixWorldInverse,
+                input.camera.near,
+                input.width,
+                input.height,
+                input.cssWidth,
+                input.cssHeight,
+                input.selectedId,
+            );
+        },
+        renderSnapshot(snapshot: WebLayerSnapshot, cssWidth: number, cssHeight: number) {
+            const byId = new Map(snapshot.screens.map(screen => [screen.entityId, screen]));
+            projection.fromArray(snapshot.projectionMatrix);
+            viewInverse.fromArray(snapshot.matrixWorldInverse);
+            renderCommon(
+                snapshot.plans,
+                id => {
+                    const entry = byId.get(id);
+                    if (!entry) return undefined;
+                    screenMatrix.fromArray(entry.matrixWorld);
+                    return { matrixWorld: screenMatrix, visible: entry.visible };
+                },
+                projection,
+                viewInverse,
+                snapshot.near,
+                snapshot.width,
+                snapshot.height,
+                cssWidth,
+                cssHeight,
+                snapshot.selectedId,
+            );
         },
         /** The iframe of a screen, for tests. */
         frame(entityId: Id): HTMLIFrameElement | undefined { return frames.get(entityId)?.element; },

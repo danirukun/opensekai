@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HAND_POSE_IDS, OVERLAY_POSE_IDS } from '../avatar-animation';
+import { builtinPoseLabel, HAND_POSE_IDS, OVERLAY_POSE_IDS } from '../avatar-animation';
 import { ExpressionNameSchema } from '../expressions';
 import { NodeMeshesSchema } from '../meshes';
 import { HUMANOID_BONES } from '../tracking';
@@ -7,7 +7,7 @@ import { defineNode, exit, finite, IdSchema } from './define';
 import { transitionFields, transitionSettings } from './transition';
 import { materialNodes } from './prop';
 
-const overlayPoseOptions = OVERLAY_POSE_IDS.map(value => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }));
+const overlayPoseOptions = OVERLAY_POSE_IDS.map(value => ({ value, label: builtinPoseLabel(value) }));
 const handPoseOptions = HAND_POSE_IDS.map(value => ({ value, label: value }));
 const handSideOptions = [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }] as const;
 export const DEFAULT_OVERLAY_MASK = ['leftArm', 'rightArm', 'leftFingers', 'rightFingers'] as const;

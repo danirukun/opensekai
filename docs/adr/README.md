@@ -8,6 +8,7 @@ The rules are in `AGENTS.md`, section "Architecture decision records".
 | ADR | Title | Status | Date |
 | --- | --- | --- | --- |
 | [0001](0001-multiplayer-collab-relay-and-transport.md) | Multiplayer collab relay and mocap transport | Proposed | 2026-11-22 |
+| [0002](0002-offscreen-canvas-preview-worker.md) | OffscreenCanvas WebGPU preview worker | Accepted | 2026-11-30 |
 
 ## Template
 

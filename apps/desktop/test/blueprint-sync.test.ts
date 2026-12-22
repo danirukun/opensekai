@@ -212,3 +212,32 @@ it('commit gives the rejection of its own batch and drops the graph from the vie
  expect(await sync.commit([{ kind: 'createGraph', graph: graph as never }])).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message: 'Refused' } });
  expect(sync.view().map(item => item.id)).not.toContain('refused');
 });
+
+it('does not notify subscribers on an unchanged idle delta poll, but notifies when errors change', async () => {
+ let errors: Array<{ graphId: string; kind: 'compile' | 'runtime'; message: string; nodeId?: string }> = [];
+ const session = createSession(makeSmokeScene(), 's');
+ session.editBlueprints({ clientId: 'seed', batchId: 'seed', ops: [{ kind: 'replaceAll', graphs: fixture.blueprints as never }] });
+ const sync = createBlueprintSync({
+  blueprintEdit: async batch => session.editBlueprints(batch),
+  blueprintInspect: async ({ sinceRevision }) => {
+   const reply = session.inspectBlueprints(sinceRevision);
+   return { ok: true, data: { ...reply, errors: [...errors] } };
+  },
+ }, 'idle');
+ await sync.load();
+ const onChange = vi.fn();
+ const unsub = sync.subscribe(onChange);
+
+ await sync.poll();
+ await sync.poll();
+ expect(onChange).toHaveBeenCalledTimes(0);
+
+ errors = [{ graphId: 'flash-marker', kind: 'runtime', message: 'Missing target' }];
+ await sync.poll();
+ expect(onChange).toHaveBeenCalledTimes(1);
+
+ // Same errors on next poll remain quiet.
+ await sync.poll();
+ expect(onChange).toHaveBeenCalledTimes(1);
+ unsub();
+});
