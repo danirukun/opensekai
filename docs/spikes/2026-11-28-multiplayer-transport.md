@@ -235,6 +235,8 @@ Set both in the shell that runs the Windows `cargo` build. A Windows x64 build u
 | CPU per 100 rooms | null. |
 | LiveKit on Fly | null. This pass is `ex_webrtc` only. |
 
+An earlier Fly run with a separate spike relay measured LiveKit on Fly, CPU for 1 to 25 rooms, 1% loss with 30 ms jitter at the receiver, and a relay restart: [2026-11-27-multiplayer-transport-fly.md](2026-11-27-multiplayer-transport-fly.md). That relay is not the relay in this run, so its values do not fill this table.
+
 The primary stays `ex_webrtc`. The Fly path connects from Linux, from a macOS client, and from a Windows client behind a home NAT. This run does not accept the ADR. It stays Proposed until the owner decides.
 
 ## Still blocked

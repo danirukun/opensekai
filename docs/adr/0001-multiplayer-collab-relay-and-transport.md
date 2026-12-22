@@ -205,6 +205,7 @@ The runbook is [the transport spike runbook](../spikes/2026-11-28-multiplayer-tr
 - **Relay CPU:** one room used about 16–26% of one shared Fly CPU (BEAM runtime over the session wall clock). CPU per 100 rooms is not measured.
 - **LiveKit (loopback only):** on Linux and on macOS, LiveKit 1.13.11 had 0–0.28% loss and p95 1.5–9.3 ms on loopback. The `ex_webrtc` loopback on macOS had 0 loss and p95 3.8–15.8 ms. Loopback numbers do not compare the two servers on a real path. LiveKit on Fly is not measured.
 - **Not measured yet:** NA and JP home paths, CPU per 100 rooms, the freeze target at 1% loss and 30 ms jitter (no netem on the test hosts), Windows on separate hardware, LiveKit on Fly.
+- **Earlier Fly run with a separate spike relay (2026-11-27, [record](../spikes/2026-11-27-multiplayer-transport-fly.md)):** that relay is not the relay in main, so these values are not values of the main relay. LiveKit `LossyPacket` on Fly had less loss (0.1–0.3% against 1.6–2.6%) and the same p95 within 2 ms. The rule above keeps `ex_webrtc`. One room of 4 at 60 Hz used 21.7% of a `shared-cpu-2x` Machine, against 4.0% for LiveKit. The relay saturated between 10 and 25 rooms. Relay memory did not come back after load (77 MB to 445 MB with 0 rooms). `str0m` senders stopped for 0.9–2.0 s in 2 of 9 runs. Clients joined again 1.1–3.3 s after a relay restart.
 
 ## Consequences
 
