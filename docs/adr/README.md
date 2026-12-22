@@ -9,6 +9,7 @@ The rules are in `AGENTS.md`, section "Architecture decision records".
 | --- | --- | --- | --- |
 | [0001](0001-multiplayer-collab-relay-and-transport.md) | Multiplayer collab relay and mocap transport | Proposed | 2026-11-22 |
 | [0002](0002-offscreen-canvas-preview-worker.md) | OffscreenCanvas WebGPU preview worker | Accepted | 2026-11-30 |
+| [0003](0003-rigid-body-physics-in-the-session.md) | Rigid body physics runs once in the session | Proposed | 2026-12-22 |
 | [0004](0004-ui-kit-from-public-npm.md) | UI kit from the public npm registry | Proposed | 2026-12-23 |
 
 ## Template

@@ -1,0 +1,138 @@
+# Apple M3 Pro, macOS 27.2.1, Node v26.15.1, esbuild 0.28.2, 2026-12-22
+# load averages at start: { 8.67 9.46 9.55 }
+## bench.mjs, V8 (Node), 2 12 24 48 96 characters
+rapier 0.21.0
+{"model":"kinematic","characters":2,"bodies":36,"joints":0,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.14,"p95Ms":0.448,"maxMs":4.911,"writeMs":0.017,"solveMs":0.119,"readMs":0.003,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":12,"bodies":216,"joints":0,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.192,"p95Ms":0.491,"maxMs":1.705,"writeMs":0.013,"solveMs":0.178,"readMs":0.002,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":24,"bodies":432,"joints":0,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.349,"p95Ms":0.732,"maxMs":5.771,"writeMs":0.021,"solveMs":0.325,"readMs":0.003,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":48,"bodies":864,"joints":0,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.507,"p95Ms":0.982,"maxMs":1.835,"writeMs":0.041,"solveMs":0.461,"readMs":0.005,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":96,"bodies":1728,"joints":0,"substeps":1,"iterations":4,"stiffness":400,"meanMs":1.26,"p95Ms":2.517,"maxMs":11.304,"writeMs":0.077,"solveMs":1.172,"readMs":0.011,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"pinned","characters":2,"bodies":36,"joints":32,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.105,"p95Ms":0.19,"maxMs":0.551,"writeMs":0.005,"solveMs":0.095,"readMs":0.005,"headMinM":0.51,"headMaxM":0.52,"finite":true}
+{"model":"pinned","characters":12,"bodies":216,"joints":192,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.517,"p95Ms":0.627,"maxMs":6.206,"writeMs":0.02,"solveMs":0.472,"readMs":0.024,"headMinM":0.51,"headMaxM":0.55,"finite":true}
+{"model":"pinned","characters":24,"bodies":432,"joints":384,"substeps":1,"iterations":4,"stiffness":400,"meanMs":1.364,"p95Ms":2.334,"maxMs":18.456,"writeMs":0.062,"solveMs":1.228,"readMs":0.073,"headMinM":0.5,"headMaxM":0.55,"finite":true}
+{"model":"pinned","characters":48,"bodies":864,"joints":768,"substeps":1,"iterations":4,"stiffness":400,"meanMs":2.623,"p95Ms":3.947,"maxMs":7.135,"writeMs":0.112,"solveMs":2.39,"readMs":0.121,"headMinM":0.51,"headMaxM":0.55,"finite":true}
+{"model":"pinned","characters":96,"bodies":1728,"joints":1536,"substeps":1,"iterations":4,"stiffness":400,"meanMs":4.445,"p95Ms":5.647,"maxMs":23.752,"writeMs":0.187,"solveMs":4.057,"readMs":0.201,"headMinM":0.5,"headMaxM":0.56,"finite":true}
+{"model":"free","characters":2,"bodies":36,"joints":32,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.133,"p95Ms":0.235,"maxMs":0.525,"writeMs":0.004,"solveMs":0.126,"readMs":0.004,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":12,"bodies":216,"joints":192,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.778,"p95Ms":1.134,"maxMs":2.222,"writeMs":0.021,"solveMs":0.732,"readMs":0.025,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"free","characters":24,"bodies":432,"joints":384,"substeps":1,"iterations":4,"stiffness":400,"meanMs":1.596,"p95Ms":2.303,"maxMs":10.692,"writeMs":0.042,"solveMs":1.501,"readMs":0.053,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"free","characters":48,"bodies":864,"joints":768,"substeps":1,"iterations":4,"stiffness":400,"meanMs":3.493,"p95Ms":4.975,"maxMs":15.604,"writeMs":0.104,"solveMs":3.278,"readMs":0.111,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"free","characters":96,"bodies":1728,"joints":1536,"substeps":1,"iterations":4,"stiffness":400,"meanMs":7.948,"p95Ms":13.279,"maxMs":26.661,"writeMs":0.239,"solveMs":7.46,"readMs":0.249,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"kinematic","characters":2,"bodies":36,"joints":0,"substeps":2,"iterations":4,"stiffness":400,"meanMs":0.045,"p95Ms":0.097,"maxMs":0.265,"writeMs":0.003,"solveMs":0.042,"readMs":0,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":12,"bodies":216,"joints":0,"substeps":2,"iterations":4,"stiffness":400,"meanMs":0.183,"p95Ms":0.285,"maxMs":0.744,"writeMs":0.011,"solveMs":0.171,"readMs":0.001,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":24,"bodies":432,"joints":0,"substeps":2,"iterations":4,"stiffness":400,"meanMs":0.413,"p95Ms":0.504,"maxMs":15.486,"writeMs":0.023,"solveMs":0.388,"readMs":0.002,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":48,"bodies":864,"joints":0,"substeps":2,"iterations":4,"stiffness":400,"meanMs":0.685,"p95Ms":0.908,"maxMs":1.632,"writeMs":0.041,"solveMs":0.639,"readMs":0.005,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":96,"bodies":1728,"joints":0,"substeps":2,"iterations":4,"stiffness":400,"meanMs":1.791,"p95Ms":3.043,"maxMs":6.196,"writeMs":0.115,"solveMs":1.659,"readMs":0.016,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"pinned","characters":2,"bodies":36,"joints":32,"substeps":2,"iterations":4,"stiffness":400,"meanMs":0.198,"p95Ms":0.367,"maxMs":0.866,"writeMs":0.007,"solveMs":0.186,"readMs":0.004,"headMinM":0.51,"headMaxM":0.52,"finite":true}
+{"model":"pinned","characters":12,"bodies":216,"joints":192,"substeps":2,"iterations":4,"stiffness":400,"meanMs":1.041,"p95Ms":1.45,"maxMs":11.181,"writeMs":0.04,"solveMs":0.977,"readMs":0.024,"headMinM":0.51,"headMaxM":0.55,"finite":true}
+{"model":"pinned","characters":24,"bodies":432,"joints":384,"substeps":2,"iterations":4,"stiffness":400,"meanMs":2.197,"p95Ms":3.058,"maxMs":5.322,"writeMs":0.087,"solveMs":2.06,"readMs":0.051,"headMinM":0.51,"headMaxM":0.56,"finite":true}
+{"model":"pinned","characters":48,"bodies":864,"joints":768,"substeps":2,"iterations":4,"stiffness":400,"meanMs":4.43,"p95Ms":6.337,"maxMs":26.417,"writeMs":0.184,"solveMs":4.145,"readMs":0.102,"headMinM":0.51,"headMaxM":0.55,"finite":true}
+{"model":"pinned","characters":96,"bodies":1728,"joints":1536,"substeps":2,"iterations":4,"stiffness":400,"meanMs":8.977,"p95Ms":13.086,"maxMs":18.459,"writeMs":0.389,"solveMs":8.384,"readMs":0.204,"headMinM":0.51,"headMaxM":0.56,"finite":true}
+{"model":"free","characters":2,"bodies":36,"joints":32,"substeps":2,"iterations":4,"stiffness":400,"meanMs":0.293,"p95Ms":0.604,"maxMs":1.683,"writeMs":0.007,"solveMs":0.281,"readMs":0.005,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":12,"bodies":216,"joints":192,"substeps":2,"iterations":4,"stiffness":400,"meanMs":1.554,"p95Ms":2.335,"maxMs":4.214,"writeMs":0.041,"solveMs":1.487,"readMs":0.026,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":24,"bodies":432,"joints":384,"substeps":2,"iterations":4,"stiffness":400,"meanMs":2.958,"p95Ms":3.911,"maxMs":9.143,"writeMs":0.077,"solveMs":2.835,"readMs":0.046,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"free","characters":48,"bodies":864,"joints":768,"substeps":2,"iterations":4,"stiffness":400,"meanMs":6.907,"p95Ms":10.671,"maxMs":25.191,"writeMs":0.18,"solveMs":6.621,"readMs":0.105,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"free","characters":96,"bodies":1728,"joints":1536,"substeps":2,"iterations":4,"stiffness":400,"meanMs":18.376,"p95Ms":28.344,"maxMs":59.846,"writeMs":0.523,"solveMs":17.575,"readMs":0.278,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"pinned","characters":2,"bodies":36,"joints":32,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":0.111,"p95Ms":0.246,"maxMs":0.864,"writeMs":0.004,"solveMs":0.103,"readMs":0.004,"headMinM":0.85,"headMaxM":0.93,"finite":true}
+{"model":"pinned","characters":12,"bodies":216,"joints":192,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":0.613,"p95Ms":1.059,"maxMs":2.448,"writeMs":0.023,"solveMs":0.564,"readMs":0.026,"headMinM":0.82,"headMaxM":1.47,"finite":true}
+{"model":"pinned","characters":24,"bodies":432,"joints":384,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":1.428,"p95Ms":2.536,"maxMs":4.134,"writeMs":0.052,"solveMs":1.316,"readMs":0.06,"headMinM":0.78,"headMaxM":1.37,"finite":true}
+{"model":"pinned","characters":48,"bodies":864,"joints":768,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":3.075,"p95Ms":4.828,"maxMs":6.832,"writeMs":0.134,"solveMs":2.807,"readMs":0.133,"headMinM":0.83,"headMaxM":1.38,"finite":true}
+{"model":"pinned","characters":96,"bodies":1728,"joints":1536,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":6.035,"p95Ms":8.87,"maxMs":16.94,"writeMs":0.271,"solveMs":5.501,"readMs":0.262,"headMinM":0.81,"headMaxM":1.44,"finite":true}
+{"model":"free","characters":2,"bodies":36,"joints":32,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":0.17,"p95Ms":0.425,"maxMs":2.793,"writeMs":0.004,"solveMs":0.162,"readMs":0.005,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":12,"bodies":216,"joints":192,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":1.104,"p95Ms":2.028,"maxMs":5.812,"writeMs":0.029,"solveMs":1.043,"readMs":0.032,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"free","characters":24,"bodies":432,"joints":384,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":1.887,"p95Ms":3.058,"maxMs":4.71,"writeMs":0.049,"solveMs":1.78,"readMs":0.058,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"free","characters":48,"bodies":864,"joints":768,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":3.486,"p95Ms":4.616,"maxMs":9.18,"writeMs":0.095,"solveMs":3.284,"readMs":0.108,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"free","characters":96,"bodies":1728,"joints":1536,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":8.702,"p95Ms":12.905,"maxMs":190.048,"writeMs":0.233,"solveMs":8.231,"readMs":0.238,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"pinned","characters":2,"bodies":36,"joints":32,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":0.36,"p95Ms":0.554,"maxMs":2.089,"writeMs":0.014,"solveMs":0.342,"readMs":0.005,"headMinM":0.9,"headMaxM":1.01,"finite":true}
+{"model":"pinned","characters":12,"bodies":216,"joints":192,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":1.928,"p95Ms":2.47,"maxMs":3.837,"writeMs":0.078,"solveMs":1.826,"readMs":0.024,"headMinM":0.88,"headMaxM":1.35,"finite":true}
+{"model":"pinned","characters":24,"bodies":432,"joints":384,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":4.175,"p95Ms":5.169,"maxMs":20.39,"writeMs":0.168,"solveMs":3.955,"readMs":0.051,"headMinM":0.88,"headMaxM":1.35,"finite":true}
+{"model":"pinned","characters":48,"bodies":864,"joints":768,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":8.997,"p95Ms":11.683,"maxMs":32.761,"writeMs":0.373,"solveMs":8.515,"readMs":0.109,"headMinM":0.86,"headMaxM":1.51,"finite":true}
+{"model":"pinned","characters":96,"bodies":1728,"joints":1536,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":18.039,"p95Ms":22.692,"maxMs":55.363,"writeMs":0.792,"solveMs":17.032,"readMs":0.216,"headMinM":0.86,"headMaxM":1.38,"finite":true}
+{"model":"free","characters":2,"bodies":36,"joints":32,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":0.475,"p95Ms":0.79,"maxMs":1.459,"writeMs":0.013,"solveMs":0.457,"readMs":0.005,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":12,"bodies":216,"joints":192,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":2.821,"p95Ms":3.723,"maxMs":9.41,"writeMs":0.08,"solveMs":2.715,"readMs":0.026,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":24,"bodies":432,"joints":384,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":6.056,"p95Ms":7.433,"maxMs":13.685,"writeMs":0.17,"solveMs":5.832,"readMs":0.054,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":48,"bodies":864,"joints":768,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":12.625,"p95Ms":15.122,"maxMs":20.47,"writeMs":0.357,"solveMs":12.16,"readMs":0.108,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":96,"bodies":1728,"joints":1536,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":27.186,"p95Ms":33.003,"maxMs":45.613,"writeMs":0.784,"solveMs":26.181,"readMs":0.221,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+## bench.mjs, JavaScriptCore (jsc shell), 2 24 96 characters
+rapier 0.21.0
+{"model":"kinematic","characters":2,"bodies":36,"joints":0,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.054,"p95Ms":0.16,"maxMs":0.42,"writeMs":0.005,"solveMs":0.048,"readMs":0.001,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":24,"bodies":432,"joints":0,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.461,"p95Ms":1.22,"maxMs":1.76,"writeMs":0.042,"solveMs":0.415,"readMs":0.003,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":96,"bodies":1728,"joints":0,"substeps":1,"iterations":4,"stiffness":400,"meanMs":1.468,"p95Ms":2.96,"maxMs":4.5,"writeMs":0.15,"solveMs":1.31,"readMs":0.008,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"pinned","characters":2,"bodies":36,"joints":32,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.131,"p95Ms":0.24,"maxMs":0.76,"writeMs":0.006,"solveMs":0.12,"readMs":0.005,"headMinM":0.51,"headMaxM":0.52,"finite":true}
+{"model":"pinned","characters":24,"bodies":432,"joints":384,"substeps":1,"iterations":4,"stiffness":400,"meanMs":1.412,"p95Ms":2.12,"maxMs":3.38,"writeMs":0.05,"solveMs":1.308,"readMs":0.054,"headMinM":0.5,"headMaxM":0.55,"finite":true}
+{"model":"pinned","characters":96,"bodies":1728,"joints":1536,"substeps":1,"iterations":4,"stiffness":400,"meanMs":5.953,"p95Ms":7.3,"maxMs":13.52,"writeMs":0.248,"solveMs":5.417,"readMs":0.288,"headMinM":0.5,"headMaxM":0.56,"finite":true}
+{"model":"free","characters":2,"bodies":36,"joints":32,"substeps":1,"iterations":4,"stiffness":400,"meanMs":0.172,"p95Ms":0.34,"maxMs":0.94,"writeMs":0.003,"solveMs":0.165,"readMs":0.003,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":24,"bodies":432,"joints":384,"substeps":1,"iterations":4,"stiffness":400,"meanMs":1.953,"p95Ms":2.7,"maxMs":4.78,"writeMs":0.036,"solveMs":1.866,"readMs":0.051,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"free","characters":96,"bodies":1728,"joints":1536,"substeps":1,"iterations":4,"stiffness":400,"meanMs":8.91,"p95Ms":11.14,"maxMs":19.32,"writeMs":0.177,"solveMs":8.494,"readMs":0.24,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"kinematic","characters":2,"bodies":36,"joints":0,"substeps":2,"iterations":4,"stiffness":400,"meanMs":0.055,"p95Ms":0.1,"maxMs":0.22,"writeMs":0.002,"solveMs":0.052,"readMs":0,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":24,"bodies":432,"joints":0,"substeps":2,"iterations":4,"stiffness":400,"meanMs":0.525,"p95Ms":0.84,"maxMs":1.72,"writeMs":0.027,"solveMs":0.496,"readMs":0.002,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"kinematic","characters":96,"bodies":1728,"joints":0,"substeps":2,"iterations":4,"stiffness":400,"meanMs":2.604,"p95Ms":4.38,"maxMs":9.04,"writeMs":0.234,"solveMs":2.361,"readMs":0.01,"headMinM":1.57,"headMaxM":1.57,"finite":true}
+{"model":"pinned","characters":2,"bodies":36,"joints":32,"substeps":2,"iterations":4,"stiffness":400,"meanMs":0.23,"p95Ms":0.42,"maxMs":1.24,"writeMs":0.006,"solveMs":0.221,"readMs":0.003,"headMinM":0.51,"headMaxM":0.52,"finite":true}
+{"model":"pinned","characters":24,"bodies":432,"joints":384,"substeps":2,"iterations":4,"stiffness":400,"meanMs":2.785,"p95Ms":3.9,"maxMs":8.2,"writeMs":0.082,"solveMs":2.649,"readMs":0.054,"headMinM":0.51,"headMaxM":0.56,"finite":true}
+{"model":"pinned","characters":96,"bodies":1728,"joints":1536,"substeps":2,"iterations":4,"stiffness":400,"meanMs":12.329,"p95Ms":17.24,"maxMs":40.88,"writeMs":0.462,"solveMs":11.576,"readMs":0.291,"headMinM":0.51,"headMaxM":0.56,"finite":true}
+{"model":"free","characters":2,"bodies":36,"joints":32,"substeps":2,"iterations":4,"stiffness":400,"meanMs":0.302,"p95Ms":0.46,"maxMs":1.6,"writeMs":0.006,"solveMs":0.293,"readMs":0.004,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":24,"bodies":432,"joints":384,"substeps":2,"iterations":4,"stiffness":400,"meanMs":4.211,"p95Ms":5.5,"maxMs":10.3,"writeMs":0.084,"solveMs":4.062,"readMs":0.065,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"free","characters":96,"bodies":1728,"joints":1536,"substeps":2,"iterations":4,"stiffness":400,"meanMs":17.148,"p95Ms":20.16,"maxMs":25.84,"writeMs":0.373,"solveMs":16.51,"readMs":0.265,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"pinned","characters":2,"bodies":36,"joints":32,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":0.114,"p95Ms":0.2,"maxMs":1.04,"writeMs":0.003,"solveMs":0.108,"readMs":0.003,"headMinM":0.85,"headMaxM":0.93,"finite":true}
+{"model":"pinned","characters":24,"bodies":432,"joints":384,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":1.468,"p95Ms":2.36,"maxMs":4.44,"writeMs":0.043,"solveMs":1.37,"readMs":0.055,"headMinM":0.78,"headMaxM":1.37,"finite":true}
+{"model":"pinned","characters":96,"bodies":1728,"joints":1536,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":6.128,"p95Ms":7.74,"maxMs":15.82,"writeMs":0.226,"solveMs":5.611,"readMs":0.291,"headMinM":0.81,"headMaxM":1.44,"finite":true}
+{"model":"free","characters":2,"bodies":36,"joints":32,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":0.154,"p95Ms":0.24,"maxMs":0.84,"writeMs":0.004,"solveMs":0.148,"readMs":0.003,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":24,"bodies":432,"joints":384,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":2.209,"p95Ms":3.36,"maxMs":4.24,"writeMs":0.045,"solveMs":2.099,"readMs":0.065,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"free","characters":96,"bodies":1728,"joints":1536,"substeps":1,"iterations":4,"stiffness":3600,"meanMs":8.657,"p95Ms":10.4,"maxMs":20.66,"writeMs":0.168,"solveMs":8.252,"readMs":0.238,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+{"model":"pinned","characters":2,"bodies":36,"joints":32,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":0.446,"p95Ms":0.78,"maxMs":2.5,"writeMs":0.01,"solveMs":0.432,"readMs":0.004,"headMinM":0.9,"headMaxM":1.01,"finite":true}
+{"model":"pinned","characters":24,"bodies":432,"joints":384,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":5.222,"p95Ms":6.68,"maxMs":13.22,"writeMs":0.168,"solveMs":4.998,"readMs":0.056,"headMinM":0.88,"headMaxM":1.35,"finite":true}
+{"model":"pinned","characters":96,"bodies":1728,"joints":1536,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":22.157,"p95Ms":25.86,"maxMs":45.7,"writeMs":0.847,"solveMs":21.022,"readMs":0.288,"headMinM":0.86,"headMaxM":1.38,"finite":true}
+{"model":"free","characters":2,"bodies":36,"joints":32,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":0.606,"p95Ms":1.02,"maxMs":2.18,"writeMs":0.01,"solveMs":0.592,"readMs":0.004,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":24,"bodies":432,"joints":384,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":7.52,"p95Ms":9.42,"maxMs":15.78,"writeMs":0.171,"solveMs":7.284,"readMs":0.065,"headMinM":0.1,"headMaxM":0.1,"finite":true}
+{"model":"free","characters":96,"bodies":1728,"joints":1536,"substeps":4,"iterations":4,"stiffness":3600,"meanMs":35.74,"p95Ms":50.4,"maxMs":75.18,"writeMs":0.886,"solveMs":34.521,"readMs":0.333,"headMinM":0.1,"headMaxM":0.11,"finite":true}
+## fidelity.mjs, V8 (Node)
+gravity 1 | 0.5 Hz | k  400 sub 1 ff n | head 0.5 m (rest 1.57) | elbow: rms 5.7 deg, lag 150 ms, swing 19.0 of 14.3 deg | spine: rms 218.0 deg, lag 17 ms, swing 11.9 of 14.3 deg
+gravity 1 | 0.5 Hz | k  400 sub 1 ff y | head 0.51 m (rest 1.57) | elbow: rms 6.2 deg, lag 33 ms, swing 28.7 of 14.3 deg | spine: rms 142.2 deg, lag 0 ms, swing 16.1 of 14.3 deg
+gravity 1 | 0.5 Hz | k 3600 sub 1 ff n | head 1.41 m (rest 1.57) | elbow: rms 7.1 deg, lag 167 ms, swing 18.8 of 14.3 deg | spine: rms 59.3 deg, lag 500 ms, swing 89.3 of 14.3 deg
+gravity 1 | 0.5 Hz | k 3600 sub 1 ff y | head 1.17 m (rest 1.57) | elbow: rms 6.5 deg, lag 133 ms, swing 19.3 of 14.3 deg | spine: rms 59.5 deg, lag 500 ms, swing 89.6 of 14.3 deg
+gravity 1 | 0.5 Hz | k 3600 sub 4 ff n | head 0.74 m (rest 1.57) | elbow: rms 8.7 deg, lag 133 ms, swing 27.5 of 14.3 deg | spine: rms 56.2 deg, lag 450 ms, swing 91.9 of 14.3 deg
+gravity 1 | 0.5 Hz | k 3600 sub 4 ff y | head 0.75 m (rest 1.57) | elbow: rms 7.9 deg, lag 100 ms, swing 27.4 of 14.3 deg | spine: rms 54.9 deg, lag 417 ms, swing 92.5 of 14.3 deg
+gravity 1 | 2 Hz | k  400 sub 1 ff n | head 0.5 m (rest 1.57) | elbow: rms 14.1 deg, lag 150 ms, swing 19.5 of 14.3 deg | spine: rms 218.2 deg, lag 267 ms, swing 10.9 of 14.3 deg
+gravity 1 | 2 Hz | k  400 sub 1 ff y | head 0.5 m (rest 1.57) | elbow: rms 9.8 deg, lag 67 ms, swing 22.0 of 14.3 deg | spine: rms 218.1 deg, lag 233 ms, swing 13.4 of 14.3 deg
+gravity 1 | 2 Hz | k 3600 sub 1 ff n | head 1.18 m (rest 1.57) | elbow: rms 8.3 deg, lag 67 ms, swing 20.3 of 14.3 deg | spine: rms 27.5 deg, lag 183 ms, swing 10.3 of 14.3 deg
+gravity 1 | 2 Hz | k 3600 sub 1 ff y | head 1.33 m (rest 1.57) | elbow: rms 5.3 deg, lag 33 ms, swing 20.4 of 14.3 deg | spine: rms 24.2 deg, lag 183 ms, swing 37.1 of 14.3 deg
+gravity 1 | 2 Hz | k 3600 sub 4 ff n | head 1.25 m (rest 1.57) | elbow: rms 8.0 deg, lag 67 ms, swing 18.7 of 14.3 deg | spine: rms 22.1 deg, lag 200 ms, swing 31.5 of 14.3 deg
+gravity 1 | 2 Hz | k 3600 sub 4 ff y | head 1.49 m (rest 1.57) | elbow: rms 5.4 deg, lag 33 ms, swing 21.5 of 14.3 deg | spine: rms 20.6 deg, lag 167 ms, swing 33.0 of 14.3 deg
+gravity 0 | 0.5 Hz | k  400 sub 1 ff n | head 1.56 m (rest 1.57) | elbow: rms 4.8 deg, lag 150 ms, swing 13.2 of 14.3 deg | spine: rms 14.7 deg, lag 500 ms, swing 11.8 of 14.3 deg
+gravity 0 | 0.5 Hz | k  400 sub 1 ff y | head 1.54 m (rest 1.57) | elbow: rms 2.7 deg, lag 67 ms, swing 13.9 of 14.3 deg | spine: rms 13.9 deg, lag 500 ms, swing 12.6 of 14.3 deg
+gravity 0 | 0.5 Hz | k 3600 sub 1 ff n | head 1.33 m (rest 1.57) | elbow: rms 1.9 deg, lag 17 ms, swing 17.5 of 14.3 deg | spine: rms 12.1 deg, lag 133 ms, swing 35.8 of 14.3 deg
+gravity 0 | 0.5 Hz | k 3600 sub 1 ff y | head 1.37 m (rest 1.57) | elbow: rms 2.3 deg, lag 0 ms, swing 17.6 of 14.3 deg | spine: rms 11.5 deg, lag 100 ms, swing 36.1 of 14.3 deg
+gravity 0 | 0.5 Hz | k 3600 sub 4 ff n | head 1.35 m (rest 1.57) | elbow: rms 1.4 deg, lag 33 ms, swing 16.6 of 14.3 deg | spine: rms 10.3 deg, lag 133 ms, swing 32.4 of 14.3 deg
+gravity 0 | 0.5 Hz | k 3600 sub 4 ff y | head 1.39 m (rest 1.57) | elbow: rms 1.4 deg, lag 0 ms, swing 16.7 of 14.3 deg | spine: rms 9.8 deg, lag 83 ms, swing 32.6 of 14.3 deg
+gravity 0 | 2 Hz | k  400 sub 1 ff n | head 1.57 m (rest 1.57) | elbow: rms 15.3 deg, lag 150 ms, swing 11.9 of 14.3 deg | spine: rms 11.0 deg, lag 300 ms, swing 2.2 of 14.3 deg
+gravity 0 | 2 Hz | k  400 sub 1 ff y | head 1.57 m (rest 1.57) | elbow: rms 12.0 deg, lag 83 ms, swing 19.1 of 14.3 deg | spine: rms 11.9 deg, lag 233 ms, swing 3.1 of 14.3 deg
+gravity 0 | 2 Hz | k 3600 sub 1 ff n | head 1.56 m (rest 1.57) | elbow: rms 7.2 deg, lag 67 ms, swing 15.2 of 14.3 deg | spine: rms 15.4 deg, lag 200 ms, swing 8.7 of 14.3 deg
+gravity 0 | 2 Hz | k 3600 sub 1 ff y | head 1.52 m (rest 1.57) | elbow: rms 3.3 deg, lag 17 ms, swing 16.8 of 14.3 deg | spine: rms 14.4 deg, lag 167 ms, swing 9.2 of 14.3 deg
+gravity 0 | 2 Hz | k 3600 sub 4 ff n | head 1.56 m (rest 1.57) | elbow: rms 7.5 deg, lag 67 ms, swing 15.1 of 14.3 deg | spine: rms 15.2 deg, lag 200 ms, swing 8.8 of 14.3 deg
+gravity 0 | 2 Hz | k 3600 sub 4 ff y | head 1.51 m (rest 1.57) | elbow: rms 3.9 deg, lag 33 ms, swing 16.2 of 14.3 deg | spine: rms 14.3 deg, lag 167 ms, swing 8.9 of 14.3 deg
+## reaction.mjs, V8 (Node)
+--- follow error with no hit (RMS degrees between the body and its tracked orientation) ---
+0.5 Hz wn 10 ff y | head 2.44 chest 1.49 elbow 3.03 hand 3.79 deg | head position max 2.14 cm
+0.5 Hz wn 10 ff n | head 22.17 chest 10.65 elbow 21.18 hand 26.48 deg | head position max 15.81 cm
+0.5 Hz wn 20 ff y | head 1.99 chest 1.03 elbow 2.07 hand 2.59 deg | head position max 1.51 cm
+0.5 Hz wn 20 ff n | head 10.41 chest 5.15 elbow 10.29 hand 12.86 deg | head position max 7.64 cm
+0.5 Hz wn 40 ff y | head 2.09 chest 1.05 elbow 2.1 hand 2.63 deg | head position max 1.55 cm
+0.5 Hz wn 40 ff n | head 4.2 chest 2.1 elbow 4.2 hand 5.25 deg | head position max 3.1 cm
+2 Hz wn 10 ff y | head 10.78 chest 7.17 elbow 16.9 hand 21.13 deg | head position max 12.33 cm
+2 Hz wn 10 ff n | head 46 chest 21.81 elbow 42.33 hand 52.9 deg | head position max 30.75 cm
+2 Hz wn 20 ff y | head 4.72 chest 3.15 elbow 6.58 hand 8.21 deg | head position max 4.41 cm
+2 Hz wn 20 ff n | head 32.36 chest 15.2 elbow 29.84 hand 37.3 deg | head position max 22.47 cm
+2 Hz wn 40 ff y | head 7.23 chest 3.73 elbow 7.56 hand 9.45 deg | head position max 5.45 cm
+2 Hz wn 40 ff n | head 14.93 chest 7.37 elbow 14.65 hand 18.31 deg | head position max 10.66 cm
+--- ball hits the head (0.5 Hz motion) ---
+light ball 0.3 kg at 6 m/s, head 4.82 kg, wn 10 | head turns 3.5 deg, moves 2.1 cm | back within 1 deg and 1 cm after 117 ms | ball leaves at 2.16 m/s
+light ball 0.3 kg at 12 m/s, head 4.82 kg, wn 10 | head turns 3.5 deg, moves 2.1 cm | back within 1 deg and 1 cm after 67 ms | ball leaves at 3.32 m/s
+light ball 0.3 kg at 6 m/s, head 4.82 kg, wn 20 | head turns 2.8 deg, moves 1.5 cm | back within 1 deg and 1 cm after 500 ms | ball leaves at 2.09 m/s
+light ball 0.3 kg at 12 m/s, head 4.82 kg, wn 20 | head turns 2.8 deg, moves 1.5 cm | back within 1 deg and 1 cm after 67 ms | ball leaves at 3.25 m/s
+light ball 0.3 kg at 6 m/s, head 4.82 kg, wn 40 | head turns 3 deg, moves 1.6 cm | back within 1 deg and 1 cm after 400 ms | ball leaves at 2.07 m/s
+light ball 0.3 kg at 12 m/s, head 4.82 kg, wn 40 | head turns 3 deg, moves 1.6 cm | back within 1 deg and 1 cm after 400 ms | ball leaves at 3.23 m/s
+heavy ball 5.03 kg at 6 m/s, head 4.82 kg, wn 10 | head turns 48 deg, moves 18 cm | back within 1 deg and 1 cm after 883 ms | ball leaves at 0.79 m/s
+heavy ball 5.03 kg at 12 m/s, head 4.82 kg, wn 10 | head turns 123.5 deg, moves 30.9 cm | back within 1 deg and 1 cm after 1867 ms | ball leaves at 0.83 m/s
+heavy ball 5.03 kg at 6 m/s, head 4.82 kg, wn 20 | head turns 16.8 deg, moves 8.9 cm | back within 1 deg and 1 cm after 533 ms | ball leaves at 1.29 m/s
+heavy ball 5.03 kg at 12 m/s, head 4.82 kg, wn 20 | head turns 45.5 deg, moves 16.6 cm | back within 1 deg and 1 cm after 567 ms | ball leaves at 1.87 m/s
+heavy ball 5.03 kg at 6 m/s, head 4.82 kg, wn 40 | head turns 6.5 deg, moves 4.1 cm | back within 1 deg and 1 cm after 183 ms | ball leaves at 1.59 m/s
+heavy ball 5.03 kg at 12 m/s, head 4.82 kg, wn 40 | head turns 19.9 deg, moves 8.8 cm | back within 1 deg and 1 cm after 167 ms | ball leaves at 2.39 m/s
