@@ -1,0 +1,242 @@
+Windows pass 7: OBS in the QA VM. 2026-12-23, 15:34 to 15:51 UTC. All times are UTC, from the clock of the VM.
+
+This is a related result. It is not the gate of the contract: the contract names OBS on macOS.
+Each time and each rate in this file is VM timing. It is not OBS timing of the gate.
+OBS did not start with its default renderer (Direct3D 11). Each OBS result in this file is from the OpenGL renderer of OBS, which the log of OBS does not recommend on Windows.
+No stream was started. No recording was started. outputTotalFrames and outputSkippedFrames of GetStats were 0 in each sample.
+
+App: the executable in the source tree of the sixth pass in the VM, app identifier com.oshi-connect.opensekai.physicsqa, OPENSEKAI_EVALUATION=1. The task of this pass names it as the debug build of commit 54600910. This pass did not build, and it did not read the time or the size of the executable.
+OBS: OBS Studio 32.0.1 (64-bit; the log says "Windows ARM64: Running with x64 emulation"), obs-websocket 5.6.3, obs-browser 2.26.2 with CEF 127.0.6533.120.
+Display adapter of the VM: VMPal VirtIO GPU 3D, driver 100.6.101.58119.
+Other files of this pass: windows-pass-7-obs-series.txt (each picture of the 3 series) and 5 PNG files (named below). Each PNG is the unchanged answer of GetSourceScreenshot.
+
+--- before the first start of OBS, 15:34:32
+Processes obs64 and opensekai-desktop: none.
+Configuration folder %APPDATA%\obs-studio: 20 entries (11 folders, 9 files). Path | size in bytes or "dir" | last write time:
+\.sentinel|dir|
+\basic|dir|
+\basic\profiles|dir|
+\basic\profiles\Untitled|dir|
+\basic\profiles\Untitled\basic.ini|27|2026-10-08T23:44:17
+\basic\scenes|dir|
+\crashes|dir|
+\global.ini|0|2026-10-08T22:59:00
+\logs|dir|
+\logs\2026-10-08 23-59-00.txt|4355|2026-10-08T22:59:19
+\logs\2026-10-08 23-59-29.txt|2963|2026-10-08T22:59:40
+\logs\2026-10-09 00-41-40.txt|50|2026-10-08T23:41:40
+\logs\2026-10-09 00-43-36.txt|4454|2026-10-08T23:44:43
+\plugin_config|dir|
+\plugin_manager|dir|
+\profiler_data|dir|
+\profiler_data\2026-10-08 23-59-00.csv.gz|2856|2026-10-08T22:59:19
+\profiler_data\2026-10-09 00-43-36.csv.gz|3498|2026-10-08T23:44:43
+\updates|dir|
+\user.ini|934|2026-10-08T23:44:17
+
+--- backup
+robocopy /E /COPY:DAT /DCOPY:DAT to a new folder next to the configuration folder: 12 folders (the root is in the count), 9 files, 18.6 k bytes, 0 failed.
+The list of the backup (paths, sizes, times) was equal to the list above.
+
+--- written into the configuration folder before the start
+plugin_config\obs-websocket\config.json: {"alerts_enabled": false, "auth_required": false, "first_load": false, "server_enabled": true, "server_password": "", "server_port": 4455}
+user.ini, section [General]: 2 lines added, FirstRun=true and EnableAutoUpdates=false.
+global.ini (0 bytes before): a section [General] with the same 2 lines.
+Start file (outside the configuration folder, started through explorer.exe so that OBS stays up): obs64.exe --disable-shutdown-check --disable-updater --disable-missing-files-check
+The first run of the script that wrote these files stopped with a PowerShell error before it wrote the start file, and OBS did not start. explorer.exe got the path of a start file that did not exist and opened a "Documents" window. The script was corrected and run again.
+
+--- start 1, Direct3D 11 (the default renderer), 15:36:24: video did not initialize
+Lines of the log of OBS:
+15:36:24.769: Command Line Arguments: --disable-shutdown-check --disable-updater --disable-missing-files-check
+15:36:24.773: Windows Version: 10.0 Build 26100 (release: 24H2; revision: 9711; ARM 64-bit)
+15:36:24.773: Windows ARM64: Running with x64 emulation
+15:36:24.773: Running as administrator: false
+15:36:25.727: OBS 32.0.1 (64-bit, windows)
+15:36:25.755: Initializing D3D11...
+15:36:25.760: 	Adapter 0: VMPal VirtIO GPU 3D
+15:36:25.760: 	  Driver Version: 100.6.101.58119
+15:36:25.762: Loading up D3D11 on adapter VMPal VirtIO GPU 3D (0)
+15:36:25.798: D3D11 loaded successfully, feature level used: b000
+15:36:25.800: D3D11 GPU priority setup failed (not admin?)
+15:36:25.802: HasBadNV12Output failed: Failed to create 2D texture (8007000E)
+15:36:26.974: video settings reset:
+15:36:26.974: 	base resolution:   1920x1080
+15:36:26.974: 	output resolution: 1280x720
+15:36:26.974: 	fps:               30/1
+15:36:26.974: 	format:            NV12
+15:36:26.975: NV12 texture support enabled
+15:36:26.976: gs_texture_create_nv12 (D3D11): Failed to create 2D texture (8007000E)
+15:36:26.984: device_stagesurface_create (D3D11): Failed to create staging surface (8007000E)
+15:36:26.985: Failed to initialize video.  Your GPU may not be supported, or your graphics drivers may need to be updated.
+15:39:25.229:          ┗shader compilation: 1170.48 ms
+OBS showed a window with the title "Error" and the text of the line of 15:36:26.985. A close request (CloseMainWindow) at 15:39:25 ended obs64 in 529 ms. The process was not forced.
+The 3 starts of 2026-10-08 (windows-pass-5-obs.txt) had the adapter "Red Hat VirtIO GPU 3D controller" and failed with "device_vertexbuffer_create (D3D11): Failed to create buffer (887A0005)". Start 1 of this pass got to "video settings reset" and failed at the NV12 texture and the staging surface with 8007000E.
+
+--- start 2, the one retry, OpenGL renderer, 15:39:32: OBS ran
+Changed for the retry: a section [Video] with Renderer=OpenGL was added to global.ini and to user.ini, and --allow-opengl was added to the command line. No other setting and no driver was changed. Which of the 2 files has the effect was not tested.
+Lines of the log of OBS:
+15:39:32.375: Command Line Arguments: --allow-opengl --disable-shutdown-check --disable-updater --disable-missing-files-check
+15:39:32.451: OBS 32.0.1 (64-bit, windows)
+15:39:32.474: Initializing OpenGL...
+15:39:32.523: Loading up OpenGL on adapter Mesa virgl (Apple M3 Pro)
+15:39:32.524: OpenGL loaded successfully, version 4.1 (Core Profile) Mesa 26.1.0-devel (git-68b837cda8), shading language 4.10
+15:39:32.525: Warning: The OpenGL renderer is currently in use.  On windows, the OpenGL renderer can decrease capture performance due to the lack of specific features used to maximize capture performance.  The Direct3D 11 renderer is recommended instead.
+15:39:32.673: video settings reset:
+15:39:32.673: 	base resolution:   1920x1080
+15:39:32.673: 	output resolution: 1280x720
+15:39:32.673: 	downscale filter:  Bicubic
+15:39:32.673: 	fps:               30/1
+15:39:32.673: 	format:            NV12
+15:39:32.673: NV12 texture support not available
+15:39:32.673: P010 texture support not available
+15:39:32.934: [obs-browser]: Version 2.26.2
+15:39:32.934: [obs-browser]: CEF Version 127.0.6533.120 (runtime), 127.145.7+g2b7d20b+chromium-127.0.6533.120 (compiled)
+15:39:33.136: [obs-websocket] [obs_module_load] you can haz websockets (Version: 5.6.3 | RPC Version: 1)
+15:39:33.252: [obs-websocket] [WebSocketServer::Start] Not locked to IPv4 bindings
+15:39:33.264: [obs-websocket] [WebSocketServer::Start] Server started successfully on port 4455. (the rest of the line has an address)
+15:39:33.268: ==== Startup complete ===============================================
+15:39:33.342: [rtmp-services plugin] Successfully updated file 'services.json' (version 296)
+15:39:33.352: Created scene collection 'Untitled' (clean, Untitled.json)
+15:44:52.652: Created scene collection 'OpenSekai Physics QA' (clean, OpenSekai_Physics_QA.json)
+15:44:52.662: User added scene 'OpenSekai Physics QA'
+15:44:52.685: User added source 'OpenSekai Physics QA output' (browser_source) to scene 'OpenSekai Physics QA'
+15:44:52.773: User switched to scene 'OpenSekai Physics QA'
+15:49:37.569: Switched to scene collection 'Untitled' (Untitled.json)
+15:49:37.940: ==== Shutting down ==================================================
+15:49:38.727: obs_graphics_thread(33.3333 ms): min=0.16 ms, median=10.872 ms, max=289.078 ms, 99th percentile=24.571 ms, 99.5856% below 33.333 ms
+15:49:38.727:  ┗render_displays: min=0.011 ms, median=10.218 ms, max=288.709 ms, 99th percentile=23.162 ms
+15:49:38.728: obs_graphics_thread(33.3333 ms): min=9.327 ms, median=33.333 ms, max=289.096 ms, 84.5351% within ±2% of 33.333 ms (7.73523% lower, 7.72971% higher)
+The video settings (canvas 1920x1080, output 1280x720, 30 frames in a second) are those that OBS used without a change from this pass.
+The WebSocket server of OBS had no authentication and, as the line of 15:39:33.252 says, was not limited to the loopback address. It listened on port 4455 from 15:39:33 to 15:49:38. The client of this pass used ws://127.0.0.1:4455 in the VM. The firewall rules of Windows for obs64.exe were not read.
+
+--- app start 15:40:29 and scene setup with operator calls (the files of the sixth pass)
+scenePatch: qa_cat (Catboy at the origin, rest pose) and qa_ball (box mesh with scale 0.2, Dynamic, shape sphere, mass 1, bounce 0.3, friction 0.5, at [0, 0.1, 2.5]): ok, revision 1.
+blueprintEdit: graph p3_head, Manual Trigger -> Launch Prop (qa_ball at the head of qa_cat, 8 m/s): ok.
+physicsProbe after the setup: engine ready, characterBodies 17, props 1, reacting [], resets 0, error null, loadMs 494.5, stageMs mean 0.217, max 0.60.
+appStatus after the setup: output_main connected false, lastFrame null. preview_main connected true, backend webgl2, qualityProfile preview_v1, warnings [].
+Reaction: the default of the avatar (Reaction 1). No setAvatarPhysics call was made.
+
+--- OBS setup through obs-websocket (ws://127.0.0.1:4455 in the VM, no authentication), 15:44:52 to 15:44:57
+Before: scene collection "Untitled" (the only one), program scene "Scene", streaming false, recording false.
+Requests: CreateSceneCollection "OpenSekai Physics QA", CreateScene "OpenSekai Physics QA", CreateInput (browser_source "OpenSekai Physics QA output" in that scene), SetCurrentProgramScene.
+Input settings as GetInputSettings gave them: {"css":"","fps":60,"fps_custom":true,"height":720,"restart_when_active":false,"shutdown":false,"url":"http://127.0.0.1:<port>/renderer/#<renderer descriptor>","width":1280}
+The URL is the output page of the running app, made from renderer-output_main.json as the local QA skill does. The descriptor has a token; it is not in this record.
+appStatus at 15:44:57: output_main connected true, lastFrame {"backend":"webgl2","qualityProfile":"production_v1","cameraId":"camera_main","sequence":15888,"tick":16045,"cpuMs":36,"gpuMs":null,"revision":1,"warnings":[{"code":"BUSY","ids":["avatar_7b7c…"],"message":"Asset loading"}]}
+The frame tap of the earlier passes was not run. The browser source of OBS was the renderer client of output_main, and the tap is also a renderer client of output_main. Thus this pass has OBS pictures and physicsProbe samples, and no frame values.
+
+--- (a) alpha of the OBS source, 15:45:11.153
+GetSourceScreenshot (sourceName "OpenSekai Physics QA output", imageFormat png, no size given): windows-pass-7-obs-alpha.png, 103283 bytes, SHA-1 303746862a3159c162f4f833b0f8b02a7bd858f9.
+PNG: 1280x720, colour type 6 (RGBA), 8 bits for each channel.
+Pixels with alpha 0: 790958. Pixels with alpha 255: 126629. Pixels with an alpha between them: 4013. Sum 921600.
+Box of the pixels with an alpha above 0: x 256 to 1023, y 74 to 719.
+Points (x,y: R,G,B,A): 5,5: 0,0,0,0. 1274,5: 0,0,0,0. 5,714: 0,0,0,0. 1274,714: 0,0,0,0. 640,360 (the hoodie): 60,59,62,255.
+appStatus at the request: output_main connected true, backend webgl2, qualityProfile production_v1, sequence 16676, tick 16848, cpuMs 78.4, warnings [].
+The css setting of the source was the empty string.
+The picture at rest of the 3 series (windows-pass-7-obs-rest.png) has the same 3 alpha counts and the same box. It is different from the alpha picture in 143 pixels.
+
+--- (b) reaction in OBS, editor window visible: series 1, start 15:45:41.436, 16.09 s
+Window state through the main window property of the process, before (15:45:41.08) and after (15:45:58.34): IsIconic False, IsWindowVisible True. The handle was not recorded, thus these 2 reads are not a sure read of the editor window (see the read of 15:46:56 in (c)). This pass made no minimize call before 15:46:55. The minimize call of 15:46:55 used the same property, and it minimized the editor window.
+One program sent GetSourceScreenshot requests one after the other (155 pictures; time between the starts of 2 requests: 74 to 212 ms, mean 103.7 ms), called physicsProbe with a wait of 40 ms after each answer (305 samples; time between 2 samples: 41 to 125 ms, mean 52.8 ms), and sent blueprintRun (graph p3_head, node go) at 2005, 7011 and 12008 ms. The 3 replies were ok.
+physicsProbe: reacting ["qa_cat"] in 37 samples, in 3 spans: 2444-3081, 7442-8099, 12432-13098 ms. resets 0, no error.
+Pictures: 68 different pictures by SHA-1. 86 pictures were different from the picture before.
+Top row of the hair (y0 of the box of the pixels with an alpha above 0): 74 at rest. Largest value after each launch: 78, 76, 75.
+For each launch, ms after the launch call. The 8 fields are: first reacting sample; first picture with the ball in view (more than 10000 pixels different from the picture at rest); first picture with a top row that is not 74; the largest top row and its time; last picture with a top row that is not 74; last reacting sample; first later picture with less than 100 pixels different from the picture at rest; first later picture with the bytes of the picture at rest.
+  launch 1: 439; 732; 908; largest top row 78 at 908; 1019; 1076; 1579; 3927.
+  launch 2: 431; 383; 827; largest top row 76 at 827; 958; 1088; 1404; 2932.
+  launch 3: 424; 368; 745; largest top row 75 at 745; 957; 1090; 1500; 2735.
+The time of a picture is the start of its request. The answer came 74 to 212 ms later.
+The largest value in the pictures is the largest value that a picture caught. It is not the largest value of the reaction.
+Kept pictures of series 1:
+  windows-pass-7-obs-rest.png: picture 0 (ce693617e6ee70665c8ff19a65e6c9d3ddf25cd7), the picture before each launch. Pictures 0 to 26 have these bytes. 236 pictures of the 3 series have these bytes.
+  windows-pass-7-obs-reaction-largest.png: picture 29, 2913 ms (launch 1 + 908 ms). The ball is in front of the face. Top row 78. Alpha counts 790158 / 127644 / 3798. 50233 pixels different from the picture at rest.
+  windows-pass-7-obs-reaction-head-back.png: picture 73, 7838 ms (launch 2 + 827 ms). The ball is below the face. Top row 76. Alpha counts 791012 / 126576 / 4012. 42310 pixels different from the picture at rest.
+  After: no file. Picture 55 (5932 ms) has the bytes of windows-pass-7-obs-rest.png again.
+appStatus output_main before -> after: sequence 18495 -> 19458 (+963), tick 18676 -> 19645 (+969), backend webgl2, warnings [] at the 2 ends. What the sequence counts was not examined in this pass.
+
+--- (c) editor window minimized: series 2 and series 3
+15:46:55.547  ShowWindow(main window of the app, 6). IsIconic of that handle: True.
+15:46:56.354  A state read through the main window property of the process gave IsIconic False for handle 1443278, rect [0,0,13,13]. The read of 15:47:24 shows that this handle is a window with the class "Tao Thread Event Target" and no title, not the editor window. Thus this read and the read of 15:47:13 say nothing about the editor window.
+15:46:56.649  Series 2 starts, 16.10 s: 153 pictures (74 to 186 ms between the starts of 2 requests), 310 physicsProbe samples, launches at 2006, 7004, 12008 ms, 3 replies ok.
+15:47:24.941  Window with the title "OpenSekai", class "Tauri Window", handle 984582: IsIconic True, IsWindowVisible True, showCmd 2, rect [-16000,-16000,-15920,-15986], foreground False.
+15:47:25.331  Series 3 starts, 16.07 s: 160 pictures (76 to 144 ms between the starts of 2 requests), 316 physicsProbe samples, launches at 2018, 7009, 12006 ms, 3 replies ok.
+15:47:42.145  Same window: IsIconic True, showCmd 2, same rect.
+15:48:19.022  Same window: IsIconic True, showCmd 2.
+15:48:21.391  ShowWindow(handle 984582, 9). IsIconic False. 15:48:22.000: showCmd 1, rect [0,0,1395,757].
+This pass did not show the window again between 15:46:55 and 15:48:21.
+Series 3 (state read from the correct window before and after):
+  physicsProbe: reacting ["qa_cat"] in 38 samples, spans 2472-3065, 7454-8068, 12471-13061 ms. resets 0, no error.
+  Pictures: 55 different pictures by SHA-1. 78 pictures were different from the picture before. Largest top row after each launch: 77, 76, 77.
+  For each launch, ms after the launch call (the 8 fields of (b)):
+  launch 1: 454; 502; 765; largest top row 77 at 765; 965; 1047; 1400; 2290.
+  launch 2: 445; 519; 799; largest top row 76 at 799; 900; 1059; 1522; 2701.
+  launch 3: 465; 466; 674; largest top row 77 at 773; 940; 1055; 1539; 2352.
+  appStatus output_main before -> after: sequence 24685 -> 25642 (+957), tick 24913 -> 25875 (+962), backend webgl2.
+  appStatus preview_main before -> after: sequence 24692 -> 25652, tick 24920 -> 25886.
+Series 2:
+  physicsProbe: reacting ["qa_cat"] in 40 samples, spans 2420-3102, 7459-8032, 12455-13090 ms. resets 0, no error.
+  Pictures: 57 different pictures by SHA-1. 77 pictures were different from the picture before. Largest top row after each launch: 76, 77, 77.
+  For each launch, ms after the launch call (the 8 fields of (b)):
+  launch 1: 414; 442; 706; largest top row 76 at 706; 942; 1096; 1448; 2398.
+  launch 2: 455; 455; 731; largest top row 77 at 731; 919; 1028; 1489; 3195.
+  launch 3: 447; 514; 774; largest top row 77 at 774; 873; 1082; 1503; 2516.
+  appStatus output_main before -> after: sequence 22975 -> 23936 (+961), tick 23190 -> 24157 (+967), backend webgl2.
+Kept picture: windows-pass-7-obs-minimized-largest.png: series 3, picture 28, 2783 ms (launch 1 + 765 ms), SHA-1 9e96d1b978a5f11e932607ac36c3bb03f98012e0. The ball is in front of the face. Top row 77. Alpha counts 790245 / 127581 / 3774. 50116 pixels different from the picture at rest.
+Picture 0 of series 2 and of series 3 has the bytes of windows-pass-7-obs-rest.png.
+17 different pictures (by SHA-1) that are not the picture at rest are in more than one series (list at the end of windows-pass-7-obs-series.txt). Example: 595a35bdaf13a180 is picture 71 of series 1, picture 119 of series 2, and pictures 26 and 76 of series 3.
+
+--- (d) GetStats of OBS and the renderer backend. VM timing
+Renderer backend that the output page in the OBS browser source gave to the app: webgl2 (lastFrame of output_main in each appStatus sample), qualityProfile production_v1.
+GetStats samples. activeFps was 30.0000003 in each sample. outputTotalFrames and outputSkippedFrames were 0 in each sample.
+time          sample                                   renderTotalFrames  renderSkippedFrames  averageFrameRenderTime ms  cpuUsage %  memoryUsage MB
+15:44:52.385  before the scene collection was made      9590               5                    9.196                      1.83        198.0
+15:45:11.550  after the alpha picture                   10165              53                   11.934                     5.36        294.7
+15:45:41.436  series 1 before                           11062              53                   12.598                     2.78        290.0
+15:45:57.5    series 1 after                            11545              54                   13.209                     19.78       295.9
+15:46:56.649  series 2 before                           13318              55                   13.288                     3.12        292.9
+15:47:12.7    series 2 after                            13801              56                   13.429                     19.46       296.4
+15:47:25.331  series 3 before                           14179              56                   12.880                     3.10        292.3
+15:47:41.4    series 3 after                            14661              56                   14.134                     20.92       295.8
+15:48:22.377  after the editor window was shown again   15890              65                   12.604                     2.81        293.0
+15:49:37.570  after the source was removed              18146              65                   9.788                      3.00        292.9
+In a series: +483, +483 and +482 rendered frames, and +1, +1 and 0 skipped frames. The screenshot requests ran during each series.
+appStatus samples, lastFrame of output_main (the page in OBS) and of preview_main (the editor): sequence / tick / cpuMs
+15:44:57  output_main 15888 / 16045 / 36.0 (asset loading)   preview_main 15898 / 16055 / 10.6
+15:45:11  output_main 16676 / 16848 / 78.4                    preview_main 16685 / 16858 / 12.8
+15:45:41  output_main 18495 / 18676 / 46.3                    preview_main 18506 / 18687 / 11.0
+15:45:57  output_main 19458 / 19645 / 20.7                    preview_main 19466 / 19653 / 8.0
+15:46:56  output_main 22975 / 23190 / 32.5                    preview_main 22985 / 23200 / 9.4
+15:47:12  output_main 23936 / 24157 / 23.7                    preview_main 23944 / 24165 / 7.5
+15:47:25  output_main 24685 / 24913 / 28.3                    preview_main 24692 / 24920 / 9.0
+15:47:41  output_main 25642 / 25875 / 27.7                    preview_main 25652 / 25886 / 7.3
+15:48:23  output_main 28095 / 28362 / 39.5                    preview_main 28106 / 28373 / 12.5
+gpuMs was null in each sample. In each sample the tick of output_main is 7 to 11 lower than the tick of preview_main. The cause was not examined.
+physicsProbe stageMs in the 3 series: mean of the means 0.401, 0.359, 0.338; largest 16.50, 5.10, 3.50.
+physicsProbe at 15:48:22: engine ready, characterBodies 17, props 1, reacting [], resets 0, error null.
+
+--- cleanup
+15:49:37.570  RemoveInput for the browser source. appStatus then: output_main connected false. SetCurrentSceneCollection "Untitled". Streaming false, recording false.
+              obs-websocket has no request that removes a scene collection. The restore below removed the file of the collection.
+15:49:37.931  Close request (CloseMainWindow) to obs64: True. obs64 ended in 1077 ms. No obs-browser-page process was left. The process was not forced.
+15:49:44.080  Close request to the app: True. The app did not exit in 12 s. It was stopped with Stop-Process -Force.
+15:49:58      Restore. The configuration folder had 153 entries before the restore; 136 of them were not in the list of before:
+                basic\profiles\Untitled\basic.ini (27 bytes, new time), basic\scenes (4 files, 17441 bytes), global.ini (487 bytes), user.ini (1781 bytes),
+                logs (2 files), profiler_data (2 files), plugin_manager\modules.json (4 bytes), updates\whatsnew.json (139 bytes),
+                plugin_config\obs-websocket\config.json (159 bytes), plugin_config\rtmp-services (3 files, 46391 bytes), plugin_config\win-capture (3 files, 27351 bytes),
+                plugin_config\text-freetype2 (empty folder), plugin_config\obs-browser (25 folders, 87 files, 34531350 bytes).
+              robocopy from the backup with /MIR /COPY:DAT /DCOPY:DAT: 3 files copied (961 bytes), 104 extra files removed (33.15 m bytes), 0 failed, exit code 3.
+              After: 20 entries. The list (paths, sizes, times) is equal to the list of "before the first start of OBS". The SHA-256 of each of the 9 files is equal to the file of the backup.
+              The backup folder and the start file were removed.
+15:50:44      C:\ProgramData\obs-studio\shader-cache (not in the configuration folder, not in the backup): 147 files, 321808 bytes, made at 15:36:25 to 15:36:26 by start 1. 3 files of 2026-10-08 (428, 416 and 452 bytes) were not changed.
+15:50:59      The 147 files were removed. The 3 files of 2026-10-08 are there, with the sizes and times of before.
+              C:\ProgramData\obs-studio-hook: no file made or changed on this day. Videos folder of the user: no file made or changed on this day.
+              The "Documents" window of the failed start call was closed. A "Desktop - File Explorer" window was open when the screen was first read at 15:37. This pass did not open it and did not close it.
+              Processes obs64, obs-browser-page, opensekai-desktop, node: none. Listeners on port 4455: none.
+              The app start wrote win-app-anchor.out and win-app-anchor.err in the source folder of the VM again (0 bytes each).
+15:51         The VM was suspended.
+OBS made its usual requests at start 2: the log has "[rtmp-services plugin] Successfully updated file 'services.json' (version 296)", and updates\whatsnew.json was written at 15:39:33. These files were in the configuration folder and the restore removed them.
+
+--- not run
+A local recording (MKV): not made. The screenshot series caught each of the 9 reactions.
+The frame tap next to OBS: not run (see the OBS setup).
+OBS with the Direct3D 11 renderer: video did not initialize (start 1). No other driver and no other setting was tried.
+OBS on macOS, the gate of the contract: not part of this pass.

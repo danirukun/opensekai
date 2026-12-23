@@ -301,7 +301,7 @@ This section records 3 checks that the evidence listed as open. It is a fifth ru
 
 - Part A: a drag of the Move gizmo with the pointer. This is the user path of design call C23 (a Fixed prop that a user moves), of check 3 of the slice 3 contract ("A gizmo drag: what the props do"), and of check 5 of the slice 2 contract ("A gizmo drag of a Dynamic prop: what the prop does, and what the transform fields show", design call C10). The checks before this pass used transform patches, not a pointer.
 - Part B: a key event as the trigger of a launch, with the app window in front, behind a different window, and minimized.
-- Part C: OBS in the VM. **Part C did not run.** OBS in this VM has no configuration of its WebSocket server, and the rule of this check was to keep the configuration of OBS as it is. This part gives only the facts that were read without a start of OBS.
+- Part C: OBS in the VM. **Part C did not run.** (It ran later, with a backup of the OBS configuration: [the seventh pass](#seventh-pass-obs-in-the-vm-with-its-opengl-renderer).) OBS in this VM has no configuration of its WebSocket server, and the rule of this check was to keep the configuration of OBS as it is. This part gives only the facts that were read without a start of OBS.
 
 Each number of part A and part B is from the frames of the session or from `physicsProbe`. This pass is not a part of the gate of the contract (R23). The OBS checks of the gate name OBS on macOS, and OBS in a Windows VM would be a related result only. No gate statement changes with this pass.
 
@@ -396,7 +396,7 @@ Part C did not run. OBS was not started, and no file of OBS was changed. These f
 | WebSocket server | Never configured. The folder `plugin_config` of the OBS configuration is empty, so the server has no configuration file. `global.ini` has 0 bytes, and `user.ini` has no section for the server. This check did not turn the server on. |
 | Scene collection | `user.ini` names the profile "Untitled" and the scene collection "Untitled". The folder of the scene collections has no file. |
 | Earlier starts of OBS | The 4 log files are from 2026-10-08 (UTC). Each of the 3 starts in them ended with "Failed to initialize video. Your GPU may not be supported, or your graphics drivers may need to be updated." after a Direct3D 11 error on the adapter "Red Hat VirtIO GPU 3D controller". Two logs have "Crash or unclean shutdown detected". No log has a line of the WebSocket server, a browser source, or a scene collection. |
-| Display adapter on 2026-12-23 | "VMPal VirtIO GPU 3D", driver 100.6.101.58119 of 2026-11-19. This driver is newer than the 3 starts. If OBS can initialize video with it is unknown: this pass did not start OBS. |
+| Display adapter on 2026-12-23 | "VMPal VirtIO GPU 3D", driver 100.6.101.58119 of 2026-11-19. This driver is newer than the 3 starts. If OBS can initialize video with it is unknown: this pass did not start OBS. (The seventh pass started it: with Direct3D 11, video did not initialize.) |
 | After the pass | `global.ini` and `user.ini` had the sizes and the times of 2026-10-08 (UTC), the folder `plugin_config` and the folder of the scene collections were empty, and the newest file of the OBS configuration had the time 2026-10-08T23:44:43. |
 
 A start of OBS in this pass would have been the first complete start in this VM. It would write a scene collection and other configuration, and it could not give a measurement while the WebSocket server is off. Thus each item of part C is open: `output_main` with a real renderer, the alpha values, the pictures of a reaction, a recording, the output with the editor minimized, and the statistics of OBS.
@@ -528,3 +528,71 @@ The table of the hits of row 6. "At the hit" is the frame of the hit tick, and "
 ### State of the VM after the sixth pass
 
 The app is stopped, no WebView2 process of the app is left, and no helper process runs: the feed ended after its 100 s. The VM is suspended again, as it was before the pass. The source tree of the earlier passes now has the source of `54600910`, and its `target` folder has the binary of this pass. The source of `c5bf1c18` and the binary of passes 3 to 5 are not in the VM. No second tree was kept. The plans, the records, and the scripts of this pass (files with the prefix `p6-`) stay in the `physics` folder of the VM Agent folder. The tar file of the commit was deleted from the Agent folder.
+
+## Seventh pass: OBS in the VM, with its OpenGL renderer
+
+Part C of the fifth pass did not run, because the rule of that pass was to keep the configuration of OBS in the VM. This section records a later run of that part, on 2026-12-23 (15:34 to 15:51 UTC), with a backup and a restore of the OBS configuration. The app was the build of the sixth pass (`54600910`); this pass did not build and did not read the time of the executable.
+
+This is a related result. It is not a part of the gate of the contract (R23): the gate names OBS on macOS, and no gate statement changes with this pass. Each time and each rate of this section is VM timing. It is not OBS timing of the gate. No stream and no recording was started.
+
+Raw output: [windows-pass-7-obs.txt](windows-pass-7-obs.txt) (each step, the log lines of OBS, the alpha values, and the statistics) and [windows-pass-7-obs-series.txt](windows-pass-7-obs-series.txt) (each picture of the 3 series).
+
+### Facts of the seventh pass
+
+| Item | Value |
+| --- | --- |
+| Date | 2026-12-23 |
+| Commit | `54600910` (the build of the sixth pass) |
+| App | `opensekai-desktop.exe`, dev profile, WebView2, `OPENSEKAI_EVALUATION=1`, app identifier `com.oshi-connect.opensekai.physicsqa` |
+| OBS | OBS Studio 32.0.1, 64-bit under x64 emulation on Windows ARM64, obs-websocket 5.6.3, obs-browser 2.26.2 (CEF 127) |
+| OBS renderer | **OpenGL** (4.1, "Mesa virgl"). With Direct3D 11, which is the default, video did not initialize |
+| OBS video | Canvas 1920 × 1080, 30 frames in a second (the values that OBS had; this pass did not change them) |
+| OBS source | One browser source of 1280 × 720 at the output page of the running app, in an own scene collection "OpenSekai Physics QA". Its `css` setting was the empty string |
+| Renderer backend of the page in OBS | `webgl2`, quality profile `production_v1` (from `appStatus`, `output_main`) |
+| Scene | Catboy at the origin in its rest pose, and one Dynamic prop of 1 kg (a box mesh with the shape Sphere, scale 0.2) at `[0, 0.1, 2.5]`. One graph: Manual Trigger to Launch Prop at Head with 8 m/s. Reaction 1 |
+| Frame values | None. The app accepts one renderer client for `output_main`, and the browser source of OBS was that client. Thus the frame tap did not run, and this pass has the pictures of OBS and `physicsProbe` only |
+
+### The configuration of OBS
+
+- Before the first start, the configuration folder of OBS had 20 entries, each from 2026-10-08. The pass copied the folder to a backup and recorded each path, size, and time.
+- The pass wrote 3 things before the start, so that OBS showed no first-run dialog and its WebSocket server ran: the configuration file of the WebSocket server (port 4455, no authentication), and 2 lines in each of the 2 ini files (`FirstRun`, `EnableAutoUpdates`).
+- For the second start, it added `Renderer=OpenGL` to the 2 ini files and `--allow-opengl` to the command line.
+- After the checks: the browser source was removed, OBS got a close request and ended in 1.1 s, and the folder was restored from the backup. It then had the 20 entries of before, with the same sizes and times, and each of its 9 files had the SHA-256 of the backup. The backup was removed. 147 files that the first start made in the shader cache folder of OBS, which is not in the configuration folder, were removed; the 3 older files there did not change.
+- At the second start OBS made its usual requests (a service list and a news file). The restore removed the 2 files.
+- The WebSocket server had no authentication and was not limited to the loopback address, from 15:39:33 to 15:49:38. The client of this pass was in the VM. The firewall rules of the VM were not read.
+
+### Results of the seventh pass
+
+1. **OBS does not start with Direct3D 11 in this VM.** The log of the first start has `gs_texture_create_nv12 (D3D11): Failed to create 2D texture (8007000E)`, `device_stagesurface_create (D3D11): Failed to create staging surface (8007000E)`, and `Failed to initialize video`. The display adapter was "VMPal VirtIO GPU 3D" with the driver 100.6.101.58119. The 3 starts of 2026-10-08 had a different adapter name and a different error (the fifth pass).
+2. **OBS runs with its OpenGL renderer.** The log of OBS says that this renderer is not recommended on Windows. Each result below is from that renderer.
+3. **The source is transparent where the page draws nothing.** A picture of the source from `GetSourceScreenshot` (PNG, 1280 × 720, RGBA) has 790,958 pixels with alpha 0, 126,629 pixels with alpha 255, and 4,013 pixels between them. Each of the 4 corners is `0, 0, 0, 0`. The centre of the picture, on the hoodie, is `60, 59, 62, 255`.
+
+   ![The source of OBS at rest: Catboy from the front on a transparent background](windows-pass-7-obs-rest.png)
+
+4. **A reaction shows in the pictures of OBS, with the editor window visible.** One series of 16.1 s had 155 pictures of the source (one each 74 ms to 212 ms) and 3 launches. `physicsProbe` showed the character in `reacting` in 3 spans of 0.64 s to 0.67 s. This pass made no minimize call before this series; the 2 reads of the window state next to the series were of a window handle that was not recorded, so they are not a sure read. The measure is the top row of the hair in the picture, which is row 74 at rest: the largest value that a picture caught after each launch was 78, 76, and 75. Each time, the pictures came back to the bytes of the picture at rest, 2.7 s to 3.9 s after the launch call (the prop must also come to rest).
+
+   ![A picture of the source 0.9 s after a launch call: the prop is in front of the face, and the top row of the hair is at 78](windows-pass-7-obs-reaction-largest.png)
+
+5. **A reaction shows in the pictures of OBS with the editor window minimized.** Two more series ran after `ShowWindow` minimized the editor window, and this pass did not show the window again before the 2 series were done. `IsIconic` was true at the minimize call, 1.1 s before the second series. For the window with the title "OpenSekai" it was true 0.4 s before the third series and 0.7 s after it. The 2 reads that ran next to the second series were of a wrong window handle and say nothing. Each series had 3 launches, each launch gave one span of `reacting` in the probe (0.57 s to 0.68 s), and the largest top row that a picture caught was 76, 77, 77 and 77, 76, 77. 17 different pictures of a reaction have the same bytes in more than one of the 3 series, so the minimized window gave pictures of the visible window.
+
+   ![A picture of the source with the editor window minimized, 0.8 s after a launch call: the top row of the hair is at 77](windows-pass-7-obs-minimized-largest.png)
+
+6. **The output continued at the rate of the visible window.** In the 3 series of about 16.1 s, the frame sequence of `output_main` went up by 963, 961, and 957, and the tick by 969, 967, and 962. OBS rendered 483, 483, and 482 frames (30 in a second) and skipped 1, 1, and 0. `physicsProbe` had `ready`, 17 character bodies, and 0 resets, and the mean of `stageMs.mean` was 0.40 ms, 0.36 ms, and 0.34 ms. What the sequence counts was not examined in this pass.
+
+### Findings of the seventh pass
+
+1. **In this VM, OBS gives a picture only with its OpenGL renderer.** A check with the Direct3D 11 renderer needs a different machine.
+2. **The pictures are a sample.** A picture came each 0.1 s as a mean, and a reaction has about 0.7 s. Thus the largest value in the pictures is not the largest value of the reaction, and the pictures cannot show if a jump occurs from one frame to the next.
+3. **In the first launch of the pass, the prop came into the pictures late.** Its first picture with the prop in view came 732 ms after the launch call, which is 293 ms after the first probe sample with `reacting`. In the 8 other launches that picture came 368 ms to 519 ms after the call. The cause was not examined.
+4. **The app did not exit after a close request.** 12 s after the request the process was still there, and it was stopped with force. The earlier passes stopped the app with force each time, so this pass does not show a change.
+
+### Not run in the seventh pass
+
+- A local recording, and a picture rate above 10 in a second. The frame values next to the pictures.
+- OBS with the Direct3D 11 renderer. OBS on macOS, which the gate names.
+- A tracked character, a character that moves, Reaction 0.25 and 2, 2 characters, and the stage time of gate item 4 in OBS.
+- A count of the frames that OBS drew from the page. `GetStats` gives the frames of the OBS canvas, not the frames of the browser source.
+
+### State of the VM after the seventh pass
+
+The app, OBS, and each helper process are stopped, and no process listens on port 4455. The configuration folder of OBS is equal to its state of before the pass. The VM is suspended again. The helper files of this pass (prefix `p7-`) stay in the `physics` folder of the VM Agent folder; the pictures of the 3 series were removed from it, and the 5 pictures of this section are the ones that were kept.
