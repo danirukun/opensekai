@@ -2,7 +2,7 @@
 
 Date: 2026-12-23. Scope: slice 3 of the physical props design (#15 CHR-09, first subset). Analysis: [bodies of characters](../analysis/2026-12-23-physics-3-character-bodies.md). Design: [physical props design](../../docs/superpowers/specs/2026-12-22-physical-props-design.md). Dependency plan: [physical props](../../docs/superpowers/plans/2026-12-23-physical-props-dependency-plan.md). Needs: [slice 1](2026-12-23-physics-1-session-skeleton.md) and [slice 2](2026-12-23-physics-2-props-and-floor.md).
 
-Revise when: slice 2 merges. The owner approved the design on 2026-12-23. D1 to D7 are integrator decisions of the analysis. V1 to V5 are reversible choices of this contract.
+Revised on 2026-12-23 against the stage that slice 2 built (commit `c8d6346a`): V6 to V8, R1, R3, R4, R6 to R8, R12, R14, and the Entities and Safeguards sections changed. The owner approved the design on 2026-12-23. D1 to D7 are integrator decisions of the analysis. V1 to V8 are reversible choices of this contract.
 
 ## Decisions
 
@@ -25,6 +25,9 @@ Revise when: slice 2 merges. The owner approved the design on 2026-12-23. D1 to 
 | V3 | Without a neck, no neck body (R5) | A body between the chest and the head |
 | V4 | The bodies use `skeleton.scale` (R6) | A scale for each axis |
 | V5 | A pose with `raw` bones on a rotated rig removes the bodies while it lasts (R9) | No bodies until a model change |
+| V6 | A scene without a body of a Dynamic prop has no character bodies and no skipped entry of a character (R1). A character body collides only with a Dynamic prop, and a scene without a physical prop must keep the state `off` and load no engine (slice 2 R17) | Bodies for each character in each scene |
+| V7 | At most 2 characters have bodies: the first 2 in scene order that R1 permits. The frame has 2 avatar poses at most, and the probe range of `characterBodies` is 34 | Bodies for each character, and a larger probe range |
+| V8 | `planBodies` gets the poses and gives each character body its place in the world (R7). The stage moves a character body as it moves a Fixed prop | A second plan pass in the stage |
 
 ## Constants
 
@@ -48,13 +51,13 @@ Revise when: slice 2 merges. The owner approved the design on 2026-12-23. D1 to 
 
 ### Plan
 
-R1. `planBodies` also plans characters. For each `avatar` entity of the evaluated scene that is visible and whose `collide` is on (no `physics` group means on), it gives the bodies of R4 to R6, or one skipped entry with a reason.
+R1. `planBodies(scene, record, poses)` also plans characters. `poses` is the list of poses that came into the stage; the default is an empty list, and a character without a pose has its rest pose. When the plan has one body of a Dynamic prop or more (V6), then for each `avatar` entity of the evaluated scene that is visible and whose `collide` is on (no `physics` group means on), it gives the bodies of R4 to R6, or one skipped entry with a reason. At most 2 characters get bodies (V7). The function stays pure: the same input gives the same plan. It can keep the rest shapes of a rig in a cache, because they change only with the record.
 
 R2. The reasons are values of the probe schema of slice 2: `noModel` (no asset or no record), `noRig`, `noModelPositions`, `noBounds` (D5), and `rawBones` (R9).
 
-R3. A character that is hidden, or whose `collide` is off, has no bodies and no skipped entry (V1).
+R3. A character that is hidden, or whose `collide` is off, has no bodies and no skipped entry (V1). The same applies to each character when the plan has no body of a Dynamic prop (V6).
 
-R4. The bodies are, when the rig has the bone: hips, spine, chest, neck, head, left and right upper arm, lower arm, hand, upper leg, lower leg, foot. Each body belongs to one bone. Each body has the class `character`, the kind `kinematic`, `BODY_FRICTION`, `BODY_BOUNCE`, and a mass from `BODY_DENSITY`.
+R4. The bodies are, when the rig has the bone: hips, spine, chest, neck, head, left and right upper arm, lower arm, hand, upper leg, lower leg, foot. Each body belongs to one bone. Each body has the class `character`, the kind `kinematic`, `BODY_FRICTION`, `BODY_BOUNCE`, a mass from `BODY_DENSITY` (the volume of its shape at the scale of R6), and no spin loss. The ID of a body is the entity ID, a colon, and the bone name; an entity ID has no colon, so the ID occurs one time in the plan.
 
 R5. Shapes in the rest pose, in the pose frame (the positions of a VRM 0 rig change the sign of x and z):
 - hips, spine, chest: a capsule across the body (the X axis). The centre is the midpoint between the bone and the next torso bone that the rig has (spine, chest, neck, head). Hips and chest use their ratios. The spine uses the mean of the hips and the chest values. Without a chest, the spine reaches to the neck or the head (V2).
@@ -65,13 +68,13 @@ R5. Shapes in the rest pose, in the pose frame (the positions of a VRM 0 rig cha
 - foot: a capsule from the foot bone to the toes bone. Without a toes bone, it goes forward (+Z of the pose frame).
 - each radius and each half height is `PHYSICS_MIN_HALF_EXTENT` at least.
 
-R6. The plan stores each shape with its offset in the local frame of its bone. The stage multiplies the sizes and the offsets by `skeleton.scale` (V4). A change of the model or of the scale makes the bodies again.
+R6. The plan computes each shape with its offset in the local frame of its bone, one time for each rig. It multiplies the sizes and the offsets by `skeleton.scale` (V4). A change of the model or of the scale changes the key of a body (slice 2 R7), so the stage makes the body again.
 
 ### Stage
 
-R7. In each frame, for each character with planned bodies, the stage calls `skeletonOf` with the pose that came into the stage, the rig, and the evaluated entity transform. It sets the target of each body to the frame of its bone with the body offset (slice 2, D7).
+R7. In each frame, for each character with planned bodies, the plan calls `skeletonOf` with the pose that came into the stage, the rig, and the evaluated entity transform (V8). The input transform of each body is the frame of its bone; the shape has the offset of R6 in that frame. The stage moves a character body as slice 2 (R13, D7) moves a Fixed prop: the target goes to the new place in equal parts over the steps of the frame, so a body that moves pushes a Dynamic prop.
 
-R8. Teleport: the stage keeps the last root of each character (`avatarRoot`). On the first frame of a character, after a model change, and when `isTeleport` is true, each body goes to its place with zero velocity, with no sweep.
+R8. Teleport: the stage keeps the last root of each character (`avatarRoot` of the evaluated entity transform and the root of the pose). When `isTeleport` is true for the last root and the new root, the stage puts each body of that character at its place (`place` of the engine interface) with zero velocity and with no sweep. On the first frame of a character and after a model change, the bodies are new, and a new body starts at its place (slice 2 R12).
 
 R9. When `skeletonOf` gives `rawBones`, the character has no bodies in that frame and a skipped entry with that reason. When the skeleton is available again, the bodies come back as on a first frame (V5).
 
@@ -79,13 +82,13 @@ R10. A character body has the class `character` of the body plan (slice 2, R7 an
 
 R11. The pose of a character does not change in this slice. The frame is the same as without bodies, except for the transforms of props.
 
-R12. The probe gives `characterBodies` and the skipped entries of characters.
+R12. The probe gives `characterBodies` (the character bodies of the world) and the skipped entries of characters. The stage time of the probe includes the plan of the characters (slice 2 R27).
 
 ### Documents and evidence
 
 R13. `ARCHITECTURE.md` (physics path) describes the bodies of characters, the teleport rule, and the collision classes.
 
-R14. `docs/evaluation/rigid-body-physics.md` gets a section for this slice, with the commit, the backend, the quality profile, and the asset IDs, for these checks in the running app on macOS with MCP and OBS, with Catboy:
+R14. `docs/evaluation/rigid-body-physics.md` gets a section for this slice, with the commit, the backend, the quality profile, and the asset IDs, for these checks in the running app on macOS with MCP and OBS, with Catboy. When OBS cannot show the output (as in the evidence run of slice 2, with the lid of the Mac closed), the numbers come from the frame tap (`docs/evaluation/rigid-body-physics/frame-tap.mjs`), the pictures come from the output renderer page (`output-page.mjs`), and the section names each OBS check as open:
 1. A Dynamic sphere that falls on the head bounces off and does not enter the head. The same on a shoulder and on a hand that is held out.
 2. An arm that moves through a ball at rest pushes it.
 3. A character that a patch moves by 2 m does not throw a prop that was next to it (teleport rule). A gizmo drag: what the props do.
@@ -97,7 +100,7 @@ R15. The parity checklist gets a partial entry for CHR-09 that lists only the ch
 
 ## E — Entities
 
-- Session: `physics/plan.ts` (`BODY_RATIOS`, `BODY_DENSITY`, the character part of `planBodies` with the bone and the local offset of each body); `physics/stage.ts` (the character step, the last roots).
+- Session: `physics/plan.ts` (`BODY_RATIOS`, `BODY_FRICTION`, `BODY_BOUNCE`, `BODY_DENSITY`, the third parameter `poses` of `planBodies`, the character bodies with their bone); `physics/stage.ts` (the poses for the plan, the last roots, the teleport rule). A `BodySpec` can get an optional field for the bone of a character body.
 - No new contract field, patch operation, session method, MCP tool, frame field, or dependency.
 
 ## A — Approach
@@ -128,7 +131,8 @@ The pure plan first: sizes and offsets from a rig and bounds, with unit tests on
 ## S — Safeguards
 
 - Do not change the pose of a character. Do not write a bone offset in this slice.
-- Do not change `spring-resets.ts`, the engine interface, or a contract schema.
+- Do not change `spring-resets.ts`, a member of `PhysicsWorld` or `PhysicsEngine`, the Rapier engine, or a contract schema. If the Rapier engine has a fault that a character body shows, record it in this contract before the fix.
+- Keep `packages/session/test/physics-frame.test.ts` green without a change: a scene without a physical prop loads no engine and makes the same frames (V6).
 - Do not change a renderer source file.
 - Do not make a character body collide with a character body.
 - Do not start a live stream for the checks.

@@ -2,7 +2,7 @@
 
 Date: 2026-12-23. Scope: slice 3 of the physical props design, issue #15 (CHR-09, first subset). Contract: [bodies of characters](../prompt/2026-12-23-physics-3-character-bodies.md). Design: [physical props design](../../docs/superpowers/specs/2026-12-22-physical-props-design.md). Dependency plan: [physical props](../../docs/superpowers/plans/2026-12-23-physical-props-dependency-plan.md).
 
-Revise when: slice 2 merges. Check this analysis against the engine interface as built and against the stage cost that slice 2 measured.
+Revised on 2026-12-23, after slice 2: the contract has the changes (V6 to V8). Slice 2 measured a stage time of 0.28 ms to 0.88 ms mean with 16 props in a debug build; the first frame of a world took 4 ms to 19 ms.
 
 ## Request
 
