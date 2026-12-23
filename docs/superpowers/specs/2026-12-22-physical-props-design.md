@@ -214,7 +214,7 @@ All units are in `packages/session/src`.
 
 | Unit | Purpose |
 | --- | --- |
-| `skeleton.ts` | Pure. From a pose, a rig, a root, and the entity transform, it gives the world-space position and rotation of each humanoid bone. It takes the flattened local rotations from `guestPoseOf` (normalized frame, VRM 1 axes). It does not make a new copy of the blend. It adds two things that `guestPoseOf` does not do: on a rig without a chest it puts the chest value on the spine, as `resolveChest` in the renderer does, and it changes the rest positions of a VRM 0 model to the VRM 1 axes |
+| `skeleton.ts` | Pure. From a pose, a rig, a root, and the entity transform, it gives the world-space position and rotation of each humanoid bone. It takes the flattened local rotations from `blendBones`, the function that `guestPoseOf` also uses (normalized frame, VRM 1 axes). It does not make a new copy of the blend. It adds three things that `guestPoseOf` does not do: on a rig without a chest it puts the chest value on the spine, as `resolveChest` in the renderer does; it changes the rest positions of a VRM 0 model to the VRM 1 axes; and it moves only the hips with a normalized position, as three-vrm does. The rotation of a bone is its rotation from the rest pose, so it is the identity at rest on VRM 0 and on VRM 1 (slice 1, 2026-12-23) |
 | `physics/plan.ts` | Pure. From the scene, the asset records, and the limits, it gives the plan of bodies: shapes, sizes, masses, and the reason for each entity that gets no body |
 | `physics/engine.ts` | The interface to an engine, in plain data: make a world, set bodies, step, read transforms and contacts. No Rapier type is in it |
 | `physics/rapier-engine.ts` | The only file that imports Rapier |
@@ -340,7 +340,7 @@ The owner approved the design sections. These details were not discussed one by 
 | --- | --- | --- |
 | C1 | The pose spring acts on velocity, with feed-forward and no joint motor | It is independent of mass, it follows a 0.5 Hz motion within 1.0° to 2.6° RMS, and it uses public API only |
 | C2 | The reaction offset is local and sits on top of the Blueprint offsets | One layer that the renderer, the VMC sender, and the guest pose already read |
-| C3 | `skeleton.ts` reads the output of `guestPoseOf` | No fourth copy of the blend |
+| C3 | `skeleton.ts` and `guestPoseOf` read one shared blend function, `blendBones` (changed in slice 1: the output of `guestPoseOf` has no chest fold, and it adds a position to each bone) | No fourth copy of the blend |
 | C4 | The skeleton ignores `boneScales` in spec 1 | Bone scales are from 0.5 to 1.5 and are rare. The error is a body of a slightly wrong size |
 | C5 | A Dynamic prop more than 100 m away returns to its saved place | The floor has no edge, so a prop can roll away without end |
 | C6 | Launch Prop aims at the bone position at launch time | A prediction needs velocities of the pose, which spec 2 adds |

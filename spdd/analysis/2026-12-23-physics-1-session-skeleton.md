@@ -46,14 +46,14 @@ The design decisions O1 to O8 apply. For this slice: the session computes the sk
 3. **Both fields are optional.** A record that the host cannot fill keeps no field. A later slice gives that entity no body and reports the reason.
 4. **Each field has its own backfill flag.** An older record already has `rig`, so the `rigless` flag does not fire for it.
 5. **The vectors are the authority, and three-vrm makes them true.** One file holds inputs and expected results. A renderer test proves that three-vrm gives the expected results. A session test proves that `skeletonOf` gives the same results. The session does not get a `three` dependency.
-6. **`skeletonOf` reuses `guestPoseOf`** (design call C3). If the vector for a chest offset on a rig without a chest fails, the builder moves the common steps into one shared function with a rig-aware chest fold. The result of `guestPoseOf` for a host must not change.
+6. **`skeletonOf` reuses `guestPoseOf`** (design call C3). If the vector for a chest offset on a rig without a chest fails, the builder moves the common steps into one shared function with a rig-aware chest fold. The result of `guestPoseOf` for a host must not change. Result (2026-12-23): 18 of the 45 session tests fail with the plain output of `guestPoseOf`, so the shared function exists. It is `blendBones` in `guest-pose.ts`, and `guestPoseOf` calls it without the fold.
 7. **A parent table in the contracts.** `HUMANOID_PARENTS` gives the humanoid parent of each bone. A renderer test proves that it is equal to `VRMHumanBoneParentMap` of three-vrm.
 
 ### Interpretations (reversible)
 
 | Item | Chosen meaning | Alternative |
 | --- | --- | --- |
-| The rotation of a bone in the skeleton | The world rotation of the normalized bone. It is the identity at rest for an entity with no rotation | The world rotation of the raw node |
+| The rotation of a bone in the skeleton | The rotation of the bone from its rest pose, in the world. It is the identity at rest for an entity with no rotation. Without `raw` bones it is the world rotation of the normalized bone, without the VRM 0 turn of the model | The world rotation of the raw node |
 | A bone that the rig does not have | It is not in the skeleton. Its children use the nearest ancestor that the rig has | An error |
 | Scale of the entity | Positions use the 3 axis scales. The `scale` value of the skeleton is the mean of the absolute axis scales, as `avatarRoot` gives | The largest axis scale |
 | A character with no pose in the frame | The rest pose under the entity transform | No skeleton |

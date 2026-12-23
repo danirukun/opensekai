@@ -13,7 +13,7 @@ The owner approved the design on 2026-12-23. D1 to D7 are integrator decisions o
 | D3 | `bounds` and `rig.modelPositions` are optional | A record without them is invalid |
 | D4 | Each of the two fields has its own backfill flag at library load | One flag with `rig` |
 | D5 | One vector file is the authority. A renderer test checks it against three-vrm. A session test checks `skeletonOf` against it | A `three` dependency in the session |
-| D6 | `skeletonOf` takes its local rotations from `guestPoseOf` | A new copy of the blend |
+| D6 | `skeletonOf` and `guestPoseOf` take the blend from one shared function, `blendBones`. Only the skeleton uses its chest fold (analysis decision 6; changed with the code on 2026-12-23) | A new copy of the blend |
 | D7 | `HUMANOID_PARENTS` is a contract constant, checked against three-vrm | A copy of the table in the session |
 
 ### Interpretations (reversible)
@@ -69,15 +69,17 @@ R9. `skeletonOf(pose, rig, transform)` is a pure function. It returns `{ ok: tru
 - `reason` is `noRig` (no rig), `noModelPositions` (a rig without the field or without `hips`), or `rawBones` (the pose has a `raw` bone and `rig.identityRest` is false).
 
 R10. The frame of the calculation is the pose frame: the normalized frame with the VRM 1 axes.
-- The local rotation and the position offset of each bone come from `guestPoseOf(pose, rig)`.
+- The local rotation of each bone comes from `blendBones(pose, rig, chestless)` in `guest-pose.ts`: the base bones, the tracking bones by their weights, and the bone offsets. `guestPoseOf` uses the same function without the chest fold (R12, D6).
+- The position offset of the hips is the position of that blend plus the hips translation. The position offset of each other bone is its bone translation. When a `raw` bone has a position, the offset also has the difference between that position and `rig.restPositions`, times the weight, with the VRM 0 sign. A normalized position on a bone that is not the hips has no effect: three-vrm copies only the hips position to the model. This item changed with the code on 2026-12-23: the output of `guestPoseOf` adds the position of each bone to its translation, and the renderer does not.
 - The rest translation of a bone is its model position minus the model position of its parent (R8). For a rig with `metaVersion` `'0'`, x and z change sign. The hips use their model position.
 - The local translation of a bone is its rest translation plus its position offset.
 - Forward pass: `rotation = parent rotation · local rotation`; `position = parent position + parent rotation · local translation`.
 - Above the hips: `pose.root` (position and rotation), then the entity transform. A position `p` in the model becomes `T + R · (S ⊙ p)`. `skeleton.scale` is the mean of the absolute axis scales (V3), the same value that `avatarRoot` gives.
+- Limits. A bone translation and a `raw` position have the units of the parent node in the renderer. The rig does not have the scale of a node, so a model with a scaled node gets these 2 values without that scale. `identityRest` does not see a rotated node between two humanoid bones, so `raw` bones on such a model give a wrong skeleton; the guest pose has the same limit. An entity with a negative axis scale gets positions with that scale and a rotation without it.
 
 R11. A character with no pose gets the rest pose under the entity transform (V4).
 
-R12. For a rig without a chest, a chest value acts on the spine as in the renderer (`resolveChest` and the chest offset rule of `avatar-pose.ts`). The cases are: a base chest value; a tracked chest without a tracked spine; a tracked chest with a tracked spine; a chest offset. `guestPoseOf` gives the same result as before for each input.
+R12. For a rig without a chest, a chest value acts on the spine as in the renderer (`resolveChest` and the chest offset rule of `avatar-pose.ts`). The cases are: a base chest value; a tracked chest without a tracked spine; a tracked chest with a tracked spine; a chest offset. A chest translation goes to the spine. A `raw` chest has no effect, because the rig has no chest node. On such a rig the normalized tracking bones come before the `raw` bones, and a `raw` bone without base bones starts from the rest pose, as in the renderer. `guestPoseOf` gives the same result as before for each input: it does not fold, because a host plays the pose on a different model.
 
 R13. `skeletonOf` ignores `boneScales` (design call C4).
 
@@ -109,7 +111,7 @@ R18. The slice claims no result that it did not measure. An unavailable measurem
 
 - Contracts: `AssetBoundsSchema`, `AssetBounds`, `AssetRecord.bounds`, `AvatarRig.modelPositions`, `HUMANOID_PARENTS`; Rust `AssetBounds { min, max }`, `AssetRecord.bounds: Option<AssetBounds>`, `AvatarRig.model_positions: Option<BTreeMap<String, [f64; 3]>>`.
 - Host: `model_bounds` (new), `vrm_rig` (changed), the `boundless` and `positionless` flags of `load_library`.
-- Session (`packages/session/src/skeleton.ts`): `BoneFrame { position, rotation }`, `Skeleton { bones, scale }`, `SkeletonReason`, `SkeletonResult`, `skeletonOf`.
+- Session (`packages/session/src/skeleton.ts`): `BoneFrame { position, rotation }`, `Skeleton { bones, scale }`, `SkeletonReason`, `SkeletonResult`, `skeletonOf`. `guest-pose.ts`: `blendBones` (the package index does not export it).
 - No new patch operation, entity kind, frame field, session method, limit, or MCP tool.
 
 ## A — Approach
@@ -121,8 +123,8 @@ Contract first, in TypeScript and Rust with shared vectors, because the host rej
 - `spdd/analysis/2026-12-23-physics-1-session-skeleton.md`, this file.
 - `fixtures/protocol/asset-geometry.json` (new); `packages/contracts/src/schema.ts`, `vmc-sender.ts`, `tracking.ts`, `types.ts`; `crates/contracts/src/lib.rs`, `vmc_sender.rs`; `packages/contracts/test/asset-geometry.test.ts` (new); `crates/contracts/tests/asset_geometry.rs` (new).
 - `apps/desktop/src-tauri/src/assets/vrm.rs`, `registry.rs`, and a new `assets/bounds.rs`.
-- `packages/session/src/skeleton.ts` (new), `guest-pose.ts` (only if R12 needs the shared function), `index.ts`; `packages/session/test/skeleton.test.ts` (new); `guest-pose.test.ts` (no changed expectation).
 - `fixtures/pose/skeleton-vectors.json` (new); `packages/renderer/test/skeleton-vectors.test.ts` (new, it also makes the file); `packages/renderer/test/humanoid-parents.test.ts` (new).
+- `packages/session/src/skeleton.ts` (new), `guest-pose.ts` (the shared function `blendBones`; R12 needs it), `index.ts`; `packages/session/test/skeleton.test.ts` (new); `guest-pose.test.ts` (no changed expectation).
 - `ARCHITECTURE.md`; `docs/evaluation/rigid-body-physics.md` (new).
 
 ## O — Operations
