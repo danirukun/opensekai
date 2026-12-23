@@ -259,7 +259,7 @@ Never saved: velocities, body states, and reaction state.
 | --- | --- |
 | Trigger | A Dynamic prop hits an upper-body body, and the impulse of the contact is above a threshold |
 | Start | The upper-body bodies of that character become dynamic, on spherical joints, with gravity scale 0. Each body keeps the velocity of its tracked motion. The stage applies the impulse of the hit to the body at the contact point, multiplied by `reaction` |
-| While it reacts | The pose spring of "Research facts" pulls each body to its tracked position and orientation. Hips and legs stay kinematic |
+| While it reacts | The pose spring of "Research facts" pulls each body to its tracked position and orientation. The anchor of each joint follows the tracked pose, so a shoulder or an upper chest, which have no body, can move the arm or the neck. Hips and legs stay kinematic |
 | Output | The rotation difference of each bone goes into the bone offset layer, with a maximum angle for each bone |
 | End | All bodies are within 1° and 1 cm of the tracked pose for 10 ticks, or the time limit passed. The time limit was 3 s in the approved design; the spike changed it to 0.5 s (C19). The offsets fade out in 0.2 s. The bodies become kinematic again |
 
