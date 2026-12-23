@@ -557,7 +557,8 @@ Raw output: [check-3.txt](rigid-body-physics/slice-3/check-3.txt).
 
 `qa_ball` was at rest on the floor at x = 1, in the path of the legs. `qa_ball2` was at rest on a Fixed plate at x = 1 with its centre at 1.22 m, in the path of an arm. One patch moved the character from x = 0 to x = 2.
 
-- In the 243 frames after the patch, each ball moved 0.0 m. `characterBodies` stayed 17. The teleport rule put the bodies at the new place with no sweep.
+- In the 243 frames after the patch, each ball moved 0.0 m. `characterBodies` stayed 17.
+- These 2 balls touched no body before the move and after it, so this run alone does not show the teleport rule. A run with contact is in [rest-on-body.txt](rigid-body-physics/slice-3/rest-on-body.txt): a ball was at rest on the head, and one patch moved the character 2 m. The ball fell to the floor, and its x and z did not change (`[0, 0.0999, -0.0239]`), so the head body gave it no push. The integration test of the stage also has this case.
 - The gizmo drag: not run. Related result: the way back in 40 patches of 0.05 m, about one in each second. This distance is below the teleport limit of 0.1 m, so each patch moved the bodies 0.05 m in the steps of one frame (3 m/s). `qa_ball2` was hit when the character came to x = 1.65, and at the end it was 2.9 m from its start place. `qa_ball` was hit at x = 1.15, and at the end it was 4.1 m away. In an earlier run the distances were 5.5 m and 7.8 m.
 - Thus a slow series of patches is a series of hits, as for a Fixed prop in slice 2. What a drag in the editor does is unknown.
 
@@ -612,7 +613,7 @@ No MCP tool gives the pose of a frame, so the frame tap read `avatarPoses` of ea
 
 ### Observed limits
 
-- **A prop at rest reacts one move late to a body that jumps into it.** [rest-on-body.txt](rigid-body-physics/slice-3/rest-on-body.txt): the ball was at rest on the floor at x = 1. A patch moved the character from x = 1.25 to x = 1.2, which puts a foot body about 4 cm into the ball. The ball did not move in 274 frames. A patch of 1 mm then moved the ball 0.11 m. This is also why each ball of check 3 was hit one patch after the first contact. A body that a pose moves in each frame does not show this: in check 2 the ball was at rest and the arm pushed it. V12 of the slice 2 contract is the rule for this fault, and its code comes with slice 4.
+- **A prop at rest reacts one move late to a body that jumps into it.** [rest-on-body.txt](rigid-body-physics/slice-3/rest-on-body.txt): the ball was at rest on the floor at x = 1. A patch moved the character from x = 1.25 to x = 1.2, which puts a foot body about 4 cm into the ball. The ball did not move in 274 frames. A patch of 1 mm then moved the ball 0.11 m. This is also why `qa_ball` of check 3 was hit at x = 1.15: the body list puts a foot body into that ball at x = 1.2. For `qa_ball2` the body list puts the hand and the lower arm about 2 mm above the ball, so that hit can be a touch during the move. A body that a pose moves in each frame does not show this: in check 2 the ball was at rest and the arm pushed it. V12 of the slice 2 contract is the rule for this fault, and its code comes with slice 4.
 - **A slow series of patches is a series of hits** (check 3).
 - **Simple shapes.** A ball stops as much as 2.4 cm in loose clothes and 2.3 cm above a flat hand. Hair, ears, a hood, and a skirt have no body. On a model with thin bare limbs the bodies of the lower arms and the lower legs are outside the skin.
 - **A ball stays on a round body.** A ball that falls exactly on the middle of the head, or of an arm, can come to rest there (checks 1 and 4).
