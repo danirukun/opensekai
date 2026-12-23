@@ -7,7 +7,7 @@ import {LIGHTING_FIELD_IDS,lightingValues} from './avatar-lighting';
 import {effectValues,shownEffectFields} from './camera-effects';
 import {bodyTrackingOf} from './live-fields';
 import {SNOW_FIELDS,snowTransform} from './snow-fields';
-import {DEFAULT_AVATAR_PHYSICS,avatarPhysicsOf,meshPhysicsValues,shownMeshFields} from './physics-fields';
+import {DEFAULT_AVATAR_PHYSICS,avatarPhysicsOf,meshPhysicsValues,shownAvatarFields,shownMeshFields} from './physics-fields';
 import {AMBIENT_LIGHT,BEAM,DIRECTIONAL_LIGHT,FPS_COUNTER,HAZE,POINT_LIGHT,SPOT_LIGHT,hazeTransform} from './lights';
 // The reset defaults of the Inspector fields (B17 R1–R4). Each value comes from the add defaults, so a reset and an add cannot differ.
 export type EntityDefaults=Readonly<Record<string,unknown>>;
@@ -37,7 +37,7 @@ export function valuesFor(entity:SceneEntity):Record<string,unknown> {
  if(entity.kind==='environment')return {...base,reflectionsIntensity:entity.reflectionsIntensity??1,allowLightsToAffectCharacters:entity.allowLightsToAffectCharacters===true};
  if(entity.kind==='screen')return entity.content.kind==='video'?{...base,content:'video',video:entity.content.assetId,autoPlay:entity.content.autoPlay,loop:entity.content.loop,volume:entity.content.volume}:entity.content.kind==='web'?{...base,content:'web',url:entity.content.url,width:entity.content.width,height:entity.content.height,onTop:entity.content.onTop}:entity.content.kind==='capture'?{...base,content:entity.content.target,cursor:entity.content.cursor}:{...base,content:'image',image:entity.content.assetId};
  if(entity.kind==='mesh')return {...base,...meshPhysicsValues(entity.physics)};
- if(entity.kind==='avatar'){const body=bodyTrackingOf(entity.tracking);return {...base,idleAnimation:entity.idleAnimation?.enabled??false,...lightingValues(entity.lighting),bodyMovementIntensity:body.movementIntensity,trackedParts:BODY_PARTS.filter(part=>body.trackedParts.includes(part)),collide:avatarPhysicsOf(entity.physics).collide};}
+ if(entity.kind==='avatar'){const body=bodyTrackingOf(entity.tracking);return {...base,idleAnimation:entity.idleAnimation?.enabled??false,...lightingValues(entity.lighting),bodyMovementIntensity:body.movementIntensity,trackedParts:BODY_PARTS.filter(part=>body.trackedParts.includes(part)),...avatarPhysicsOf(entity.physics)};}
  if(entity.kind==='tracking')return {...configValues(entity.config),...smoothingValues(entity.smoothing??defaultSmoothing(entity.config.kind)),...mappingValues(entity.mapping)};
  return base;
 }
@@ -54,7 +54,7 @@ export function defaultsFor(entity:SceneEntity):EntityDefaults {
  if(entity.kind==='screen'){const added=makeAuthoringEntity('screen','screen_default',[]);return {...base,content:added.kind==='screen'?added.content.kind:'image',image:added.kind==='screen'&&added.content.kind==='image'?added.content.assetId:null,video:VIDEO_DEFAULTS.assetId,autoPlay:VIDEO_DEFAULTS.autoPlay,loop:VIDEO_DEFAULTS.loop,volume:VIDEO_DEFAULTS.volume,...DEFAULT_WEB_SCREEN,cursor:true};}
  // A prop without a physics group is the default: Body is Off (physics slice 4 R2).
  if(entity.kind==='mesh')return {...base,...meshPhysicsValues()};
- if(entity.kind==='avatar'){const added=makeAuthoringEntity('character','avatar_default',[]);return {...base,idleAnimation:added.kind==='avatar'&&added.idleAnimation?.enabled,...lightingValues(),bodyMovementIntensity:DEFAULT_AVATAR_BODY_TRACKING.movementIntensity,trackedParts:[...DEFAULT_AVATAR_BODY_TRACKING.trackedParts],collide:DEFAULT_AVATAR_PHYSICS.collide};}
+ if(entity.kind==='avatar'){const added=makeAuthoringEntity('character','avatar_default',[]);return {...base,idleAnimation:added.kind==='avatar'&&added.idleAnimation?.enabled,...lightingValues(),bodyMovementIntensity:DEFAULT_AVATAR_BODY_TRACKING.movementIntensity,trackedParts:[...DEFAULT_AVATAR_BODY_TRACKING.trackedParts],...DEFAULT_AVATAR_PHYSICS};}
  if(entity.kind==='tracking')return {...configValues(defaultTrackingConfig(entity.config.kind)),...smoothingValues(defaultSmoothing(entity.config.kind)),...mappingValues()};
  return base;
 }
@@ -77,7 +77,7 @@ export function resetFieldIds(entity:SceneEntity):string[] {
  if(entity.kind==='environment')return [...base,'reflectionsIntensity','allowLightsToAffectCharacters'];
  if(entity.kind==='screen')return [...base,'content',...(entity.content.kind==='video'?['video','autoPlay','loop','volume']:entity.content.kind==='web'?['url','width','height','onTop']:entity.content.kind==='capture'?['cursor']:['image'])];
  if(entity.kind==='mesh')return [...base,'body',...shownMeshFields(entity.physics)];
- if(entity.kind==='avatar')return [...base,'idleAnimation',...LIGHTING_FIELD_IDS,'bodyMovementIntensity','trackedParts','collide'];
+ if(entity.kind==='avatar')return [...base,'idleAnimation',...LIGHTING_FIELD_IDS,'bodyMovementIntensity','trackedParts',...shownAvatarFields(entity.physics)];
  if(entity.kind==='tracking')return [...(entity.config.kind==='mediapipe'?['face','upperBody','hands','mirror']:entity.config.kind==='remote'?['offsetMs']:entity.config.kind==='facekit'?[]:['bindAddress','port','address']),'smoothing','minCutoff','beta','derivativeCutoff','headIntensity','headOffsetX','headOffsetY','headOffsetZ','eyeIntensity','blendShapeSensitivity','linkedBlink'];
  return base;
 }

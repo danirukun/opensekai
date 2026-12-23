@@ -5,7 +5,7 @@ import {makeAuthoringEntity} from '../src/editor/authoring';
 import {createEditorModel} from '../src/editor/model';
 import {isCollapsed,sectionsFor,START_STATE} from '../src/editor/inspector-sections';
 import {changedFields,defaultsFor,resetFieldIds,valuesFor} from '../src/editor/property-defaults';
-import {BODY_OPTIONS,DEFAULT_AVATAR_PHYSICS,PHYSICS_NUMBER_FIELDS,SHAPE_OPTIONS,avatarPhysicsOf,bodyOf,shownMeshFields,withBody,withCollide,withMeshValue} from '../src/editor/physics-fields';
+import {BODY_OPTIONS,DEFAULT_AVATAR_PHYSICS,PHYSICS_NUMBER_FIELDS,REACTION_RANGE,SHAPE_OPTIONS,avatarPhysicsOf,bodyOf,shownAvatarFields,shownMeshFields,withBody,withCollide,withMeshValue,withReaction} from '../src/editor/physics-fields';
 import {fromSlider,parseInRange,toSlider} from '../src/editor/slider';
 
 type Mesh=Extract<SceneEntity,{kind:'mesh'}>;
@@ -98,11 +98,53 @@ it('marks the physics fields that show and that differ from the default (R6)',()
  expect([...changedFields(box('box',group))]).toEqual(['position','body','shape','mass','bounce','friction']);
  // The mass of a Fixed prop does not show, so it has no mark.
  expect([...changedFields(box('box',{...group,body:'fixed'}))]).toEqual(['position','body','shape','bounce','friction']);
- expect(resetFieldIds(character()).at(-1)).toBe('collide');
+ expect(resetFieldIds(character()).slice(-2)).toEqual(['collide','reaction']);
  expect(defaultsFor(character()).collide).toBe(true);
  expect(changedFields(character()).has('collide')).toBe(false);
  expect(changedFields(character({collide:true,reaction:0.5})).has('collide')).toBe(false);
  expect(changedFields(character({collide:false,reaction:1})).has('collide')).toBe(true);
+});
+// Physics slice 5 R20: the Reaction field of a character.
+it('gives the Reaction field the range of the contract, and shows it when Collide is on (slice 5 R20)',()=>{
+ expect(REACTION_RANGE).toEqual({min:PHYSICS_RANGES.reaction[0],max:PHYSICS_RANGES.reaction[1],step:0.01,curve:'linear'});
+ expect([REACTION_RANGE.min,REACTION_RANGE.max]).toEqual([0,2]);
+ // A typed value out of the range gives no patch: the field does not commit it.
+ expect(parseInRange('2',REACTION_RANGE)).toBe(2);
+ expect(parseInRange('0',REACTION_RANGE)).toBe(0);
+ expect(parseInRange('2.01',REACTION_RANGE)).toBeNull();
+ expect(parseInRange('-0.01',REACTION_RANGE)).toBeNull();
+ expect(fromSlider(toSlider(0.5,REACTION_RANGE),REACTION_RANGE)).toBe(0.5);
+ expect(shownAvatarFields(undefined)).toEqual(['collide','reaction']);
+ expect(shownAvatarFields({collide:true,reaction:0})).toEqual(['collide','reaction']);
+ expect(shownAvatarFields({collide:false,reaction:1.5})).toEqual(['collide']);
+});
+it('keeps Collide on a Reaction change, gives null for the default group, and gives no group for a value out of the range (slice 5 R20)',()=>{
+ expect(withReaction(undefined,0.5)).toEqual({collide:true,reaction:0.5});
+ expect(withReaction({collide:false,reaction:PHYSICS_DEFAULTS.reaction},0.5)).toEqual({collide:false,reaction:0.5});
+ expect(withReaction({collide:false,reaction:0.5},PHYSICS_DEFAULTS.reaction)).toEqual({collide:false,reaction:PHYSICS_DEFAULTS.reaction});
+ expect(withReaction({collide:true,reaction:0.5},PHYSICS_DEFAULTS.reaction)).toBeNull();
+ expect(withReaction(undefined,PHYSICS_DEFAULTS.reaction)).toBeNull();
+ for(const value of PHYSICS_RANGES.reaction){
+  expect(withReaction(undefined,value)).toEqual({collide:true,reaction:value});
+  expect(AvatarPhysicsSchema.safeParse(withReaction(undefined,value)).success).toBe(true);
+ }
+ for(const value of [-0.01,2.01,Number.NaN,Number.POSITIVE_INFINITY])expect(withReaction({collide:true,reaction:0.5},value)).toBeUndefined();
+ // An edit of Collide keeps the stored reaction, also while the Reaction field does not show.
+ expect(withCollide(withReaction(undefined,1.5)!,false)).toEqual({collide:false,reaction:1.5});
+ expect(withCollide({collide:false,reaction:1.5},true)).toEqual({collide:true,reaction:1.5});
+});
+it('marks Reaction when it shows and is not the default, and its reset gives the default (slice 5 R20)',()=>{
+ expect(defaultsFor(character()).reaction).toBe(PHYSICS_DEFAULTS.reaction);
+ expect(valuesFor(character()).reaction).toBe(PHYSICS_DEFAULTS.reaction);
+ expect(valuesFor(character({collide:true,reaction:0.5}))).toMatchObject({collide:true,reaction:0.5});
+ expect(changedFields(character()).has('reaction')).toBe(false);
+ expect(changedFields(character({collide:true,reaction:0.5})).has('reaction')).toBe(true);
+ expect(changedFields(character({collide:true,reaction:0.5})).has('collide')).toBe(false);
+ // The field does not show when Collide is off, so it has no mark.
+ expect(resetFieldIds(character({collide:false,reaction:0.5})).at(-1)).toBe('collide');
+ expect(changedFields(character({collide:false,reaction:0.5})).has('reaction')).toBe(false);
+ expect(withReaction({collide:true,reaction:0.5},Number(defaultsFor(character()).reaction))).toBeNull();
+ expect(withReaction({collide:false,reaction:0.5},Number(defaultsFor(character()).reaction))).toEqual({collide:false,reaction:PHYSICS_DEFAULTS.reaction});
 });
 
 const editor=async(scene:SceneView=makeSmokeScene())=>{
@@ -145,6 +187,21 @@ it('sends one setAvatarPhysics patch for a character and removes the group with 
  expect((await model.setAvatarPhysics('marker',off)).ok).toBe(false);
  expect((await model.setAvatarPhysics('performer',{collide:false,reaction:3})).ok).toBe(false);
  expect(scenePatch).toHaveBeenCalledTimes(2);
+});
+it('sends one setAvatarPhysics patch for a Reaction change, and the default value removes the group (slice 5 R20)',async()=>{
+ const {model,scenePatch,entity}=await editor();
+ const before=entity('performer'),soft=withReaction(before.kind==='avatar'?before.physics:undefined,0.5)!;
+ expect((await model.setAvatarPhysics('performer',soft)).ok).toBe(true);
+ expect(entity('performer')).toMatchObject({physics:{collide:true,reaction:0.5}});
+ expect(scenePatch.mock.calls.at(-1)![0].operations).toEqual([{kind:'setAvatarPhysics',entityId:'performer',physics:{collide:true,reaction:0.5}}]);
+ expect((await model.setAvatarPhysics('performer',withCollide(soft,false))).ok).toBe(true);
+ expect(entity('performer')).toMatchObject({physics:{collide:false,reaction:0.5}});
+ expect((await model.setAvatarPhysics('performer',withReaction(withCollide(soft,false)!,2)!)).ok).toBe(true);
+ expect(entity('performer')).toMatchObject({physics:{collide:false,reaction:2}});
+ expect((await model.setAvatarPhysics('performer',withCollide({collide:false,reaction:2},true))).ok).toBe(true);
+ expect((await model.setAvatarPhysics('performer',withReaction({collide:true,reaction:2},PHYSICS_DEFAULTS.reaction)!)).ok).toBe(true);
+ expect(entity('performer')).toStrictEqual(before);
+ expect(scenePatch).toHaveBeenCalledTimes(5);
 });
 it('keeps the limit message of a refused physical prop for the Inspector alert, and the prop stays Off (R5)',async()=>{
  const scene=makeSmokeScene();

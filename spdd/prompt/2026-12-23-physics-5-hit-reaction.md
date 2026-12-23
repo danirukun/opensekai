@@ -167,7 +167,7 @@ R18. The values of a reacting body are part of the reset rule of slice 2: a valu
 
 R19. The probe lists in `reacting` each character whose weight is above 0 (V6). `stageMs` includes the reaction.
 
-R20. `AvatarPhysicsFields.svelte` gets the Reaction field: the slider field of the Inspector (`SliderField`) with the range 0 to 2 of the contract constants, default 1, shown when Collide is on. It commits as the number fields of a prop do (slice 4 R3): a typed value on change, the slider on release, and no patch for a value out of the range. The value rules of slice 4 apply (`null` for the default group; an edit of Collide keeps the stored reaction, and an edit of Reaction keeps Collide). The field has a reset mark as Collide has. No helper text.
+R20. `AvatarPhysicsFields.svelte` gets the Reaction field: the slider field of the Inspector (`SliderField`) with the range 0 to 2 of the contract constants, default 1, shown when Collide is on. It commits as the number fields of a prop do (slice 4 R3): a typed value on change, the slider on release, and no patch for a value out of the range. The value rules of slice 4 apply (`null` for the default group; an edit of Collide keeps the stored reaction, and an edit of Reaction keeps Collide). The field has a reset mark as Collide has. No helper text. The value rule is `withReaction` in `editor/physics-fields.ts`: it gives the full group with the stored Collide, `null` for the default group, and no group for a value out of the range. The field and its mark do not show when Collide is off; the stored reaction stays in the group.
 
 R21. The frame carries the reaction only in `boneOffsets`. This slice changes no renderer file, no relay message, and no code of `guestPoseOf` or `vmcSendPose`.
 
@@ -202,7 +202,7 @@ R30. The slice claims no result that it did not measure. Windows beyond the buil
 - Research: `switch.mjs`, a section in the research `README.md`, raw output in `results.txt`.
 - Session: `physics/reaction.ts` (`ReactionState`, the `REACTION_*` constants, `REACTING_BONES`, `springStep`, `trackedMotion`, `reactionJoints`, `jointsOf`, `findHits`, `hitImpulse`, `hitReaction`, `stepReaction`, `endReaction`, `reactionOffsets`, `limitAngle`, `scaleAngle`, `turnToward`, `showReaction`, `runCommands`); `physics/stage.ts` (the reaction step, the contacts); `physics/engine.ts` and `rapier-engine.ts` (the 4 members). The joint list of a character is in `reaction.ts`, and `plan.ts` does not change.
 - The reaction module gives a new state and a list of commands for the engine (`setKind`, `setVelocity`, `applyImpulse`, `place`). The stage calls `stepReaction` before each step, `findHits` and then `hitReaction` after each step, and `showReaction` one time in each frame after the steps.
-- Desktop: the Reaction field in `AvatarPhysicsFields.svelte`.
+- Desktop: the Reaction field in `AvatarPhysicsFields.svelte`; `REACTION_RANGE`, `withReaction`, and `shownAvatarFields` in `editor/physics-fields.ts`; the reset field `reaction` in `editor/property-defaults.ts`.
 - No new contract field, patch operation, session method, MCP tool, frame field, Blueprint node, or dependency.
 
 ## A — Approach
@@ -214,7 +214,7 @@ The spike first, and the contract revision from its result. Then the pure reacti
 - `spdd/analysis/2026-12-23-physics-5-hit-reaction.md`, this file; the design for each behavior change and for the gate result.
 - `docs/evaluation/rigid-body-physics/research/switch.mjs` (new), `run.sh`, `README.md`, `results.txt`.
 - `packages/session/src/physics/reaction.ts` (new), `stage.ts`, `engine.ts`, `rapier-engine.ts`; `packages/session/test/physics-reaction.test.ts` (new), `physics-reaction.integration.test.ts` (new), `physics-engine.integration.test.ts`.
-- `apps/desktop/src/components/AvatarPhysicsFields.svelte` and its test.
+- `apps/desktop/src/components/AvatarPhysicsFields.svelte`, `apps/desktop/src/editor/physics-fields.ts`, `apps/desktop/src/editor/property-defaults.ts`; `apps/desktop/test/physics-inspector.test.ts`, `apps/desktop/test/property-defaults.test.ts`.
 - `ARCHITECTURE.md`; `docs/handbook/characters.md`; `docs/evaluation/rigid-body-physics.md`; `docs/warudo-parity.md`.
 
 ## O — Operations
@@ -225,7 +225,7 @@ The spike first, and the contract revision from its result. Then the pure reacti
 4. The engine members and their integration tests: a body changes its kind; a joint holds two bodies; an impulse at a point gives the expected velocity; a prop that hits a kinematic body gives one contact with a point, a normal, and an impulse (R5). Done on 2026-12-23. In the tests, the summed impulse of the contact steps of one hit is within 0.5% of the momentum change of the prop, for 0.3 kg at 6 m/s, 1 kg at 8 m/s, and 5 kg at 12 m/s.
 5. The stage step, with the stub engine and with the real engine: a hit makes bone offsets and they return to zero; a calm character has no offset; a second hit adds; a prop of 1000 kg at rest on a hand starts nothing for 600 ticks; a hand that strikes a prop at rest starts nothing; a prop of 1000 kg at 30 m/s gives no reset; a run of 18000 ticks with a launch each 120 ticks stays finite with 0 resets (R6 to R19, R27, R28).
 6. The session checks of R21 and R29.
-7. The Reaction field and its UI check (R20).
+7. The Reaction field and its UI check (R20). The field and its unit tests were done on 2026-12-23. The UI check in the running app is open.
 8. Tuning on Catboy, the gate, and the documents (R22 to R26).
 
 ## N — Norms
