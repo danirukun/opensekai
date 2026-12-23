@@ -428,3 +428,103 @@ A start of OBS in this pass would have been the first complete start in this VM.
 ### State of the VM after the fifth pass
 
 The app is stopped, no WebView2 process of the app is left, and no helper process runs. No OBS process ran during the pass, and the configuration of OBS has the files and the times that it had before the pass (read at 11:05 and again at 11:22). The VM is suspended again, as it was before the pass. The plans, the records, and the scripts of this pass (files with the prefix `p5-`) stay in the `physics` folder of the VM Agent folder. No tar file was put in the Agent folder.
+
+## Sixth pass: after the anchor change
+
+Passes 1 to 5 used the code before the anchor change. This section records a sixth run in the same VM, on 2026-12-23, with the code of commit `54600910`. In that commit, each step of a reaction gives each joint the anchor of its targets. Before that commit, the anchor of a joint stayed at its place of the hit.
+
+The pass had 2 aims: to show that this code runs on Windows, and to show that a character at rest gives the numbers of the earlier passes. It also has one case with a tracked character. No earlier pass on Windows had a tracked character.
+
+Each number is from the frames of the session or from `physicsProbe`. No renderer drew the frames of `output_main`. This pass is not a part of the gate of the contract (R23), and no gate statement changes with it.
+
+### Facts of the sixth pass
+
+| Item | Value |
+| --- | --- |
+| Date | 2026-12-23, 12:48 UTC to 12:58 UTC. Each time in this section is UTC, from the clock of the VM. |
+| Commit | `54600910bbf5e5067008bd7d87500dfb1e8c9ec5`. From the commit of passes 3 to 5 (`c5bf1c18`) to this commit, only 4 files of `packages/session/src/physics/` and 4 test files of the session changed in `packages` and `apps`. In the source tree in the VM, `packages/session/src/physics/reaction.ts` had `followJoints`, and the engine script of the frontend (`assets/rapier-engine-DqeZDmio.js`) had `setAnchor1`. |
+| Machine, app identifier | The QA VM of passes 1 to 5, `com.oshi-connect.opensekai.physicsqa` |
+| App | `opensekai-desktop.exe`, dev profile (not optimized), WebView2, `OPENSEKAI_EVALUATION=1`, started as in the fourth and the fifth pass. 1 start, at 12:50:12. `loadMs` of the engine was 363.7. The error file and the output file of the app were empty before the stop (12:57). |
+| Renderer backend | `webgl2` (preview, from `appStatus`) |
+| Quality profile | `preview_v1` |
+| Frontend | Built on the Mac from this commit. It came with the source. The binary was written at 12:49:09, after the source was put in the tree (12:48:41). The script name that the page loaded was not read. |
+| Sources in the VM | All items of the tree of the earlier passes but `target` were removed. Then the tar file of this commit was extracted into the tree. `tar` gave exit code 1 with 21 error lines for links below `.claude/skills`, as in the third pass. A first attempt used a new folder, with `target` moved into it. That build stopped with exit code 101, because a file in `target` holds the absolute path of the tree of the earlier passes. Then `target` was moved back and the new folder was removed. |
+| Build | 25.30 s (`cargo` reported "Finished" in 25.30 s), with the `target` folder of the earlier passes. |
+| Character | Catboy, entity `qa_cat`, at the origin. It was made new in this app start, and no `setAvatarAnimation` call was sent. In rows 1 to 5: its rest pose (a T-pose), without tracking and without an animation. In row 6: a VMC tracking source as its body source. |
+| Prop | `qa_ball`: a box mesh with a scale of 0.2 and a Dynamic body with the shape sphere (radius 0.1 m), 1 kg, bounce 0.3, friction 0.5, at `[0, 0.1, 2.5]`, in front of the character. This is the ball of the third pass after its first 2 records. |
+| Load | The 1-minute load average of the Mac was 8.7 at about 12:50 and 9.2 at 12:58. Other work used the Mac at the same time. The load in the VM was not read. |
+| Output | `output_main` had only the frame tap as a client. OBS was not used. OBS timing: not measured. |
+| Usual data folder | `%LOCALAPPDATA%\com.oshi-connect.opensekai\` had 371 files and 569,004,815 bytes, and its newest file had the time 2026-12-23T05:45:42.12 UTC, before the start and after the stop of the app. |
+
+### How the sixth pass was driven
+
+- **O**: operator WebSocket calls. One `scenePatch` call made the character and the ball. One `blueprintEdit` call made a graph with a Manual Trigger and a Launch Prop node (`qa_ball` at Head of `qa_cat`, 8 m/s). A `blueprintRun` call ran each launch.
+- **The Reaction value**: a `scenePatch` call (`setAvatarPhysics`) set 0.25, then 2, and then the default value again. The third pass typed the value in the Inspector. This pass did not use the pointer or the keys, and the Inspector was not examined.
+- **T**: the frame tap of the fifth pass, with 2 more values for each pose of a frame: the number of tracked bones for each space, and the tracked rotation of the left shoulder and of the left upper arm. It called `physicsProbe` each 40 ms (each 200 ms in the calm record).
+- **The tracked case**: a `scenePatch` call made a tracking source of the kind `vmc` (`127.0.0.1`, port 39561, rotations only) and set it as the body source of the character. Then [tracking-feed.mjs](../tracking-feed.mjs) ran in the VM in its mode `shoulders`: the arms are 70° down, and the 2 shoulders turn up and down together by 20° at 1 Hz. The record has one launch each 4.1 s. Thus the 10 hits came at 10 different points of the shoulder motion.
+- **The angle of the left shoulder** in this section is the tracked rotation of the left shoulder about its z axis, from the frame. A positive angle has the sign that the feed uses to put the left upper arm down (the frames gave +70.00° for the left upper arm), and the macOS evidence calls it down.
+- The counts of a reaction use the method of the third pass. For the tracked record, the hit tick is counted in a different way: see finding 1.
+- **Number by number**: the tap gives each bone offset as a quaternion, 4 numbers with 7 decimal places. For the rest records, the numbers of each bone at each tick after the hit tick were compared with the numbers of the earlier records. Only a tick that had a frame in the 2 records was compared. When the first frame of an earlier reaction had 2 ticks, the comparison was made with a shift of 0 ticks and of 1 tick, and the result with fewer differences is given. Such a reaction can start in the first tick or in the second tick of that frame.
+
+The numbers of each record are in [windows-pass-6.txt](windows-pass-6.txt). The 5 records (2.2 MB) and the scripts are not in the repository.
+
+### Results of the sixth pass
+
+"Earlier value" is a value of an earlier pass in this file, from the code before the anchor change.
+
+| # | Check | This pass (`54600910`) | Earlier value on Windows | Result |
+| --- | --- | --- | --- | --- |
+| 1 | The engine after the start | After the setup: `ready`, 17 character bodies, 1 prop, 0 resets, `loadMs` 363.7. In each of the 2737 probe calls of the 5 records: `ready`, 17 character bodies, 0 resets. | `ready`, 17 character bodies, and 0 resets in passes 3 to 5. `loadMs` was 254.9 to 1299.6 in the 3 starts of the third pass, and 248.1 and 245.8 in the fifth pass. | Equal. `loadMs` is in the range of the earlier starts |
+| 2 | A calm character, with a Dynamic ball at rest in the scene | 1 run of 10 s (593 frames): no frame had a bone offset. `reacting` was empty in each of the 49 probe calls. | Third pass: 2 runs of 10 s (543 and 600 frames), no frame with a bone offset | Equal |
+| 3 | 10 launches at Head, 8 m/s, the rest pose, Reaction 1 | Each call returned `ok`. 10 reactions in 10 launches. Neck 21.11° and head 18.96° in 9 of them. In the sixth launch, the tick of the largest offset had no frame (19.85° and 17.10°, the values of the next tick). In each of the 10: chest 1.88° at most, arm bones 1.19° at most, each offset below 1° after 20 ticks, 6.35° in one tick at most, and 41 ticks, with frames with 1 tick at the two ends. The hit came 25 ticks after the launch (the first launch; the tap does not give this for a later launch). | Third pass: neck 21.11°, head 18.96°, chest 1.88° at most, arm bones 1.19° at most, each offset below 1° after 20 or 21 ticks, 6.35° in one tick, 41 ticks, the hit 25 ticks after the launch. The fourth and the fifth pass gave the same values. | Equal to the printed digits. Number by number: no number was different from the 3 reactions of the third pass with this ball (1600 numbers each) and from the 15 reactions of the fourth pass with the window shown (1080 to 1320 numbers each). The first record of the third pass had a ball with bounce 0.5, and its numbers were different by 5.1e-06 at most |
+| 4 | 3 launches with Reaction 0.25 | Neck 6.05° and head 5.76° in 2 launches. In the third launch, the tick of the largest offset had no frame (6.02° and 5.69°). Arm bones 0.40° at most, chest and spine 0.49° at most. 1.66° in one tick at most. Each offset was below 1° after 15 ticks. 36 ticks in each. One of the 3 had frames with 1 tick at the two ends. | Third pass: neck 6.05° and head 5.76° in 2 of 3 launches, 1.66° in one tick, each offset below 1° after 15 to 17 ticks, 35 to 37 ticks | Equal to the printed digits. Number by number: no number was different from the 3 reactions of the third pass (1040 to 1120 numbers each) |
+| 5 | 3 launches with Reaction 2 | Neck 30.00° in each launch. Head 24.00° in 2 launches. In the first launch, the tick of the largest offset of the head had no frame (22.80°). Arm bones 1.29° at most, chest and spine 1.96° at most. 8.00° in one tick at most, and 16.0° in a frame with 2 ticks at most. Each offset was below 1° after 20 ticks. 41 ticks in each. 2 of the 3 had frames with 1 tick at the two ends. | Third pass: neck 30.00° in each launch, head 24.00° in 1 launch and 24.47° in 2 launches, 8.00° in one tick at most, 16.0° in a frame with 2 ticks, each offset below 1° after 20 or 21 ticks, 41 or 42 ticks | Equal to the launch of the third pass with 24.00° (1240 numbers, none different). This pass gives no result for the 2 launches with 24.47°: see finding 2 |
+| 6 | 10 launches at a tracked character (the feed mode `shoulders`), Reaction 1 | Each call returned `ok`. 10 reactions in 10 launches. Each of the 2665 frames had 11 tracked bones, all in the space `raw`. Neck 20.67° to 21.21° and head 18.68° to 19.07° in the 9 reactions that had a frame at the tick of the largest offset. Chest 1.99° at most, spine 0.99° at most. An upper arm 1.55° at most, a lower arm 1.17° at most, a hand 1.08° at most. 6.67° in one tick at most. 42 ticks in 9 reactions and 40 ticks in 1. See the table of the hits below. | None. No earlier pass on Windows had a tracked character | The code ran the tracked case. No arm bone was above 1.55° |
+| 7 | Stage time (`stageMs`, app timing), and the time of the session | The mean of `stageMs.mean` was 0.206 ms in the calm record and 0.301 ms to 0.321 ms in the 4 records with launches. The largest `stageMs.max` was 8.2 ms, in a probe call 0.4 s after the first launch call of the app start. After the 9 later launches of that record it was 0.9 ms to 1.5 ms. It was 0.7 ms to 1.7 ms in the 4 other records. 60.02 to 60.15 ticks in a second in each record, and 55.2 to 59.4 frames in a second. | Third pass: 0.243 ms in the calm record, and 0.349 ms and 0.393 ms in the 2 records with a launch each 4 s. 11.9 ms after the first launch call of an app start. Fourth pass, window shown: 0.273 ms with a launch each 2 s and a probe call each 0.5 s, and 60.0 to 60.4 ticks in a second. Fifth pass: 0.22 ms to 0.25 ms in records with 3 launches in 24 s | Not above the values of the third pass, which had the same launch interval and the same probe interval. The means of the fourth and the fifth pass are lower. Their launch interval or their probe interval was different, and this pass did not examine the difference |
+
+In rows 3 to 6, a probe call listed `qa_cat` in `reacting` for each reaction (549 ms to 767 ms for each), and no value in a frame was not finite. The engine had 0 resets at the end of each record.
+
+The table of the hits of row 6. "At the hit" is the frame of the hit tick, and "30 ticks later" is the frame 30 ticks after it (29 ticks for hit 3, which had no frame at 30).
+
+| Hit | Left shoulder at the hit, and 30 ticks later | Neck | Head | Chest | Largest arm bone | Each offset below 1° after | Length |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | -13.43° and 14.37° | 21.18° | 19.00° | 1.99° | 1.06° | 29 ticks | 42 ticks |
+| 2 | -3.52° and 3.02° | 21.03° | 18.78° | 1.95° | 1.55° | 31 ticks | 42 ticks |
+| 3 | 9.47° and -7.53° | 21.00° | 18.90° | 1.76° | 1.15° | 21 ticks | 42 ticks |
+| 4 | 17.16° and -17.63° | 20.93° | 18.81° | 1.77° | 1.17° | 19 ticks | 42 ticks |
+| 5 | 19.16° and -18.88° | 20.79° | 18.77° | 1.82° | 1.08° | 19 ticks | 40 ticks |
+| 6 | 13.41° and -14.15° | 20.67° | 18.68° | 1.62° | 1.05° | 29 ticks | 42 ticks |
+| 7 | 3.89° and -3.57° | 19.74° (the tick of the largest offset had no frame) | 17.12° | 1.76° | 1.27° | 25 ticks | 42 ticks |
+| 8 | -11.14° and 11.25° | 21.21° | 19.07° | 1.79° | 1.49° | 29 ticks | 42 ticks |
+| 9 | -17.72° and 17.82° | 21.05° | 18.92° | 1.86° | 1.13° | 25 ticks | 42 ticks |
+| 10 | -19.25° and 19.32° | 20.81° | 18.73° | 1.99° | 1.11° | 20 ticks | 42 ticks |
+
+- In hits 3 to 7 the shoulders were down at the hit and up 30 ticks later. In hits 1, 2, and 8 to 10 they were up at the hit and down 30 ticks later. The largest arm bone was 1.05° to 1.27° in hits 3 to 7 and 1.06° to 1.55° in the 5 other hits.
+- Hits 3 to 7 have the direction that gave the large arm offsets on macOS with the code before the anchor change. The message of commit `54600910` gives the cause and the result: the lower arms and the hands went to their limit of 45°. The macOS evidence at commit `ecc75322` gives the direction: the shoulders were down at the hit and up 30 ticks later. No run with that code and a tracked character exists on Windows.
+- In the frames from tick 20 to tick 30 after the hit tick, the largest offset of a frame was 0.17° to 1.53°, and it changed by 1.00° at most from one tick to the next. The largest value of a reaction in these ticks was 0.84° to 1.53°. From tick 31 to the end it was 0.56° to 0.94°. In the rest record, the largest offset was 0.91° at tick 20 and 0.10° at tick 30.
+- Outside the 10 reactions, no frame of the tracked record had a bone offset. Thus each offset in that record is a physics offset.
+- The tracking source was `receiving`, with 0 invalid packets, before and after the record. Between these 2 reads it received 2071 packets in 45.6 s, which is 45 packets in a second. The feed is made to send 60 in a second. 2045 of the 2665 frames had a new value of the left shoulder.
+- For the same case on macOS, see "A character with a VMC tracking source" in [the evidence](../../rigid-body-physics.md#a-character-with-a-vmc-tracking-source). This pass did not compare its tracked numbers with the macOS numbers.
+
+### Findings of the sixth pass
+
+1. **In a tracked record, the first frame of a reaction with an offset has only the 2 upper arms, and their offset is zero at the digits of the tap.** In each of the 10 tracked reactions, that frame had an entry for the 2 upper arms with the numbers 0, 0, 0, 1. The next frame had 10 bones and 4.53° to 5.78°. `showReaction` (`packages/session/src/physics/reaction.ts`) keeps an offset that is above 1e-9 rad, so the 2 upper arms had an offset above that limit and below the 7 decimal places of the tap. In a rest record, the first frame with an offset has 10 bones and 5.09°. With the method of the third pass (the hit tick is the tick before the first frame with an offset), a tracked reaction thus gets a hit tick that is 1 tick too early, and a length that is 1 tick too long (43 ticks in 8 of the 10). Row 6 and the table of the hits count from the tick before the first frame with an offset above zero. The raw record has the two counts. If the code before the anchor change also gave this frame is unknown: no earlier pass on Windows had a tracked character. The macOS evidence at commit `ecc75322` gives 42 ticks for each reaction of this case with that code, by the method of the third pass. This pass did not examine if the frame comes with the anchor change, with Windows, or with the tap.
+2. **This pass gives no result for finding 1 of the third pass.** That finding is a reaction with Reaction 2 that starts in the second tick of a frame with 2 ticks: its first frame showed 10.03°, and the head went to 24.47°. In the rest records of this pass, 2 reactions had a first frame with 2 ticks (one with Reaction 0.25 and one with Reaction 2), and each had the numbers of a start in the first tick of that frame. Thus the case did not occur. This pass does not show that the anchor change removed it. The commit of the anchor change did not change `showReaction`, which has the limit of a frame.
+3. **9 of the 10 tracked reactions had 42 ticks, and a rest reaction has 41.** The time limit of a reaction is 0.5 s (30 ticks) and the fade is 0.2 s (12 ticks), and 30 + 12 = 42. This is a calculation: the tap does not show which rule ended a reaction. Hit 5 had 40 ticks. From tick 20 to tick 30, while the shoulders moved, the largest offset of a frame of a tracked reaction went up and down between 0.17° and 1.53°, by 1.00° at most from one tick to the next. In 91 of these 108 frames, the bone with the largest offset was a hand or an upper arm, and in 17 it was the neck. The largest offset of a rest reaction was 0.10° at tick 30. The cause was not examined.
+4. **In the Reaction 2 record, 4 numbers of the third reaction were different from the numbers of the 2 other reactions, by 2e-07 at most.** The third reaction had a first frame with 2 ticks. The 4 numbers are at ticks 2 and 3, and each difference is 1e-07 or 2e-07. The angles of the neck and of the head were the same at 2 decimal places. In the records with Reaction 1 and Reaction 0.25, no number was different between 2 reactions.
+5. **A build in a new folder with the `target` folder of a different tree does not work.** The `target` folder holds the absolute path of the tree of its first build. The method of the third pass (extract a commit into the same tree) is the method that works with a saved `target` folder.
+
+### Not run in the sixth pass
+
+- OBS, and each renderer of `output_main`. A picture or a video of a reaction with this code on Windows. The preview was not examined.
+- The Inspector, and each UI check of the first and the second pass. The Reaction value was set with an operator call.
+- The checks of passes 3 to 5 that are not in the table: a launch at Hips, from behind, and from the side, Collide off, a second launch during a reaction, the run of 3 minutes, the app window minimized, a gizmo drag, and a key event.
+- The tracked case with the code before the anchor change on Windows. Thus this pass has no earlier value on Windows for row 6.
+- The feed modes `still`, `sway`, and `shoulders-out`, and tracking lost. A tracked character with an `animation` object. The idle animation and a pose preset.
+- A comparison of the offsets with macOS number by number. The records of the fifth pass in the number-by-number comparison.
+- The cause of finding 3, and the frame of finding 1 with the code before the anchor change.
+- A release build, and a Windows machine that is not a VM. The load in the VM. The script name that the page loaded.
+
+### State of the VM after the sixth pass
+
+The app is stopped, no WebView2 process of the app is left, and no helper process runs: the feed ended after its 100 s. The VM is suspended again, as it was before the pass. The source tree of the earlier passes now has the source of `54600910`, and its `target` folder has the binary of this pass. The source of `c5bf1c18` and the binary of passes 3 to 5 are not in the VM. No second tree was kept. The plans, the records, and the scripts of this pass (files with the prefix `p6-`) stay in the `physics` folder of the VM Agent folder. The tar file of the commit was deleted from the Agent folder.
