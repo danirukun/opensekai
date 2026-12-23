@@ -243,10 +243,14 @@ impl AssetRegistry {
                     if backfilled {
                         if let Ok(bytes) = serde_json::to_vec(&record) {
                             if let Ok(mut temp) = tempfile::NamedTempFile::new_in(&library) {
-                                let _ = temp
+                                // A write that fails keeps the record file as it was: the
+                                // temporary file is removed when it goes out of scope.
+                                let written = temp
                                     .write_all(&bytes)
                                     .and_then(|_| temp.as_file().sync_all());
-                                let _ = temp.persist(&p);
+                                if written.is_ok() {
+                                    let _ = temp.persist(&p);
+                                }
                             }
                         }
                     }

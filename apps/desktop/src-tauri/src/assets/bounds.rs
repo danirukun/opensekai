@@ -83,38 +83,66 @@ pub(super) fn world_matrix(
     }
     Some(world)
 }
+/// Each node of the default scene one time, with its rest world transform. A node that more
+/// than one parent or list entry names is one node: it goes on the stack one time, so a file
+/// that repeats a child cannot make the stack large. None when a node index is out of range or
+/// a transform cannot be read.
+fn walk_order(json: &Value) -> Option<Vec<(usize, Mat4)>> {
+    let nodes = json.get("nodes")?.as_array()?;
+    let scene = json.get("scene").and_then(Value::as_u64).unwrap_or(0) as usize;
+    fn indexes(list: Option<&Value>) -> impl Iterator<Item = usize> + '_ {
+        list.and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_u64().map(|n| n as usize))
+    }
+    let mut queued = HashSet::new();
+    let mut stack: Vec<(usize, Mat4)> = Vec::new();
+    for root in indexes(json.get("scenes")?.as_array()?.get(scene)?.get("nodes")) {
+        if queued.insert(root) {
+            stack.push((root, IDENTITY));
+        }
+    }
+    let mut order = Vec::new();
+    while let Some((index, parent)) = stack.pop() {
+        let node = nodes.get(index)?;
+        let world = multiply(&parent, &local_matrix(node)?);
+        for child in indexes(node.get("children")) {
+            if queued.insert(child) {
+                stack.push((child, world));
+            }
+        }
+        order.push((index, world));
+    }
+    Some(order)
+}
+/// The factor from a stored limit to its real value. glTF stores `min` and `max` as the stored
+/// numbers, also when the accessor is normalized (`KHR_mesh_quantization`).
+fn limit_scale(accessor: &Value) -> f64 {
+    if accessor.get("normalized").and_then(Value::as_bool) != Some(true) {
+        return 1.;
+    }
+    match accessor.get("componentType").and_then(Value::as_u64) {
+        Some(5120) => 1. / 127.,
+        Some(5121) => 1. / 255.,
+        Some(5122) => 1. / 32767.,
+        Some(5123) => 1. / 65535.,
+        _ => 1.,
+    }
+}
 /// The box around a glTF model at rest, in the frame of the file (R5). Each node of the default
 /// scene with a mesh gives the 8 corners of the `min` and `max` of the `POSITION` accessor of
 /// each primitive. A node without a skin moves the corners with its rest world transform. A
 /// node with a skin does not move them: glTF ignores the transform of a skinned node. No vertex
 /// data is read. None when no accessor has the limits, when a node transform of the scene
-/// cannot be read, or when a result is not a valid `AssetBounds`.
+/// cannot be read, when a corner is not finite, or when a result is not a valid `AssetBounds`.
+/// The copies of `EXT_mesh_gpu_instancing` are not in the box: their places are vertex data.
 pub(super) fn model_bounds(json: &Value) -> Option<AssetBounds> {
     let nodes = json.get("nodes")?.as_array()?;
-    let scene = json.get("scene").and_then(Value::as_u64).unwrap_or(0) as usize;
-    let indexes = |list: Option<&Value>| -> Vec<usize> {
-        list.and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|v| v.as_u64().map(|n| n as usize))
-            .collect()
-    };
-    let roots = indexes(json.get("scenes")?.as_array()?.get(scene)?.get("nodes"));
-    let mut stack: Vec<(usize, Mat4)> = roots.into_iter().map(|n| (n, IDENTITY)).collect();
-    let mut seen = HashSet::new();
     let mut min = [f64::INFINITY; 3];
     let mut max = [f64::NEG_INFINITY; 3];
-    while let Some((index, parent)) = stack.pop() {
-        if !seen.insert(index) {
-            continue;
-        }
+    for (index, world) in walk_order(json)? {
         let node = nodes.get(index)?;
-        let world = multiply(&parent, &local_matrix(node)?);
-        stack.extend(
-            indexes(node.get("children"))
-                .into_iter()
-                .map(|n| (n, world)),
-        );
         let Some(mesh) = node.get("mesh").and_then(Value::as_u64) else {
             continue;
         };
@@ -134,15 +162,21 @@ pub(super) fn model_bounds(json: &Value) -> Option<AssetBounds> {
             ) else {
                 continue;
             };
+            // A signed normalized value is -1 at least.
+            let scale = limit_scale(accessor);
+            let real = |value: f64| if scale == 1. { value } else { (value * scale).max(-1.) };
             for corner in 0..8 {
                 let local = [0, 1, 2].map(|axis| {
-                    if corner >> axis & 1 == 0 {
+                    real(if corner >> axis & 1 == 0 {
                         low[axis]
                     } else {
                         high[axis]
-                    }
+                    })
                 });
                 let moved = if skinned { local } else { point(&world, local) };
+                if !moved.iter().all(|value| value.is_finite()) {
+                    return None;
+                }
                 for axis in 0..3 {
                     min[axis] = min[axis].min(moved[axis]);
                     max[axis] = max[axis].max(moved[axis]);
@@ -257,6 +291,49 @@ mod tests {
         // A loop in the children does not hang the walk.
         let looped = document(json!([{"mesh": 0, "children": [1]}, {"children": [0]}]));
         assert!(model_bounds(&looped).is_some());
+    }
+    #[test]
+    fn a_normalized_accessor_gives_its_limits_as_real_values() {
+        // glTF stores `min` and `max` as the stored integers, also for a normalized accessor.
+        let mut unsigned = document(json!([{"mesh": 0}]));
+        unsigned["accessors"] = json!([{"componentType": 5123, "normalized": true, "min": [0, 0, 0], "max": [65535, 13107, 0]}]);
+        let bounds = model_bounds(&unsigned).unwrap();
+        assert!(close(&bounds, [0., 0., 0.], [1., 0.2, 0.]), "{bounds:?}");
+        let mut signed = document(json!([{"mesh": 0}]));
+        signed["accessors"] = json!([{"componentType": 5120, "normalized": true, "min": [-128, -127, 0], "max": [127, 0, 0]}]);
+        let bounds = model_bounds(&signed).unwrap();
+        assert!(close(&bounds, [-1., -1., 0.], [1., 0., 0.]), "{bounds:?}");
+        // Integers that are not normalized are the values.
+        let mut plain = document(json!([{"mesh": 0}]));
+        plain["accessors"] = json!([{"componentType": 5123, "min": [0, 0, 0], "max": [3, 2, 1]}]);
+        let bounds = model_bounds(&plain).unwrap();
+        assert!(close(&bounds, [0., 0., 0.], [3., 2., 1.]), "{bounds:?}");
+    }
+    #[test]
+    fn a_child_that_is_listed_many_times_is_one_node() {
+        let children: Vec<u64> = std::iter::repeat_n(1, 50_000).collect();
+        let repeated = document(json!([{"children": children}, {"mesh": 0, "translation": [1., 0., 0.]}]));
+        let bounds = model_bounds(&repeated).unwrap();
+        assert!(close(&bounds, [0., 0., -0.5], [2., 2., 0.5]), "{bounds:?}");
+        assert_eq!(walk_order(&repeated).unwrap().len(), 2);
+    }
+    #[test]
+    fn a_corner_that_is_not_finite_gives_nothing() {
+        // The second mesh has corners at 0 under a scale that overflows: 0 times infinity is not a number.
+        let mut broken = document(json!([
+            {"mesh": 0, "children": [1]},
+            {"scale": [1e200, 1., 1.], "children": [2]},
+            {"scale": [1e200, 1., 1.], "mesh": 1},
+        ]));
+        broken["meshes"] = json!([
+            {"primitives": [{"attributes": {"POSITION": 0}}]},
+            {"primitives": [{"attributes": {"POSITION": 1}}]},
+        ]);
+        broken["accessors"] = json!([
+            {"min": [-1., 0., -0.5], "max": [1., 2., 0.5]},
+            {"min": [0., 0., 0.], "max": [0., 1., 1.]},
+        ]);
+        assert!(model_bounds(&broken).is_none());
     }
     #[test]
     fn the_world_transform_multiplies_from_the_root_down() {
