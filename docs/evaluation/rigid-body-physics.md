@@ -418,7 +418,7 @@ Failed to initialize video.  Your GPU may not be supported, or your graphics dri
 ### Not verified
 
 - OBS output: checks 3 and 4, and each picture of this section. The pictures are from the output page in headless Chrome.
-- The gizmo drag and the Inspector fields (check 5), the Open dialog (check 6), and a minimized editor (check 4).
+- On macOS: the gizmo drag and the Inspector fields (check 5), the Open dialog (check 6), and a minimized editor (check 4). A drag of a Fixed prop and of a Dynamic prop with the pointer ran later on Windows: [the fifth pass on Windows](rigid-body-physics/slice-5/ui-check-windows.md#fifth-pass-a-gizmo-drag-a-key-event-and-obs-in-the-vm).
 - The states `failed` and `stopped`, the return of a prop from beyond 100 m by R20, and a prop without bounds, in the running app. The tests cover them.
 - The engine load and the stage time in a release bundle.
 - The budget with 2 characters. Slice 3 adds the first character bodies.
@@ -632,7 +632,7 @@ No MCP tool gives the pose of a frame, so the frame tap read `avatarPoses` of ea
 ### Not verified
 
 - OBS output: each picture of this section is from the output page in headless Chrome.
-- A gizmo drag of the character, and the Inspector section of slice 4.
+- A gizmo drag of the character on macOS, and the Inspector section of slice 4. A drag of the character into a ball with the pointer ran later on Windows: [the fifth pass on Windows](rigid-body-physics/slice-5/ui-check-windows.md#fifth-pass-a-gizmo-drag-a-key-event-and-obs-in-the-vm).
 - A character with live tracking. The pose changes of this section are a pose preset and the idle animation.
 - A character that is scaled, a model without a chest or a neck, and a pose with `raw` bones, in the running app. The tests cover them.
 - The stage time in a release bundle.
@@ -802,7 +802,7 @@ V12 keeps the props awake while a Fixed prop or a character body moves. The scen
 ### Not verified
 
 - OBS output: the picture of this section is from the output page in headless Chrome.
-- The key event of check 4, and each key event: no key press was possible. The trigger of each run was a Manual Trigger through MCP.
+- The key event of check 4, and each key event, on macOS: no key press was possible. The trigger of each run was a Manual Trigger through MCP. A key event started each of 14 launches later on Windows, with the app window in front, behind a different window, and minimized: [the fifth pass on Windows](rigid-body-physics/slice-5/ui-check-windows.md#fifth-pass-a-gizmo-drag-a-key-event-and-obs-in-the-vm).
 - The preview, as a picture.
 - The Inspector sections and the Blueprints panel on macOS. The UI check on Windows has them, at a commit before the stage part of the launch; no launch flew on Windows.
 - A launch at a character that moves, a launch at a character with live tracking, and a launch with 2 characters.
@@ -1195,7 +1195,7 @@ The head bone is in front of the neck bone, so the chain is not the same in the 
 - OBS output: each number is from the frame tap or the probe, and each video and picture is from the output page in headless Chrome. There is no OBS recording.
 - The look decision of gate item 2 ("visibly", "no jump"). It is the decision of the owner.
 - "The motion continues with the editor minimized" of gate item 3, on macOS and in OBS. On macOS the related result is the run with the app hidden. On Windows the session continued with the window minimized ([the fourth pass](rigid-body-physics/slice-5/ui-check-windows.md#fourth-pass-the-editor-minimized)), and no renderer drew the frames.
-- The key event: the trigger of each launch was a Manual Trigger through MCP.
+- The key event on macOS: the trigger of each launch was a Manual Trigger through MCP. On Windows, a key event started the launch of 9 reactions with the values of a Manual Trigger: [the fifth pass on Windows](rigid-body-physics/slice-5/ui-check-windows.md#fifth-pass-a-gizmo-drag-a-key-event-and-obs-in-the-vm).
 - The preview on macOS, as a picture (the third pass on Windows has 3 pictures of the preview). The Reaction field of the Inspector on macOS: [the check on Windows](rigid-body-physics/slice-5/ui-check-windows.md) has the field.
 - A character that a person moves with a tracker. A scripted VMC sender was the tracking source of the tracked runs ([a character with a VMC tracking source](#a-character-with-a-vmc-tracking-source)); the other runs used the idle animation, a pose preset, and transform patches.
 - A video or a picture of a reaction with a tracking source, with shoulders that move fast, and with a lost source. The look of the large arm offsets and of their fade is not recorded.
