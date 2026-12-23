@@ -54,8 +54,12 @@ The integrator owns these, and changes them one at a time:
 
 ## Plans
 
-| Plan | State |
+The owner asked on 2026-12-23 to build the feature in one run. No separate plan document exists for a slice: the Operations section of each contract is the plan of that slice, and the Structure section is its file list.
+
+On one branch, "slice N merges" means: slice N is committed and each test suite is green. At that point the integrator reads the next contract again and changes it before code. No product code of the reaction comes before requirement R4 of the slice 5 contract is done.
+
+| Slice | State |
 | --- | --- |
-| Slice 1 | Not written. It is the next document |
-| Reaction spike | Not written. It is one script and one results section |
-| Slices 2 to 5 | Not written. Each is written after the slice before it merges |
+| Reaction spike | In work (2026-12-23) |
+| Slice 1 | In work (2026-12-23) |
+| Slices 2 to 5 | Not started |
