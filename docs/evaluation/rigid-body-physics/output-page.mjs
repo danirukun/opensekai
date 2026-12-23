@@ -6,9 +6,11 @@
 // Commands, one for each line on standard input:
 //   shot <file.png>                          one screenshot, 1920 x 1080, with a transparent background
 //   burst <count> <interval ms> <prefix>     <prefix>-00.png, <prefix>-01.png, ...
+//   cast <seconds> <directory>               each frame that the page shows, as <directory>/f-00000.jpg, ... (1280 x 720, on gray),
+//                                            and <directory>/frames.json with the time of each frame (for a video with ffmpeg)
 //   quit
 // It prints one JSON line for each screenshot, with the times of the request and of the result.
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { chromium } from 'playwright';
 
@@ -27,6 +29,28 @@ const shot = async file => {
   await page.screenshot({ path: file, omitBackground: true });
   console.log(JSON.stringify({ file, asked, got: Date.now() }));
 };
+// The screencast of the browser gives one picture for each frame that the page shows. A picture has no alpha, so the page gets a gray background for that time.
+const cast = async (seconds, directory) => {
+  mkdirSync(directory, { recursive: true });
+  const session = await page.context().newCDPSession(page);
+  const frames = [];
+  session.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+    const file = `f-${String(frames.length).padStart(5, '0')}.jpg`;
+    writeFileSync(`${directory}/${file}`, Buffer.from(data, 'base64'));
+    frames.push({ file, seconds: metadata.timestamp, got: Date.now() });
+    session.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+  });
+  await session.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 128, g: 128, b: 128, a: 1 } });
+  const started = Date.now();
+  await session.send('Page.startScreencast', { format: 'jpeg', quality: 90, maxWidth: 1280, maxHeight: 720, everyNthFrame: 1 });
+  console.log(JSON.stringify({ castStarted: started, directory }));
+  await new Promise(resolve => setTimeout(resolve, Number(seconds) * 1000));
+  await session.send('Page.stopScreencast');
+  await session.send('Emulation.setDefaultBackgroundColorOverride', {});
+  await session.detach();
+  writeFileSync(`${directory}/frames.json`, JSON.stringify({ started, ended: Date.now(), frames }));
+  console.log(JSON.stringify({ castDone: Date.now(), directory, frames: frames.length, framesInASecond: Math.round(frames.length / Number(seconds) * 10) / 10 }));
+};
 for await (const line of createInterface({ input: process.stdin })) {
   const [command, ...rest] = line.trim().split(' ');
   if (command === 'shot') await shot(rest[0]);
@@ -38,7 +62,8 @@ for await (const line of createInterface({ input: process.stdin })) {
       if (Date.now() < due) await new Promise(resolve => setTimeout(resolve, due - Date.now()));
       await shot(`${prefix}-${String(index).padStart(2, '0')}.png`);
     }
-  } else if (command === 'quit') break;
+  } else if (command === 'cast') await cast(rest[0], rest[1]);
+  else if (command === 'quit') break;
 }
 await browser.close();
 process.exit(0);

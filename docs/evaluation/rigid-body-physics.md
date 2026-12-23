@@ -809,3 +809,266 @@ V12 keeps the props awake while a Fixed prop or a character body moves. The scen
 - The messages "Prop not found" (as a planned case), "Character not found", "Prop has no physics body", and "Character has no physics bodies" in the running app. The tests cover them.
 - The stage time in a release bundle, and the stage time of a moving character before V12.
 - The Linux cloud: not checked.
+
+## Slice 5: hit reaction
+
+Date: 2026-12-23. Contract: [hit reaction, with its gate](../../spdd/prompt/2026-12-23-physics-5-hit-reaction.md). Code commit: `ef80ae47` (the stage part of the reaction is `42a3f453`, and `ef80ae47` adds the mass scale of a reacting body). Each live check on macOS below ran with the code of `ef80ae47`. The evidence commit adds this section, the mode `offsets` of [frame-tap.mjs](rigid-body-physics/frame-tap.mjs), the command `cast` of [output-page.mjs](rigid-body-physics/output-page.mjs), and the raw output, the videos, and the pictures in [slice-5](rigid-body-physics/slice-5/). The UI check of the Reaction field on Windows is a separate file of that folder; it ran at `ce69fabe`, before the stage part of the reaction.
+
+Platform: macOS 27.2.1 (Darwin 27.2.0), Apple M3 Pro, debug build from the Vite development server, shared Cargo target, Node v26.15.1. The app ran with the separate identity `com.oshi-connect.opensekai.physicsqa` and its own library. During all the live checks the lid of the Mac was closed. Other work used the Mac at the same time: the 1-minute load average was 6.1 to 9.4 in the checks, and 13.3 in the last video recording. Each raw file has the load average of its run.
+
+Renderers:
+
+- Numbers: the frame tap, which is a renderer client of `output_main`. It draws nothing.
+- Videos and pictures: the output renderer page in headless Chrome 159.0.8154.113, backend `webgpu`, quality profile `production_v1`. This is the page that an OBS browser source loads. It is not OBS.
+- Editor preview: connected, backend `webgpu`, quality profile `preview_v1` (from `app_status`). No picture of the preview.
+- OBS: not run. The lid was closed. This run did not start OBS.
+
+Assets, in the library of the separate identity only:
+
+- Catboy: `avatar_7b7c689e4e2ad3e6f6fe6cdb615ffad76d81ff788fcf61e7b9473fa73e024373` (VRM 0). The two characters of gate item 4 are 2 entities with this asset.
+- QA Ball: `scene_30ff50e18cab07f46ab9bd4ce22ba7445eb024264de1a3e66e810ea4a4f05dbd` (a sphere of radius 0.5 m; a scale of 0.2 gives a radius of 0.1 m).
+
+| Platform | Result |
+| --- | --- |
+| macOS | Checked: the gate items of the table below, without OBS, and the regression checks |
+| Windows | The Reaction field only: see [the UI check on Windows](rigid-body-physics/slice-5/ui-check-windows.md). No reaction ran on Windows |
+| Linux cloud | Not checked |
+
+The gate of the contract (R23). Each result is from the frame tap and the probe. No row has an OBS result.
+
+| # | Gate item | Result from the frame tap and the probe | OBS part |
+| --- | --- | --- | --- |
+| 1 | A calm character has no physics offsets in the frame | No frame had a bone offset, in 7 cases with 1620 frames. See [gate item 1](#gate-item-1-a-calm-character) | Open (the lid of the Mac was closed) |
+| 2 | A launched prop (a sphere, 1 kg, 8 m/s, at Head) turns the head visibly. The pose is back on tracking within 1 s. No jump shows at the start or at the end | Numbers only. Character at rest: the neck turned 21.0° to 21.2° and the head 18.9° to 19.2°, each offset was below 1° after 20 ticks (0.33 s), and the pose had no offset 0.68 s after the hit. The largest change was 6.4° in one tick. Character that moves: 18.6° to 21.2°, no offset 0.70 s after the hit at most, 6.5° in one tick at most. "Visibly" and "no jump": the owner decides (R24). That decision is open. The videos for it are from the output page. See [gate item 2](#gate-item-2-a-launch-at-the-head) | Open (the lid of the Mac was closed). There is no OBS recording |
+| 3 | A run of 5 minutes with one launch each 2 s stays finite and stable. The motion continues with the editor minimized | 150 launches, 150 reactions started, 150 ended. No value was not finite. The probe showed `ready` and 0 resets at the end. Stage time: 0.718 ms mean in the first minute and 0.712 ms in the last minute. The editor minimized: not run. See [gate item 3](#gate-item-3-a-run-of-5-minutes) | Open (the lid of the Mac was closed) |
+| 4 | The stage time with 2 characters that react, next to the budget proposal of 2 ms | Measured, as app timing in a debug build: 1.06 ms mean with 2 props and 1.44 ms with 16 props in the probe calls that list the 2 characters. The largest frame of a second with a hit is 3 ms or 4 ms for most launches. See [gate item 4](#gate-item-4-the-stage-time-with-2-characters-that-react) | Open (the lid of the Mac was closed). OBS timing: not measured |
+
+**The gate is not complete: it has not passed and it has not failed** (R23). The OBS part of each item is open, the owner has not made the look decision of item 2 (R24), and "the editor minimized" of item 3 did not run. No number of these runs contradicts a requirement of the contract. The budgets stay proposals.
+
+### Tests
+
+This part of the slice changed no product code and no test, so the suites did not run again. The integrator recorded these results at `ef80ae47`: `pnpm test:unit` 3750 passed, `pnpm check` 0 errors, `pnpm test:integration` 198 passed.
+
+### Method
+
+- All scene changes went through the MCP server of the app (`scene_patch`). The app started with an empty scene (`scene_smoke`, revision 0). The run made `catboy` at the origin and `qa_ball`, a Dynamic sphere (radius 0.1 m, 1 kg, bounce 0.3, friction 0.5). The engine was `ready` with `loadMs` 133, and `characterBodies` was 17 for one Catboy and 34 for two.
+- The Reaction setting: Catboy had no `physics` group, which is Collide on and Reaction 1. The cases with Reaction 0.25 and Reaction 2 set the group with a `setAvatarPhysics` patch. No run used the Inspector.
+- A launch: a graph with a Manual Trigger and a Launch Prop node (Head, 8 m/s), made with MCP `blueprint_edit` and run with MCP `blueprint_run`, as in slice 4. The ball started on the floor at `[0, 0.1, 2.5]`. The hit came 25 ticks after the launch, with the head as the nearest body, as in slice 4.
+- Frame values: [frame-tap.mjs](rigid-body-physics/frame-tap.mjs) with its new mode `offsets` records `boneOffsets` of each pose of each frame, and the rotation of the 6 arm bones of each pose. No MCP tool gives the bone offsets of a frame, so "frames read through MCP" of the contract is this renderer client.
+- A physics offset: Catboy had no other source of bone offsets in these scenes (see gate item 1), so each bone offset in a frame is a physics offset. Its angle is the angle of the quaternion.
+- The hit tick of a reaction is the tick before the first frame with an offset. The length of a reaction is the number of ticks from the hit tick to the last tick with an offset.
+- How a reaction ended: the frame does not carry the state, so this is derived from the length. The time limit acts 30 ticks after the last hit, and the fade takes 12 ticks. Thus a length of 42 ticks or more after the last hit is the time limit, and a shorter length is the end rule. The session test of the contract gives 41 ticks for the end rule and 42 ticks for the time limit. The two ends are 1 tick apart for a character at rest, so this is an estimate. The probe was not read at each tick.
+- The `end` field of a raw file counts from the first hit. For a reaction with a second hit it is wrong, and the text below gives the length after the second hit.
+- "Below 1° after": the number of ticks from the hit tick until each offset is below 1° and stays below it.
+- The change in one tick is the change of an offset between 2 frames, divided by the number of ticks between them. It is exact for a frame with 1 tick. The change in one frame is the change itself; a frame of the tap had 1 or 2 ticks in most cases.
+- Ticks in a frame: each launch of gate item 2 that is used has at most 4 ticks between 2 frames of its tap. One launch of the rest case had a frame with 5 ticks and is not used. The long runs (items 3 and 4) keep each frame, and their text gives the frames with more than 4 ticks.
+- The probe: `stageMs` has the mean and the largest value of the last 60 frames. The clock of the WebKit worker has steps of 1 ms, so a largest value is a whole number. Item 3 had 2 probe calls in a second and item 4 had 4, so one slow frame is in 2 or 4 calls.
+- Videos: [output-page.mjs](rigid-body-physics/output-page.mjs) with its new command `cast` records each picture that the page shows (the screencast of the browser). The frame tap and the output page did not run at the same time, so a video has no frame values of its own launch.
+- Not in the repository: the Python scripts that ran the checks, and the ffmpeg commands that made the videos and the sheets.
+
+### Regression at Reaction 1
+
+Raw output: [regression-launch.txt](rigid-body-physics/slice-5/regression-launch.txt), [regression-slice-3.txt](rigid-body-physics/slice-5/regression-slice-3.txt), [regression-slice-3-glide-speeds.txt](rigid-body-physics/slice-5/regression-slice-3-glide-speeds.txt).
+
+Reaction 1 is the default, so each earlier check now runs with the reaction on. The flight of a launch is the flight of slice 4:
+
+| Bone | The hit, in ticks after the launch | Nearest body at the hit, and the gap to it | Speed before and after the hit | Reaction |
+| --- | --- | --- | --- | --- |
+| Head | 25 | head, 0.000 m | 5.98 m/s, 1.83 m/s | Neck 21.1°, head 19.0°. Below 1° after 20 ticks. Length 41 ticks (end rule) |
+| Chest | 22 | chest, 0.000 m | 6.51 m/s, 1.98 m/s | Neck 17.4°, head 12.6°, lower arms 12.3°, upper arms 9.8°, spine 6.7°, hands 6.2°, chest 4.2°. 5.9° in one tick at most. Below 1° after 20 ticks. Length 40 ticks (end rule) |
+| Hips | 21 | hips, 0.000 m | 6.89 m/s, 2.10 m/s | None. The hips are not a reacting body (V1) |
+
+- The speeds after the hit are those of slice 4 (1.83 m/s, 1.98 m/s, 2.10 m/s). No frame of these runs had more than 2 ticks.
+- **Slice 3, check 2 (an arm pushes a ball):** passed. The preset `controller` came in over 2 s. The ball first moved 36 ticks after the pose change and went 1.94 m. No frame had a bone offset: an arm that strikes a ball at rest starts no reaction (V7).
+- **Slice 3, check 1 (a ball of bounce 0.5 falls from 2.3 m):** passed. The bottom of the ball at the contact less the top of the body was 0.000 m (head), 0.000 m (shoulder), and −0.0001 m (hand). The next peak of the centre was 1.9342 m, 1.6841 m, and 1.6744 m, as in the slice 4 regression. Each fall starts a reaction, and the first bounce gives a second hit during it:
+
+| Place of the fall | First hit | Second hit | After the second hit |
+| --- | --- | --- | --- |
+| Head | Neck 18.5°, head 18.2°, 6.0° in one tick | 18 ticks later, with 1.8° still there: 8.9° | Length 37 ticks (end rule). The ball then stayed on the head for about 1 s with no new hit, rolled off to the front, and fell to the floor |
+| Shoulder (left upper arm) | Left hand 21.2°, left lower arm 17.4°, left upper arm 6.3°, 6.2° in one tick | 24 ticks later, with 0.5° still there: 21.2° | Length 39 ticks (end rule) |
+| Left hand | Left hand 29.6°; the other bones 0.5° at most. The limit of 8° in one tick acted in 2 ticks | 24 ticks later, with 0.8° still there: 29.6° | Length 42 ticks (time limit) |
+
+- **Slice 3, check 3, short form:** passed. One patch moved the character 2 m: the 2 balls moved 0.0 m. Then 120 patches of 0.01 m moved it back in 1.93 s (0.62 m/s; 0.03 m in one frame at most): the leg pushed the ball on the floor (peak 0.90 m/s), and the arm pushed the ball on the plate off the plate. No frame had a bone offset. The balls that the character pushed gave it no reaction.
+- **A box on a hand** (0.2 m, 3 kg; this is not a check of an earlier slice). Put with its bottom 1 mm above the body of the left hand: no reaction, and the box was below 1.2 m after 49 ticks and then on the floor. The box does not rest on the hand of Catboy. Dropped from 0.3 m above the hand: one reaction, with the left hand at 45.0° (its limit) for 3 frames, the left lower arm at 25.8°, and the left upper arm at 3.6°. The limit of 8° in one tick acted in 5 ticks. The length was 42 ticks (time limit), and the box fell to the floor. Which body the box hit is not known.
+
+### Gate item 1: a calm character
+
+Raw output: [gate-1-calm.txt](rigid-body-physics/slice-5/gate-1-calm.txt).
+
+| State of Catboy | State of the ball | Frames | Frames with a pose of Catboy | Frames with a bone offset |
+| --- | --- | --- | --- | --- |
+| Rest pose (a T-pose) | Dynamic, at rest 0.6 m from the character | 221 | 0 | 0 |
+| Rest pose | Dynamic, bounces on the floor (it moved 1.17 m) | 224 | 0 | 0 |
+| Rest pose | Body Off (the engine is `off`) | 219 | 0 | 0 |
+| Idle animation | Dynamic, at rest | 222 | 222 | 0 |
+| Idle animation | Dynamic, bounces on the floor (1.23 m) | 226 | 226 | 0 |
+| Idle animation | Body Off (the engine is `off`) | 224 | 224 | 0 |
+| The preset `controller` comes in over 5 s | Dynamic, at rest | 284 | 284 | 0 |
+
+- With a physical prop in the scene, a calm Catboy had no bone offset in a frame. This is equal to the frames without physics (Body Off), which also had none.
+- In its rest pose Catboy has no pose in the frame. A reaction then adds a pose that has only bone offsets (R13); these frames had no such pose.
+- In the transition of 5 s the upper arms turned 66.7°, the left lower arm 78.6°, and the left shoulder 7.7°. Thus a character that moves with no hit also has no offset.
+- The probe listed no character in `reacting`, and `resets` was 0.
+
+### Gate item 2: a launch at the head
+
+Raw output: [gate-2-rest.txt](rigid-body-physics/slice-5/gate-2-rest.txt), [gate-2-idle.txt](rigid-body-physics/slice-5/gate-2-idle.txt), [gate-2-preset5.txt](rigid-body-physics/slice-5/gate-2-preset5.txt), [gate-2-preset2.txt](rigid-body-physics/slice-5/gate-2-preset2.txt), [gate-2-preset1.txt](rigid-body-physics/slice-5/gate-2-preset1.txt), [gate-2-glide.txt](rigid-body-physics/slice-5/gate-2-glide.txt). Each file has, for each launch, the largest offset of each tick.
+
+Each case has 5 launches of the sphere (1 kg, 8 m/s, at Head) with Reaction 1. Each launch gave one reaction. A range is the range of the 5 launches.
+
+| Case | Largest offset (bone) | Head | Arm bones, chest, and spine | Below 1° after | Largest change in one tick, and in one frame | Length, and the end |
+| --- | --- | --- | --- | --- | --- | --- |
+| At rest: the rest pose (a T-pose) | Neck 21.11° | 18.96° | Chest 1.88°, upper arms 1.19°, lower arms 0.96°, spine 0.92°, hands 0.53° | 20 ticks | 6.35°; 12.0° (2 ticks) | 41 ticks, end rule, 5 of 5 |
+| At rest: the idle animation | Neck 21.01° to 21.15° | 18.85° to 19.15° | Chest 1.86°, spine 0.91°, arm bones 0.68° at most | 20 ticks | 6.36°; 9.6° (2 ticks) | 40 or 41 ticks, end rule, 5 of 5 |
+| Moves: the preset `controller` over 5 s (upper arm 13.8° in a second, lower arm 16.3°, shoulder 1.6°) | Neck 21.13° | 18.97° | Chest 1.90°, spine 0.92°, arm bones 0.89° at most | 21 ticks | 6.35°; 12.0° (2 ticks) | 41 ticks, end rule, 5 of 5 |
+| Moves: the preset over 2 s (34.5°, 40.7°, 4.0° in a second) | Neck 21.16° | 18.99° | Lower arms 1.93°, hands 1.50°, upper arms 1.33°, chest 1.91° | 36 or 37 ticks | 6.36°; 6.36° | 42 ticks, time limit, 5 of 5 |
+| Moves: the preset over 1 s (69.3°, 81.6°, 8.0° in a second) | Neck 21.22° | 19.03° | Lower arms 4.22°, hands 3.26°, upper arms 2.81°, chest 1.94° | 40 ticks | 6.38°; 6.38° | 42 ticks, time limit, 5 of 5 |
+| Moves: the character goes to the ball at 0.6 m/s (100 patches of 0.01 m) | Neck 18.60° to 20.24° | 15.35° to 17.65° | Chest 4.68°, spine 3.02°, upper arms 2.43°, lower arms 1.97°, hands 1.09° | 20 to 32 ticks | 6.52°; 8.44° (2 ticks) | 40 or 41 ticks, end rule, 5 of 5 |
+
+- **Back on tracking:** the pose had no physics offset 40 to 42 ticks after the hit, which is 0.67 s to 0.70 s. The limit of the gate item is 1 s.
+- **The start:** the offset of the neck goes from 0° to 5.1°, 11.4°, 17.1°, and 21.1° in the first 4 ticks, so the largest change in one tick is 6.4°. The limit of 8° in one tick (R13) did not act with Reaction 1. A frame with 2 ticks shows 2 of these steps as one change: 12.0° at most.
+- **The end:** in the last 12 ticks each offset was below 0.2° in the cases at rest. In the preset case of 2 s the largest offset was 1.9° when the fade started, and in the case of 1 s it was 4.2°. The fade took them to zero in 12 ticks, with 0.44° in one tick at most.
+- In the case of the character that goes to the ball, an offset went up by 0.1° in one tick during the fade in 2 of the 5 launches (in one of them from 0.0° to 0.11° in the last tick of the reaction).
+- **The arms follow late while they move fast.** The offsets of the arm bones grow with the speed of the arms: 0.9° at 16° in a second, 1.9° at 41° in a second, and 4.2° at 82° in a second. With the slow arms the end rule passed. With the two faster arms it did not pass, and the time limit ended the reaction. The speed at which this changes is between 16° and 41° in a second for the lower arm; it was not isolated. The contract has the same result for a target that moves fast ("A target that accelerates").
+- **With the arms in motion the neck and the head also come back more slowly.** In the preset case of 2 s the neck was at 0.64° and the head at 0.47° 29 ticks after the hit, against 0.14° and 0.12° at rest. The hit came 61 ticks after the start of the arm motion, and the arms moved for 58 more ticks.
+- **The shoulders** moved 8° in a second at most in these cases. The case of the session check with shoulders that go up and down by 20° at 1 Hz (34.9° on a lower arm) could not be made live without tracking.
+- **The character that goes to the ball:** the hit came 22 or 23 ticks after the launch. The character was 0.36 m from its start at the hit and 0.66 m from it 30 ticks later. The chest and the spine have larger offsets than at rest (4.7° and 3.0° against 1.9° and 0.9°).
+- **The first launch after the app start** ([probe-first-launch.txt](rigid-body-physics/slice-5/probe-first-launch.txt)): the reaction was the same (21.11°, 41 ticks). `stageMs.max` was 10 ms to 12 ms in the probe calls around it, against 1 ms to 2 ms for a later launch. The session check in Node also has a slow first hit frame (2.5 ms to 3.0 ms).
+
+#### Reaction 0.25, 1, and 2
+
+Raw output: [gate-2-reaction-0.25.txt](rigid-body-physics/slice-5/gate-2-reaction-0.25.txt), [gate-2-reaction-2.txt](rigid-body-physics/slice-5/gate-2-reaction-2.txt). Catboy in its rest pose, 3 launches for 0.25 and for 2. The 3 launches of a setting gave equal values.
+
+| Reaction | Neck | Head | Largest change in one tick, and in one frame | Below 1° after | Length, and the end |
+| --- | --- | --- | --- | --- | --- |
+| 0.25 | 6.05° | 5.76° | 1.66°; 3.31° (2 ticks) | 14 or 15 ticks | 36 ticks, end rule |
+| 1 | 21.11° | 18.96° | 6.35°; 12.0° (2 ticks) | 20 ticks | 41 ticks, end rule |
+| 2 | 30.0°, which is its limit | 24.0° | 8.0°, which is the limit; 16.0° (2 ticks) | 20 ticks | 41 ticks, end rule |
+
+- With Reaction 2 the two limits of R13 acted: the neck stayed at 30°, and the shown offsets changed by 8° in each of the first 3 ticks.
+- Reaction 0.25 gave 0.29 of the angle of Reaction 1, not 0.25. The session check of the contract has 4.8° against 19.1° to 20.2° on another rig. The cause of the difference was not examined.
+
+#### A second launch during a reaction
+
+Raw output: [gate-2-second-launch.txt](rigid-body-physics/slice-5/gate-2-second-launch.txt). Two balls, each with its own graph and Launch Prop node, went out 0.25 s apart at the head of Catboy in its rest pose. The two balls started at the same place.
+
+| Reaction | Runs | The second hit | Offset at the second hit | Largest offset after the first hit, and after the second | Largest change in one tick, and in one frame | Length after the second hit |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 3 | 15 or 16 ticks after the first | 2.1° to 2.6° | 21.11°; 21.15° to 21.18° | 6.35°; 12.0° (2 ticks) | 41 ticks (end rule) |
+| 0.25 | 2 | 16 ticks after the first | 0.7° | 6.05°; 6.23° | 1.66°; 2.9° (2 ticks) | 36 ticks (end rule) |
+| 2 | 1 | 15 ticks after the first | 2.8° | 30.0°; 30.0° (head 24.7°) | 8.0°; 16.0° (2 ticks) | 41 ticks (end rule) |
+
+- The second hit gave what a first hit gives, and the Reaction setting scaled it (R27). No shown offset changed by more than 8° in one tick.
+- One more run had the balls 0.1 s apart. The second ball touched the first ball on its way, so this is not a second hit of 8 m/s. The offset went down to 14.0°, then up to 17.7° in ticks 8 to 11 after the first hit, with 1.4° in one tick at most, and the reaction had a length of 47 ticks from the first hit.
+
+#### The videos and the pictures for the look decision
+
+Record: [pictures.txt](rigid-body-physics/slice-5/pictures.txt), [media-run-1.txt](rigid-body-physics/slice-5/media-run-1.txt), [media-run-2.txt](rigid-body-physics/slice-5/media-run-2.txt).
+
+The owner decides "visibly" and "no jump" (R24). These files are for that decision. They are from the output page, not from OBS, on a gray background, at 1280 × 720. The camera is at `[1.3, 1.5, 1.1]` and looks at the head from the front and the left side of the character.
+
+| Case | Video | Video at half speed | Stills: before, contact, head back, after |
+| --- | --- | --- | --- |
+| At rest: the idle animation | [head-hit-idle.mp4](rigid-body-physics/slice-5/head-hit-idle.mp4) | [head-hit-idle-half-speed.mp4](rigid-body-physics/slice-5/head-hit-idle-half-speed.mp4) | [1](rigid-body-physics/slice-5/head-hit-idle-1-before.jpg), [2](rigid-body-physics/slice-5/head-hit-idle-2-contact.jpg), [3](rigid-body-physics/slice-5/head-hit-idle-3-head-back.jpg), [4](rigid-body-physics/slice-5/head-hit-idle-4-after.jpg) |
+| Moves: the preset `controller` over 2 s | [head-hit-motion.mp4](rigid-body-physics/slice-5/head-hit-motion.mp4) | [head-hit-motion-half-speed.mp4](rigid-body-physics/slice-5/head-hit-motion-half-speed.mp4) | [1](rigid-body-physics/slice-5/head-hit-motion-1-before.jpg), [2](rigid-body-physics/slice-5/head-hit-motion-2-contact.jpg), [3](rigid-body-physics/slice-5/head-hit-motion-3-head-back.jpg), [4](rigid-body-physics/slice-5/head-hit-motion-4-after.jpg) |
+
+![The idle case: 12 pictures in sequence, about 17 ms apart. The ball comes to the face, touches it, and goes away; the head leans back and comes back](rigid-body-physics/slice-5/zoom-idle.jpg)
+
+![The motion case: 12 pictures in sequence, about 17 ms apart, with the arms in motion](rigid-body-physics/slice-5/zoom-motion.jpg)
+
+Each third picture of a longer time: [sheet-idle.jpg](rigid-body-physics/slice-5/sheet-idle.jpg), [sheet-motion.jpg](rigid-body-physics/slice-5/sheet-motion.jpg).
+
+What the pictures show, as the person who made them sees it. This is not the decision of R24.
+
+- **Idle case.** The ball comes from the front of the character, which is the left of the picture. In 2 pictures the ball is at the face, and the picture of the ball covers the nose, the mouth, and a part of the glasses. In the next 3 or 4 pictures the ball goes away, the head leans back, away from the ball, and the chin goes up. The head then comes back. In the still of 0.7 s after the contact the head is upright again. In the stills, the hood, the shoulders, and the arms are at the same place in each picture.
+- **Motion case.** The arms move from the T-pose to the preset during the whole recording. The ball and the head do the same as in the idle case while the arms move. In the last still the hands are in front of the body and the head is upright.
+- **A rough measure of the change in the pictures** ([picture-change.txt](rigid-body-physics/slice-5/picture-change.txt)): the mean difference of the gray values (0 to 255) in the area of the head, between 2 pictures. It includes the ball at the contact and the hair, which has spring bones.
+  - Against the picture before the hit, the value is largest 4 pictures after the contact (25.9 in the idle case, 25.2 in the motion case). In the motion case it is 6.9 after 18 pictures, 3.2 after 26 pictures, and 1.2 from 56 pictures after the contact, against 0.2 to 0.9 before the hit. In the idle case the idle animation also moves the head (2 to 10 in 50 pictures with no reaction), so the value does not go back: it is 8.1 at its lowest, 24 to 28 pictures after the contact.
+  - From one picture to the next, the largest value is 21.1 in the idle case and 15.6 in the motion case, in the first 3 pictures after the contact. The value then goes down in steps. In the idle case it is at the level before the hit (1.0 to 1.3) from 25 pictures after the contact, and it stays there through the end of the reaction, about 41 pictures after the contact. In the motion case it is 0.8 in the last 10 pictures of the reaction and 0.2 after them. The frame values of the same case (the preset over 2 s) show the cause: the neck and the head still have 0.6° and 0.5° when the fade starts, the fade takes them to zero at a constant rate, and that motion stops when the fade ends. The arms of the preset move for 16 more ticks.
+  - Some pictures are equal to the picture before them, and the next picture then has the change of 2 ticks: pictures 99, 105, and 115 of the idle case, and 163, 175, and 187 of the motion case. In the idle case one of them is the picture after the contact, so the largest value there (21.1) is a change of 2 ticks. The frame tap shows the cause in the frames of the session (see "Observed limits").
+- **The ball is in the face at the contact.** The body of the head is a sphere that is smaller than the hair and the face (a limit of slice 3), so the picture of the ball covers a part of the face for 2 pictures.
+- **The recordings.** The idle video has 58.4 pictures in a second and no gap of more than 25 ms from 0.9 s before the contact to 1.1 s after it. The motion video has 59.8 pictures in a second and one gap of 33 ms, 1.4 s after the contact. During the recordings the page received 1 frame for 1.006 ticks of the session. Two earlier recordings of the idle case are not used: the first had its one gap at the contact, and the second had 26 gaps.
+- The motion video has the timing of the case "the preset over 2 s" of the table. No video has frame values of its own launch.
+
+### Gate item 3: a run of 5 minutes
+
+Raw output: [gate-3-five-minutes.txt](rigid-body-physics/slice-5/gate-3-five-minutes.txt).
+
+Catboy with the idle animation, one ball, and one launch at the head each 2 s (150 launches in 298 s). The frame tap ran for 312 s. The 1-minute load average was 9.3 at the start and 8.0 at the end.
+
+- **Launches:** 150 went out, and each returned `ok`. The graph had no error at the end.
+- **Reactions:** 150 started and 150 ended. Between 2 reactions the frames had no offset for 76 to 83 ticks.
+- **Finite and stable:** no value of an offset or of the ball was not finite in the 17143 frames with different ticks. At the end the probe showed `ready`, 0 resets, and no character in `reacting`. Each of the 597 probe calls showed `ready` and 0 resets.
+- **Size:** the largest offset of each reaction was on the neck, 19.76° to 21.12°. Each offset was below 1° after 18 to 24 ticks. The largest change was 6.35° in one tick and 12.0° in one frame.
+- **Ends:** the length was 40 ticks for 18 reactions, 41 for 121, 42 for 10, and 45 for 1. Thus the end rule ended 139 and the time limit ended 11. The reaction of 45 ticks had a frame with 8 ticks, in which the stage drops ticks (V9).
+- **Session time:** the tap has 18721 ticks for its 312 s, which is 60.0 ticks in a second. 5 frames had more than 4 ticks, and the largest had 8. The tap received 18657 frames: 1514 of them had the tick of the frame before them, and 1578 ticks had no frame of their own.
+- **Stage time** (`stageMs` of 2 probe calls in a second; debug build, 1 character, 1 prop):
+
+| Part of the run | Probe calls | Mean of `stageMs.mean` | Range of `stageMs.mean` | Calls with `stageMs.max` above 2 ms | Largest `stageMs.max` |
+| --- | --- | --- | --- | --- | --- |
+| First minute | 120 | 0.718 ms | 0.42 ms to 1.62 ms | 27 | 40 ms |
+| Minutes 2 to 4 | 357 | 0.726 ms | 0.43 ms to 1.80 ms | 67 | 53 ms |
+| Last minute | 120 | 0.712 ms | 0.43 ms to 1.67 ms | 32 | 37 ms |
+
+- The stage time of the last minute is equal to that of the first minute. `stageMs.max` was 1 ms or 2 ms in 471 of the 597 calls. 6 single frames had 25 ms to 53 ms (3 in the first minute, 2 in minutes 2 to 4, 1 in the last minute). This run did not record the times of the probe calls against the launches, so it is unknown if these frames are frames of a hit.
+- **The editor minimized:** not run. No pointer control and no window control were available with the lid closed. Related result, which is not this check: the lid was closed for the whole run, and the session kept 60 ticks in a second.
+
+### Gate item 4: the stage time with 2 characters that react
+
+Raw output: [gate-4-stage-time.txt](rigid-body-physics/slice-5/gate-4-stage-time.txt), [gate-4-by-launch.txt](rigid-body-physics/slice-5/gate-4-by-launch.txt).
+
+Two Catboys with the idle animation at x = −0.6 and x = 0.6 (34 bodies). One graph launched one ball at the head of each in the same frame, each 2 s. The states with 16 props have 14 more Dynamic boxes of 0.3 m at rest on the floor. Each state ran for 120 s with 4 probe calls in a second (480 calls). This is app timing in a debug build, in the session worker of the WebView. The 1-minute load average was 6.3 to 7.4. OBS timing: not measured.
+
+| State | Mean of `stageMs.mean` | Range of `stageMs.mean` | Most frequent `stageMs.max` | Calls with `stageMs.max` above 4 ms | Largest `stageMs.max` |
+| --- | --- | --- | --- | --- | --- |
+| Calm, 2 props | 0.79 ms | 0.52 ms to 1.67 ms | 2 ms (307 calls) | 40 | 19 ms |
+| Launch each 2 s, 2 props | 1.03 ms (1.06 ms in the 160 calls that list the 2 characters) | 0.58 ms to 2.73 ms | 2 ms or 3 ms (302 calls) | 101 | 85 ms |
+| Calm, 16 props | 1.07 ms | 0.67 ms to 1.92 ms | 2 ms (318 calls) | 38 | 18 ms |
+| Launch each 2 s, 16 props | 1.42 ms (1.44 ms in the 159 calls that list the 2 characters) | 0.90 ms to 5.82 ms | 3 ms (214 calls) | 84 | 41 ms |
+
+- In each launch state, each character had 60 reactions, and each ended. The largest offset was 19.76° to 21.15°. `resets` was 0 and the engine was `ready` in each call.
+- A probe window has 60 frames, and a reaction has about 41, so each window with a reaction also has calm frames. The file by launch has 3 kinds of windows for the 60 launches of each state:
+
+| Window | 2 props | 16 props |
+| --- | --- | --- |
+| No frame of a reaction (the call before the launch): mean of `stageMs.mean`; median of `stageMs.max` | 0.82 ms; 2 ms | 1.22 ms; 2 ms |
+| The whole reaction and about 19 calm frames: mean of `stageMs.mean` | 1.23 ms | 1.64 ms |
+| Estimate for the frames of a reaction only, from the 2 rows above | 1.42 ms | 1.83 ms |
+| The 3 calls after the hit, which have the frame of the hit: median of the largest `stageMs.max` | 4 ms | 4 ms |
+| Launches with that value at 2 ms or less; above 4 ms | 8 of 60; 21 of 60 | 0 of 60; 12 of 60 |
+
+- **Against the budget proposal of 2 ms:** the mean stage time of 2 characters that react is below it: about 1.4 ms with 2 props and 1.8 ms with 16 props, as an estimate, in this debug build with the Mac under load. The largest frame of the second with a hit is above it for most launches: 3 ms or 4 ms, and more than 4 ms for 21 and 12 of 60 launches. The budget proposal does not say if it is for the mean or for each frame.
+- **The cost of the reaction:** about 0.6 ms for a frame in which 2 characters react (1.42 ms against 0.82 ms, and 1.83 ms against 1.22 ms).
+- **Calm characters that can react:** 1.07 ms with 16 props, against the budget proposal of 1 ms for 16 props and 2 calm characters. The slice 4 evidence has 0.97 ms to 1.12 ms for 2 characters, one of which moves, and 16 props at rest. The two values are near each other, but the two scenes are not the same, so the added cost for a calm character that can react is not isolated.
+- **Slow single frames:** values of 9 ms to 85 ms occurred in each state, also in windows without a reaction (up to 26 ms). The cause is unknown; other work used the Mac. The taps had 5 to 11 frames with more than 4 ticks in each state (the largest had 24 ticks in a calm state and 59 ticks in the launch state with 16 props).
+- **In Node** (the session check of the contract): 0.21 ms mean for 2 characters in a reaction and 0.13 ms for 2 calm characters. The time in a release build of the app is unknown.
+- The lengths of the reactions were 40 to 42 ticks, except for 5 reactions of each character with 43 to 47 ticks. These 5 were not examined.
+
+### Observed limits
+
+- **A hit on a hand or an arm turns the hand far.** A ball of 1 kg that falls on a hand turned it 29.6°, with the limit of one tick active. A ball on the upper arm turned the hand 21.2° and the lower arm 17.4°. A box of 3 kg from 0.3 m turned the hand to its limit of 45° and the lower arm 25.8°. The check with the plan bodies of the contract has 20.6° for a hit on a hand. A hit gives the body a velocity change of 2 m/s at most (R9), and for a small body near its joint that is a large angle. This is a calculation from the contract, not a measurement.
+- **A ball that bounces on a body hits it two times.** The speed after the first bounce (bounce 0.5, a fall of 0.5 m to 0.8 m) is above 1 m/s, so the second contact is a hit, 18 to 24 ticks after the first. On the arm and on the hand the second hit was as large as the first.
+- **Arms that move fast follow late in a reaction**, and then only the time limit ends the reaction (gate item 2).
+- **Reaction 2 is at the limits** for the default prop: the neck at 30°, and 8° in one tick, which is 16° in a frame with 2 ticks.
+- **Reaction 0.25 is not a quarter** of Reaction 1 on Catboy (6.05° against 21.11°).
+- **A frame of the session has 0, 1, or 2 ticks.** In the tap of the 5-minute run, 1514 of the 18657 frames (8%) had the tick of the frame before them, and the next frame had 2 ticks in 1443 of these cases. The output then shows one picture with no change and one picture with the change of 2 ticks: 12° at most with Reaction 1 and 16° with Reaction 2. This is the frame timing of the session with the Mac under load, not a part of the reaction. The frame timing with no load was not measured.
+- **Slow single frames** of 9 ms to 85 ms in the stage time, with an unknown cause, and frames that drop ticks: one reaction of the 5-minute run had a frame with 8 ticks.
+- **The first launch after the app start** has a slow stage frame (10 ms to 12 ms in the probe).
+- **The ball is in the face at the contact** in the pictures (simple shapes, a limit of slice 3).
+- **A box does not rest on a hand of Catboy.** The body of the hand is a sphere of radius 3.2 cm, and the box of 0.2 m fell off with no reaction. Thus the case "a prop of 3 kg that rests on a hand stays there through a reaction" (R28) could not be made live.
+- **Only the upper body reacts.** A launch at the hips gave no reaction (V1).
+
+### Not verified
+
+- OBS output: each number is from the frame tap or the probe, and each video and picture is from the output page in headless Chrome. There is no OBS recording.
+- The look decision of gate item 2 ("visibly", "no jump"). It is the decision of the owner.
+- "The motion continues with the editor minimized" of gate item 3.
+- The key event: the trigger of each launch was a Manual Trigger through MCP.
+- The preview, as a picture. The Reaction field of the Inspector on macOS: [the UI check on Windows](rigid-body-physics/slice-5/ui-check-windows.md) has the field, at a commit before the stage part of the reaction.
+- A character with live tracking. The motion of these runs was the idle animation, a pose preset, and transform patches.
+- Shoulders that move fast (8° in a second at most here).
+- A prop that rests on a hand through a reaction (R28), a prop of 1000 kg, a launch at 30 m/s with the reaction on, `reaction` set to 0 during a reaction, and Collide off, a hidden character, a teleport, or a reset during a reaction (R17), in the running app. The tests cover them.
+- A character with a scale that is not 1, a second avatar model (the 2 characters of item 4 were 2 Catboys), and a frame with 2 poses of other characters.
+- The VMC output and the guest pose of a reaction in the running app (R29). The session test covers them.
+- The stage time in a release bundle. The cause of the slow single frames.
+- A reaction on Windows, and the Linux cloud: not checked.
