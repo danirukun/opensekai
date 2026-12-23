@@ -4,7 +4,7 @@ This document holds the evidence for the slices of the [physical props design](.
 
 ## Slice 1: session skeleton
 
-Date: 2026-12-23. Contract: [session skeleton](../../spdd/prompt/2026-12-23-physics-1-session-skeleton.md). Code commit: `c6626d73`. The commit of this document adds only this document, the script `rest-shape.mjs`, the ignored helper test `prints_the_geometry_of_local_model_files`, and the measured limit in R5.
+Date: 2026-12-23. Contract: [session skeleton](../../spdd/prompt/2026-12-23-physics-1-session-skeleton.md). Code commit: `c6626d73`. Evidence commit: `e678eedc`. It adds this document, the script `rest-shape.mjs`, the ignored helper test `prints_the_geometry_of_local_model_files`, the measured limit in R5, the script in the Structure list of the contract, and the measured values in the analysis.
 
 Platform: macOS 27.2.1 (Darwin 27.2.0), Apple M3 Pro, debug build, shared Cargo target. Renderer backend of the running app: `webgpu`, quality profile `preview_v1` (Editor preview). The slice changes no render output and no user-visible behavior, so no OBS capture applies.
 
@@ -16,7 +16,7 @@ Platform: macOS 27.2.1 (Darwin 27.2.0), Apple M3 Pro, debug build, shared Cargo 
 
 ### Tests
 
-Each command ran on the tree of this commit.
+The Rust command ran on the Rust source of `e678eedc`. The 3 pnpm commands ran at `e678eedc`; the output below is from that run.
 
 ```
 $ pnpm test:unit
@@ -24,7 +24,7 @@ $ pnpm test:unit
       Tests  3435 passed | 1 skipped (3436)
 
 $ pnpm check
-apps/desktop check: 1797991326580 COMPLETED 6006 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+apps/desktop check: 1797991704363 COMPLETED 6006 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
 exit 0
 
 $ direnv exec . pnpm test:integration
@@ -32,7 +32,7 @@ $ direnv exec . pnpm test:integration
       Tests  132 passed | 9 skipped (141)
 
 $ direnv exec . cargo test --workspace --no-fail-fast
-68 result lines: 710 passed, 0 failed, 3 ignored. Exit 0.
+68 `test result` lines: 710 passed, 0 failed, 3 ignored. Exit 0.
 tests/asset_geometry.rs: test result: ok. 4 passed; 0 failed; 0 ignored
 opensekai-desktop unittests src/lib.rs: test result: ok. 401 passed; 0 failed; 1 ignored
 ```
@@ -96,7 +96,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 401 filtered out
 | `fixture_glb_stage` | sha256 `9bf356c4…` | unknown | Not applicable |
 | `fixture_test_stage` (added) | sha256 `fbeb8623…`, the manifest revision | [-5.1, 0, -5.1], [5, 4, 5] | Not applicable |
 
-`fixture_glb_stage` is unknown: the file of the manifest (4075316 bytes) is in the private bucket and is not on this Mac. The third block above is the library copy "TV01 Stage" (sha256 `126a7fc7…`, 4075308 bytes), which is an import of the same stage and not the same file.
+`fixture_glb_stage` is unknown: the file of the manifest (4075316 bytes) is in the private bucket and is not on this Mac. A search for a file of that size in the caches, the application data, the downloads, and the checkouts found none. The third block above is the library copy "TV01 Stage" (sha256 `126a7fc7…`, 4075308 bytes), which is an import of the same stage and not the same file.
 
 The two avatars agree with the frame of each file: the left hand of the VRM 0 model is at −x and the left hand of the VRM 1 model is at +x.
 
