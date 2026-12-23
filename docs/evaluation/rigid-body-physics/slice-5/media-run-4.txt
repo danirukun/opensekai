@@ -1,0 +1,475 @@
+# The videos and the pictures of slice 5 after the anchor change (2026-12-23)
+
+This run made each video, still, and sheet of the look decision again, on the build with the anchor rule (commit 54600910, V4 and R8 of the contract).
+The 6 cases are those of media-run-1.txt, media-run-2.txt (idle, motion), and media-run-3.txt (the 4 tracked cases). The file names are the same, so each file of the first code is replaced.
+Exception: the first-code files of the case "shoulders up" stay in this folder with `-first-code` before the extension. They are the record of the defect. media-run-3.txt describes them under their old names.
+The first-code videos of the other 5 cases are in the Git history. picture-change.txt is a measure of the first-code idle and motion recordings. It was not made again.
+
+Renderer: the output renderer page in headless Chrome, backend webgpu, quality profile production_v1. It is not OBS. The Chrome version was not recorded in this run.
+Page size, screencast (JPEG of 1280 x 720, quality 90), gray background (128, 128, 128), the two cameras, the ball, and the launch: as media-run-3.txt.
+App: the release bundle made from commit 54600910 with `tauri build --bundles app` and the separate identity. The lid was closed and the screen was locked.
+The recordings are from the fourth app start of the run (loadMs 360). Before that start, the preference NSAppSleepDisabled was set for the separate identity as a test (see "The session frames"); it was removed after the start.
+Scene: Catboy at the origin, Reaction 1. Tracked cases: the idle animation off, the body source is the VMC source on UDP port 39561 of 127.0.0.1 (../tracking-feed.mjs), and the avatar entity has no `animation` object.
+Each pose of the tracked takes had 11 tracked bones, all in the space `raw`. For the takes "lost" and "sway" that are used, the entity was deleted and made again after the motion takes, because the motion takes send setAvatarAnimation.
+Idle case and motion case: no tracking source on the avatar. The idle case has the idle animation of the application. The motion case has the pose preset `controller` over 2 s; the pose patch goes out about 0.7 s before the launch call.
+A picture number below starts at 0. A time is from the first picture of the recording. "Tick n" is n ticks after the hit tick, as in media-run-3.txt.
+The app was stopped at the end. After each of the app starts the record files of the library of the owner had the same sha256 as before.
+
+## Method
+As media-run-3.txt: a variant of ../output-page.mjs records each frame message that the page receives, so the frame values of a video are those of its own launch.
+The variant of the page, the launch script, and the scripts that made the videos and the sheets are not in the repository.
+For the idle case and the motion case this is new: the first-code videos of these 2 cases had no frame values of their own launch.
+For the case "sway", the frame record of the page started about 3 s before the launch call, not at the feed start.
+
+## The session frames: 11 to 18 of 100 frames had no new tick
+In this run the page received 60 frames in a second, but 11% to 18% of the frames of a take had the tick of the frame before them, and the next frame then had 2 ticks.
+In media-run-3.txt the page received 1 frame for 1.006 ticks, and each picture of a used recording showed 1 new tick.
+The frame tap gave the same share in this run (7% to 25% of the ticks with no frame of their own, in each of 4 app starts), and 14% to 26% in the taps of the release bundle of the first code.
+Thus no take of this run has 1 new tick in each picture of the reaction. The cause is unknown; other work used the Mac (1-minute load average 6.4 to 9.1).
+NSAppSleepDisabled for the separate identity made no difference (7% to 14% before it, 11% to 13% with it).
+Each case below lists the pictures that show no new tick and the pictures that show 2 new ticks. A picture with 2 new ticks shows the change of 2 ticks as one step.
+The frame values of a tick are not changed by this. A tick with no frame has no values in the table of each tick.
+Rule for the recording that is used: 59.6 pictures or more in a second, no gap of more than 25 ms from the hit picture to 42 pictures after it, and then the fewest pictures that do not show 1 new tick from 2 pictures before the hit picture to 10 pictures after it.
+The sheets "zoom" have 12 pictures in sequence, so a tile can show the tick of the tile before it. The label of a tile is the tick that its picture shows.
+
+## Recordings that are not used
+Each of them had 1 reaction. Their frame values agree with the recordings that are used.
+shoulders-up, 12 recordings (8 from the second app start with 40.5 to 57.3 pictures in a second, 4 from the fourth with 59.6 to 60.0): hands 0.59 to 0.81 degrees, lower arms 0.46 to 0.76, upper arms 0.72 to 1.43, neck 19.62 to 20.98, head 16.97 to 18.89. Length 40 to 42 ticks.
+  The left shoulder was 19.22 to 19.51 degrees down at the hit and 18.87 to 19.52 degrees up at tick 30 in each of the 13 recordings of this case.
+shoulders-down, 3 recordings (59.3 to 60.0 pictures in a second): lower arms 1.04 to 1.12 degrees, upper arms 0.67 to 0.73, hands 0.64 to 0.66, chest 1.84 to 1.89, neck 19.70 to 21.04. Length 41 ticks.
+lost, 6 recordings (56.9 to 59.8 pictures in a second, each with a gap in the time of the reaction or below 59.6): upper arms 1.88 to 2.09 degrees, lower arms 0.65 to 0.68, hands 0.36 to 0.37, neck 19.13 to 20.72. Length 41 to 43 ticks.
+sway, 10 recordings (43.7 to 60.0 pictures in a second): neck 19.53 to 20.85 degrees, head 17.32 to 19.25, lower arms 0.80 to 0.82, upper arms 0.51 to 0.61, hands 0.44 to 0.45. Length 40 to 42 ticks. One frame record had a frame of 5 ticks, not in the reaction.
+idle, 7 recordings (43.7 to 59.8 pictures in a second): neck 19.76 to 21.14 degrees, head 17.00 to 19.15, lower arms 0.61 to 0.69, upper arms 0.43 to 0.47, hands 0.18 to 0.19. Length 40 or 41 ticks.
+motion, 3 recordings (47.7 to 59.1 pictures in a second): neck 21.11 degrees, head 18.96. In 2 of them: upper arms 0.98 and 1.01, lower arms 0.88 and 0.92, hands 0.47 and 0.49, length 40 and 41 ticks.
+  In the third, the session had one frame of 26 ticks (0.43 s) from tick 26 to tick 52 of the reaction. After it the arm bones had 1.24 to 1.66 degrees at tick 52, and the last offset was at tick 62 (63 ticks).
+  The ball was on the floor in front of the character at that time ([0, 0.12, 1.02] at tick 52). The cause of the long frame is unknown. V9 of the contract has the rule for a frame with many ticks.
+A recording with 40 to 57 pictures in a second has the same 60 frames in a second from the session; this run did not examine the page.
+
+## Not run
+OBS. The rough measure of the change in the pictures (picture-change.txt) for the new recordings. A recording of the avatar configuration with the `animation` object and a tracking source.
+A shoulder motion at a different rate or angle, a launch at a bone that is not the head, positions from the source, and a person with a tracker as the source.
+
+## Case 1: sway (a tracked character in slow motion). Camera 1
+Take m4-sway-34. Feed mode `sway`. The hit came 30.329 s after the feed start.
+270 pictures in 4.483 s (60.0 in a second). Gaps of more than 25 ms: 0. 1-minute load average 6.42 before and 6.79 after.
+From 12 pictures before the hit picture to 50 pictures after it: 8 pictures show no new tick and 8 pictures show 2 new ticks. As pictures after the hit picture, no new tick: [-1, 11, 14, 17, 20, 32, 44, 50]; 2 new ticks: [-12, 0, 12, 15, 18, 21, 35, 45].
+The page received 425 frames for 425 ticks; 363 frames had a new tick, 62 frames had 2 ticks, 0 had more. No value was not finite.
+The launch call went out at picture 76. The ball is at the face in picture 100 (tick 0, 1.667 s). The hit came 24 ticks after the launch.
+Frame values: 1 reaction. neck 20.73 (tick 4), head 18.91 (tick 4), chest 1.69 (tick 5), spine 0.8 (tick 6), upper arms 0.53 (tick 5), lower arms 0.82 (tick 5), hands 0.45 (tick 5) degrees.
+Largest change of an offset in one tick: 6.28 degrees (neck, tick 2, a frame of 1 tick(s)). From tick 30: 0.04 degrees (rightUpperArm, tick 36).
+Each offset was below 1 degree from tick 20. The last offset was at tick 40: length 41 ticks (0.68 s). A frame has the tick after the last offset: yes. Ticks in the frames of the reaction: [1, 2].
+Tracked turn rates from 1.0 s to 0.5 s before the hit (mean, largest; degrees in a second): {"spine": [14.3, 25.4], "head": [31.9, 39.0], "leftUpperArm": [20.9, 34.0]}
+Place of the ball: [-0.02, 1.54, 0.23] at tick 0, [-0.31, 1.28, 0.43] at tick 10.
+Probe before and after: ready, 1 prop, 17 character bodies, resets 0 and 0. Graph errors: []. Source status before: receiving, invalid packets 0; after: receiving, invalid packets 0.
+head-hit-tracked-sway.mp4                            4.5 s
+head-hit-tracked-sway-half-speed.mp4                 9.0 s
+head-hit-tracked-sway-1-before.jpg                   picture 94, tick -6, 1.567 s
+head-hit-tracked-sway-2-contact.jpg                  picture 100, tick 0, 1.667 s
+head-hit-tracked-sway-3-largest.jpg                  picture 104, tick 4, 1.733 s
+head-hit-tracked-sway-4-fade.jpg                     picture 136, tick 36, 2.267 s
+head-hit-tracked-sway-5-after.jpg                    picture 148, tick 48, 2.467 s
+zoom-tracked-sway.jpg                                pictures 98 to 109, ticks [-2, -2, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9], the part 650 x 528 at [300, 0], 6 in a row
+sheet-tracked-sway.jpg                               pictures 96 to 140 (pictures [96, 100, 104, 108, 112, 116, 121, 124, 128, 133, 136, 140]), ticks [-4, 0, 4, 8, 12, 16, 21, 24, 28, 32, 36, 40], the part 960 x 720 at [160, 0], 6 in a row
+
+## Case 2: shoulders, and the shoulders turn up after the hit. Camera 2
+Take m4-up-15. Feed mode `shoulders`. The hit came 7.794 s after the feed start (0.794 of the period).
+270 pictures in 4.483 s (60.0 in a second). Gaps of more than 25 ms: 0. 1-minute load average 6.51 before and 7.04 after.
+From 12 pictures before the hit picture to 50 pictures after it: 11 pictures show no new tick and 10 pictures show 2 new ticks. As pictures after the hit picture, no new tick: [-11, -8, -2, 11, 13, 16, 28, 31, 34, 43, 50]; 2 new ticks: [-10, -7, -1, 12, 14, 17, 29, 32, 35, 44].
+The page received 386 frames for 386 ticks; 319 frames had a new tick, 67 frames had 2 ticks, 0 had more. No value was not finite.
+The launch call went out at picture 82. The ball is at the face in picture 108 (tick 0, 1.800 s). The hit came 25 ticks after the launch.
+Left shoulder in the frames (a positive angle is down): 9.83 at tick -10, 19.48 at tick 0, 19.3 at tick 2, 9.77 at tick 10, -8.85 at tick 20, -19.52 at tick 30, -10.51 at tick 40. Turn rate of the shoulder in the reaction (mean; largest, degrees in a second): [73.0, 133.4].
+Frame values: 1 reaction. neck 20.85 (tick 4), head 18.81 (tick 4), chest 1.68 (tick 5), spine 0.82 (tick 6), upper arms 0.81 (tick 6), lower arms 0.52 (tick 4), hands 0.55 (tick 20) degrees.
+Largest change of an offset in one tick: 6.26 degrees (neck, tick 2, a frame of 1 tick(s)). From tick 30: 0.12 degrees (rightUpperArm, tick 35).
+Each offset was below 1 degree from tick 19. The last offset was at tick 39: length 40 ticks (0.67 s). A frame has the tick after the last offset: yes. Ticks in the frames of the reaction: [1, 2].
+Place of the ball: [0, 1.55, 0.18] at tick 0, [0, 1.3, 0.46] at tick 10, [0, 0.78, 0.74] at tick 20.
+Probe before and after: ready, 1 prop, 17 character bodies, resets 0 and 0. Graph errors: []. Source status before: receiving, invalid packets 0; after: receiving, invalid packets 0.
+head-hit-tracked-shoulders-up.mp4                    4.5 s
+head-hit-tracked-shoulders-up-half-speed.mp4         9.0 s
+head-hit-tracked-shoulders-up-1-before.jpg           picture 102, tick -6, 1.700 s
+head-hit-tracked-shoulders-up-2-contact.jpg          picture 108, tick 0, 1.800 s
+head-hit-tracked-shoulders-up-3-head-back.jpg        picture 112, tick 4, 1.867 s
+head-hit-tracked-shoulders-up-4-arms-at-limit.jpg    picture 138, tick 30, 2.300 s
+head-hit-tracked-shoulders-up-5-fade.jpg             picture 144, tick 36, 2.400 s
+head-hit-tracked-shoulders-up-6-after.jpg            picture 156, tick 48, 2.600 s
+zoom-tracked-shoulders-up.jpg                        pictures 107 to 118, ticks [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], the part 720 x 720 at [300, 0], 6 in a row
+sheet-tracked-shoulders-up.jpg                       pictures 104 to 88 (pictures [104, 108, 112, 116, 120, 125, 128, 132, 137, 140, 144, 148, 44, 48, 53, 56, 60, 64, 68, 72, 76, 80, 85, 88]), ticks [-4, 0, 4, 8, 12, 17, 20, 24, 29, 32, 36, 40, -64, -60, -55, -52, -48, -44, -40, -36, -32, -28, -24, -20], the part 720 x 720 at [300, 0], 6 in a row
+zoom-tracked-shoulders-up-fade.jpg                   pictures 138 to 149, ticks [30, 30, 32, 33, 33, 35, 36, 37, 38, 39, 40, 41], the part 720 x 720 at [300, 0], 6 in a row
+
+## Case 3: shoulders, and the shoulders turn down after the hit. Camera 2
+Take m4-down-11. Feed mode `shoulders`. The hit came 8.295 s after the feed start (0.295 of the period).
+269 pictures in 4.483 s (59.8 in a second). Gaps of more than 25 ms: 1 (before pictures 36 (33.3 ms)). 1-minute load average 7.11 before and 7.39 after.
+From 12 pictures before the hit picture to 50 pictures after it: 12 pictures show no new tick and 12 pictures show 2 new ticks. As pictures after the hit picture, no new tick: [-12, -9, -3, 6, 12, 20, 23, 27, 30, 36, 39, 48]; 2 new ticks: [-10, -8, -2, 7, 13, 21, 24, 28, 31, 37, 40, 49].
+The page received 386 frames for 386 ticks; 315 frames had a new tick, 71 frames had 2 ticks, 0 had more. No value was not finite.
+The launch call went out at picture 114. The ball is at the face in picture 139 (tick 0, 2.333 s). The hit came 25 ticks after the launch.
+Left shoulder in the frames (a positive angle is down): -9.98 at tick -10, -19.5 at tick 0, -19.18 at tick 2, -11.17 at tick 10, 11.38 at tick 20, 19.5 at tick 30, 9.72 at tick 40. Turn rate of the shoulder in the reaction (mean; largest, degrees in a second): [71.9, 131.1].
+Frame values: 1 reaction. neck 21.04 (tick 4), head 18.91 (tick 4), chest 1.89 (tick 5), spine 0.93 (tick 5), upper arms 0.76 (tick 29), lower arms 1.12 (tick 4), hands 0.66 (tick 22) degrees.
+Largest change of an offset in one tick: 6.34 degrees (neck, tick 2, a frame of 1 tick(s)). From tick 30: 0.14 degrees (rightUpperArm, tick 31).
+Each offset was below 1 degree from tick 20. The last offset was at tick 40: length 41 ticks (0.68 s). A frame has the tick after the last offset: yes. Ticks in the frames of the reaction: [1, 2].
+Place of the ball: [0, 1.55, 0.18] at tick 0, [0, 1.3, 0.46] at tick 10.
+Probe before and after: ready, 1 prop, 17 character bodies, resets 0 and 0. Graph errors: []. Source status before: receiving, invalid packets 0; after: receiving, invalid packets 0.
+head-hit-tracked-shoulders-down.mp4                  4.5 s
+head-hit-tracked-shoulders-down-half-speed.mp4       9.0 s
+head-hit-tracked-shoulders-down-1-before.jpg         picture 133, tick -6, 2.233 s
+head-hit-tracked-shoulders-down-2-contact.jpg        picture 139, tick 0, 2.333 s
+head-hit-tracked-shoulders-down-3-largest.jpg        picture 143, tick 4, 2.400 s
+head-hit-tracked-shoulders-down-4-fade.jpg           picture 176, tick 37, 2.950 s
+head-hit-tracked-shoulders-down-5-after.jpg          picture 188, tick 49, 3.150 s
+zoom-tracked-shoulders-down.jpg                      pictures 137 to 148, ticks [-2, -1, 0, 1, 2, 3, 4, 5, 5, 7, 8, 9], the part 720 x 720 at [300, 0], 6 in a row
+sheet-tracked-shoulders-down.jpg                     pictures 135 to 119 (pictures [135, 139, 143, 147, 152, 155, 160, 163, 167, 171, 176, 179, 75, 79, 83, 87, 91, 95, 99, 104, 107, 111, 116, 119]), ticks [-4, 0, 4, 8, 13, 16, 21, 24, 28, 32, 37, 40, -64, -60, -56, -52, -48, -44, -40, -35, -32, -28, -23, -20], the part 720 x 720 at [300, 0], 6 in a row
+
+## Case 4: tracking lost (the feed stops when the launch call returns). Camera 2
+Take m4-lost-21. Feed mode `sway`. The hit came 7.581 s after the feed start.
+270 pictures in 4.483 s (60.0 in a second). Gaps of more than 25 ms: 0. 1-minute load average 7.08 before and 7.07 after.
+From 12 pictures before the hit picture to 50 pictures after it: 8 pictures show no new tick and 8 pictures show 2 new ticks. As pictures after the hit picture, no new tick: [1, 9, 14, 19, 25, 28, 34, 46]; 2 new ticks: [2, 10, 15, 20, 26, 29, 35, 47].
+The page received 384 frames for 384 ticks; 331 frames had a new tick, 53 frames had 2 ticks, 0 had more. No value was not finite.
+The launch call went out at picture 76. The ball is at the face in picture 99 (tick 0, 1.650 s). The hit came 24 ticks after the launch.
+The feed stopped at picture 76, 380 ms before the hit.
+Frame values: 1 reaction. neck 20.52 (tick 4), head 18.12 (tick 4), chest 1.5 (tick 5), spine 0.73 (tick 6), upper arms 1.95 (tick 10), lower arms 0.67 (tick 4), hands 0.36 (tick 4) degrees.
+Largest change of an offset in one tick: 5.58 degrees (neck, tick 2, a frame of 2 tick(s)). From tick 30: 0.22 degrees (leftUpperArm, tick 31).
+Each offset was below 1 degree from tick 30. The last offset was at tick 41: length 42 ticks (0.7 s). A frame has the tick after the last offset: yes. Ticks in the frames of the reaction: [1, 2].
+Tracked turn rates from 1.0 s to 0.5 s before the hit (mean, largest; degrees in a second): {"spine": [16.1, 20.6], "head": [29.4, 43.6], "leftUpperArm": [21.4, 42.3]}
+Weight of the tracked bones: 1 until tick 7, below 1 from tick 8 to tick 23, no tracked bone from tick 24.
+Place of the ball: [0.07, 1.54, 0.23] at tick 0, [0.07, 1.3, 0.52] at tick 10, [0.07, 0.79, 0.8] at tick 20.
+Probe before and after: ready, 1 prop, 17 character bodies, resets 0 and 0. Graph errors: []. Source status before: receiving, invalid packets 0; after: stale, invalid packets 0.
+head-hit-tracked-lost.mp4                            4.5 s
+head-hit-tracked-lost-half-speed.mp4                 9.0 s
+head-hit-tracked-lost-1-before.jpg                   picture 93, tick -6, 1.550 s
+head-hit-tracked-lost-2-contact.jpg                  picture 99, tick 0, 1.650 s
+head-hit-tracked-lost-3-largest.jpg                  picture 103, tick 4, 1.717 s
+head-hit-tracked-lost-4-weight-change.jpg            picture 114, tick 15, 1.900 s
+head-hit-tracked-lost-5-fade.jpg                     picture 135, tick 36, 2.250 s
+head-hit-tracked-lost-6-after.jpg                    picture 147, tick 48, 2.450 s
+zoom-tracked-lost.jpg                                pictures 97 to 108, ticks [-2, -1, 0, 0, 2, 3, 4, 5, 6, 7, 8, 8], the part 720 x 720 at [300, 0], 6 in a row
+sheet-tracked-lost.jpg                               pictures 97 to 143 (pictures [97, 99, 101, 103, 105, 107, 109, 111, 114, 115, 117, 119, 121, 123, 125, 128, 129, 131, 134, 135, 137, 139, 141, 143]), ticks [-2, 0, 2, 4, 6, 8, 10, 12, 15, 16, 18, 20, 22, 24, 26, 29, 30, 32, 35, 36, 38, 40, 42, 44], the part 800 x 720 at [280, 0], 6 in a row
+
+## Case 5: at rest, the idle animation of the application. No tracking source. Camera 1
+Take m4-idle-24. The avatar entity had an `animation` object (the take came after the motion takes).
+270 pictures in 4.483 s (60.0 in a second). Gaps of more than 25 ms: 0. 1-minute load average 7.81 before and 7.91 after.
+From 12 pictures before the hit picture to 50 pictures after it: 11 pictures show no new tick and 11 pictures show 2 new ticks. As pictures after the hit picture, no new tick: [-12, -9, 2, 9, 12, 15, 24, 28, 30, 36, 48]; 2 new ticks: [-11, -8, 3, 10, 13, 16, 25, 29, 31, 37, 50].
+The page received 384 frames for 384 ticks; 329 frames had a new tick, 55 frames had 2 ticks, 0 had more. No value was not finite.
+The launch call went out at picture 76. The ball is at the face in picture 101 (tick 0, 1.683 s). The hit came 25 ticks after the launch.
+Frame values: 1 reaction. neck 21.04 (tick 4), head 18.9 (tick 4), chest 1.89 (tick 5), spine 0.93 (tick 6), upper arms 0.47 (tick 6), lower arms 0.68 (tick 4), hands 0.18 (tick 4) degrees.
+Largest change of an offset in one tick: 5.98 degrees (neck, tick 3, a frame of 2 tick(s)). From tick 30: 0.03 degrees (neck, tick 31).
+Each offset was below 1 degree from tick 20. The last offset was at tick 40: length 41 ticks (0.68 s). A frame has the tick after the last offset: yes. Ticks in the frames of the reaction: [1, 2].
+Place of the ball: [0.0, 1.55, 0.18] at tick 0, [-0.0, 1.3, 0.46] at tick 10, [-0.01, 0.78, 0.74] at tick 20.
+Probe before and after: ready, 1 prop, 17 character bodies, resets 0 and 0. Graph errors: [].
+head-hit-idle.mp4                                    4.5 s
+head-hit-idle-half-speed.mp4                         9.0 s
+head-hit-idle-1-before.jpg                           picture 95, tick -6, 1.583 s
+head-hit-idle-2-contact.jpg                          picture 101, tick 0, 1.683 s
+head-hit-idle-3-head-back.jpg                        picture 105, tick 4, 1.750 s
+head-hit-idle-4-after.jpg                            picture 150, tick 48, 2.500 s
+zoom-idle.jpg                                        pictures 99 to 110, ticks [-2, -1, 0, 1, 1, 3, 4, 5, 6, 7, 8, 8], the part 650 x 528 at [300, 0], 6 in a row
+sheet-idle.jpg                                       pictures 72 to 140 (pictures [72, 75, 78, 80, 83, 86, 90, 93, 95, 98, 101, 104, 107, 111, 114, 117, 119, 122, 126, 128, 132, 134, 138, 140]), ticks [-29, -26, -23, -21, -18, -15, -11, -8, -6, -3, 0, 3, 6, 10, 13, 16, 18, 21, 25, 27, 31, 33, 37, 39], the part 1280 x 720 at [0, 0], 6 in a row
+
+## Case 6: the pose preset `controller` comes in over 2 s. No tracking source. Camera 1
+Take m4-motion-14. The avatar entity had an `animation` object (the take came after the motion takes).
+269 pictures in 4.483 s (59.8 in a second). Gaps of more than 25 ms: 1 (before pictures 181 (33.3 ms)). 1-minute load average 8.98 before and 9.14 after.
+From 12 pictures before the hit picture to 50 pictures after it: 7 pictures show no new tick and 6 pictures show 2 new ticks. As pictures after the hit picture, no new tick: [-7, 2, 14, 22, 29, 32, 50]; 2 new ticks: [-6, 3, 15, 23, 31, 33].
+The page received 381 frames for 382 ticks; 341 frames had a new tick, 41 frames had 2 ticks, 0 had more. No value was not finite.
+The launch call went out at picture 76. The ball is at the face in picture 102 (tick 0, 1.700 s). The hit came 25 ticks after the launch.
+The pose patch went out at picture 34 and returned at picture 81.
+Frame values: 1 reaction. neck 21.11 (tick 4), head 18.96 (tick 4), chest 1.89 (tick 5), spine 0.92 (tick 6), upper arms 1.01 (tick 5), lower arms 0.9 (tick 4), hands 0.48 (tick 4) degrees.
+Largest change of an offset in one tick: 6.0 degrees (neck, tick 3, a frame of 2 tick(s)). From tick 30: 0.15 degrees (rightUpperArm, tick 31).
+Each offset was below 1 degree from tick 20. The last offset was at tick 40: length 41 ticks (0.68 s). A frame has the tick after the last offset: yes. Ticks in the frames of the reaction: [1, 2].
+Place of the ball: [0, 1.55, 0.18] at tick 0, [0, 1.3, 0.46] at tick 10, [0, 0.78, 0.74] at tick 20.
+Probe before and after: ready, 1 prop, 17 character bodies, resets 0 and 0. Graph errors: [].
+head-hit-motion.mp4                                  4.5 s
+head-hit-motion-half-speed.mp4                       9.0 s
+head-hit-motion-1-before.jpg                         picture 96, tick -6, 1.600 s
+head-hit-motion-2-contact.jpg                        picture 102, tick 0, 1.700 s
+head-hit-motion-3-head-back.jpg                      picture 106, tick 4, 1.767 s
+head-hit-motion-4-after.jpg                          picture 150, tick 48, 2.500 s
+zoom-motion.jpg                                      pictures 100 to 111, ticks [-2, -1, 0, 1, 1, 3, 4, 5, 6, 7, 8, 9], the part 650 x 528 at [300, 0], 6 in a row
+sheet-motion.jpg                                     pictures 72 to 141 (pictures [72, 75, 78, 81, 85, 87, 90, 93, 96, 99, 102, 105, 108, 111, 114, 117, 120, 123, 126, 129, 133, 135, 138, 141]), ticks [-30, -27, -24, -21, -17, -15, -12, -9, -6, -3, 0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 31, 33, 36, 39], the part 1280 x 720 at [0, 0], 6 in a row
+
+## The offsets of each tick (degrees). The largest bone of a group. From the frames of the recording
+The column "shoulder" is the angle of the left shoulder in the frame (positive is down). The column "weight" is the weight of the tracked bones.
+
+Case 1: sway (take m4-sway-34)
+tick | neck  | head  | chest | spine | upper arms | lower arms | hands
+  -2 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  -1 | no frame with this tick
+   0 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+   1 |  5.16 |  5.13 |  0.12 |  0.04 |       0.04 |       0.10 |  0.05
+   2 | 11.43 | 11.16 |  0.48 |  0.17 |       0.15 |       0.35 |  0.18
+   3 | 16.90 | 16.03 |  0.98 |  0.39 |       0.31 |       0.63 |  0.34
+   4 | 20.73 | 18.91 |  1.45 |  0.63 |       0.46 |       0.81 |  0.44
+   5 | 19.42 | 16.98 |  1.69 |  0.79 |       0.53 |       0.82 |  0.45
+   6 | 16.81 | 14.33 |  1.66 |  0.80 |       0.52 |       0.74 |  0.41
+   7 | 14.06 | 11.90 |  1.42 |  0.68 |       0.44 |       0.62 |  0.35
+   8 | 11.51 |  9.78 |  1.11 |  0.53 |       0.33 |       0.48 |  0.27
+   9 |  9.31 |  7.97 |  0.82 |  0.38 |       0.24 |       0.34 |  0.19
+  10 |  7.50 |  6.46 |  0.60 |  0.28 |       0.18 |       0.24 |  0.13
+  11 | no frame with this tick
+  12 |  4.88 |  4.23 |  0.34 |  0.15 |       0.12 |       0.12 |  0.07
+  13 |  3.95 |  3.41 |  0.27 |  0.11 |       0.12 |       0.10 |  0.05
+  14 | no frame with this tick
+  15 |  2.60 |  2.24 |  0.17 |  0.06 |       0.09 |       0.06 |  0.03
+  16 |  2.11 |  1.82 |  0.14 |  0.05 |       0.09 |       0.05 |  0.02
+  17 | no frame with this tick
+  18 |  1.39 |  1.19 |  0.09 |  0.03 |       0.08 |       0.03 |  0.02
+  19 |  1.13 |  0.86 |  0.08 |  0.08 |       0.17 |       0.03 |  0.01
+  20 | no frame with this tick
+  21 |  0.75 |  0.65 |  0.05 |  0.03 |       0.07 |       0.02 |  0.01
+  22 |  0.61 |  0.53 |  0.04 |  0.03 |       0.08 |       0.02 |  0.01
+  23 |  0.50 |  0.43 |  0.04 |  0.03 |       0.08 |       0.01 |  0.01
+  24 |  0.41 |  0.35 |  0.03 |  0.04 |       0.08 |       0.01 |  0.01
+  25 |  0.34 |  0.28 |  0.03 |  0.04 |       0.09 |       0.01 |  0.01
+  26 |  0.28 |  0.23 |  0.02 |  0.04 |       0.09 |       0.01 |  0.01
+  27 |  0.23 |  0.18 |  0.02 |  0.05 |       0.09 |       0.01 |  0.01
+  28 |  0.19 |  0.14 |  0.02 |  0.05 |       0.09 |       0.01 |  0.01
+  29 |  0.16 |  0.11 |  0.01 |  0.04 |       0.09 |       0.01 |  0.01
+  30 |  0.12 |  0.09 |  0.01 |  0.04 |       0.08 |       0.01 |  0.01
+  31 |  0.09 |  0.07 |  0.01 |  0.04 |       0.08 |       0.01 |  0.01
+  32 |  0.07 |  0.06 |  0.01 |  0.04 |       0.07 |       0.00 |  0.01
+  33 |  0.05 |  0.05 |  0.01 |  0.03 |       0.06 |       0.00 |  0.01
+  34 | no frame with this tick
+  35 |  0.03 |  0.02 |  0.00 |  0.02 |       0.04 |       0.00 |  0.00
+  36 |  0.02 |  0.02 |  0.00 |  0.02 |       0.03 |       0.00 |  0.00
+  37 |  0.02 |  0.02 |  0.00 |  0.02 |       0.03 |       0.00 |  0.00
+  38 |  0.01 |  0.02 |  0.00 |  0.01 |       0.02 |       0.00 |  0.00
+  39 |  0.01 |  0.01 |  0.00 |  0.01 |       0.02 |       0.00 |  0.00
+  40 |  0.00 |  0.01 |  0.00 |  0.00 |       0.01 |       0.00 |  0.00
+  41 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  42 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+
+Case 2: shoulders-up (take m4-up-15)
+tick | neck  | head  | chest | spine | upper arms | lower arms | hands | shoulder
+  -2 | no frame with this tick
+  -1 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |    19.25
+   0 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |    19.48
+   1 |  5.07 |  4.92 |  0.12 |  0.04 |       0.09 |       0.09 |  0.04 |    19.51
+   2 | 11.33 | 10.84 |  0.48 |  0.18 |       0.24 |       0.26 |  0.14 |    19.30
+   3 | 16.91 | 15.79 |  0.99 |  0.41 |       0.42 |       0.45 |  0.24 |    18.88
+   4 | 20.85 | 18.81 |  1.45 |  0.65 |       0.63 |       0.52 |  0.27 |    18.20
+   5 | 19.56 | 16.93 |  1.68 |  0.82 |       0.77 |       0.47 |  0.24 |    17.27
+   6 | 16.91 | 14.26 |  1.63 |  0.82 |       0.81 |       0.41 |  0.23 |    16.18
+   7 | 14.05 | 11.75 |  1.35 |  0.69 |       0.79 |       0.37 |  0.23 |    14.87
+   8 | 11.38 |  9.55 |  0.99 |  0.52 |       0.78 |       0.34 |  0.25 |    13.33
+   9 |  9.09 |  7.68 |  0.67 |  0.36 |       0.74 |       0.32 |  0.29 |    11.66
+  10 |  7.19 |  6.12 |  0.41 |  0.23 |       0.73 |       0.34 |  0.35 |     9.77
+  11 | no frame with this tick
+  12 |  4.54 |  3.90 |  0.15 |  0.10 |       0.61 |       0.36 |  0.45 |     5.83
+  13 | no frame with this tick
+  14 |  2.88 |  2.49 |  0.04 |  0.04 |       0.40 |       0.34 |  0.49 |     2.00
+  15 |  2.21 |  1.93 |  0.04 |  0.01 |       0.44 |       0.37 |  0.53 |    -0.17
+  16 | no frame with this tick
+  17 |  1.57 |  1.35 |  0.05 |  0.03 |       0.26 |       0.14 |  0.40 |    -2.42
+  18 |  1.00 |  0.90 |  0.11 |  0.04 |       0.25 |       0.32 |  0.49 |    -4.64
+  19 |  0.75 |  0.70 |  0.13 |  0.05 |       0.35 |       0.36 |  0.53 |    -6.80
+  20 |  0.58 |  0.55 |  0.13 |  0.05 |       0.30 |       0.35 |  0.55 |    -8.85
+  21 |  0.46 |  0.44 |  0.11 |  0.05 |       0.15 |       0.30 |  0.53 |   -10.68
+  22 |  0.36 |  0.35 |  0.10 |  0.04 |       0.04 |       0.26 |  0.51 |   -12.39
+  23 |  0.29 |  0.28 |  0.08 |  0.03 |       0.14 |       0.21 |  0.47 |   -13.91
+  24 |  0.21 |  0.21 |  0.07 |  0.03 |       0.20 |       0.19 |  0.43 |   -15.37
+  25 |  0.18 |  0.18 |  0.06 |  0.03 |       0.28 |       0.14 |  0.39 |   -16.64
+  26 |  0.16 |  0.15 |  0.03 |  0.02 |       0.38 |       0.09 |  0.33 |   -17.69
+  27 |  0.16 |  0.14 |  0.01 |  0.01 |       0.48 |       0.09 |  0.27 |   -18.50
+  28 | no frame with this tick
+  29 |  0.14 |  0.11 |  0.03 |  0.01 |       0.55 |       0.13 |  0.14 |   -19.41
+  30 |  0.15 |  0.11 |  0.05 |  0.02 |       0.57 |       0.15 |  0.08 |   -19.52
+  31 | no frame with this tick
+  32 |  0.12 |  0.08 |  0.06 |  0.03 |       0.48 |       0.15 |  0.03 |   -19.08
+  33 |  0.13 |  0.09 |  0.07 |  0.03 |       0.46 |       0.16 |  0.05 |   -18.53
+  34 | no frame with this tick
+  35 |  0.06 |  0.04 |  0.03 |  0.01 |       0.22 |       0.07 |  0.02 |   -17.70
+  36 |  0.08 |  0.06 |  0.05 |  0.02 |       0.24 |       0.09 |  0.04 |   -16.66
+  37 |  0.07 |  0.05 |  0.04 |  0.02 |       0.21 |       0.08 |  0.03 |   -15.39
+  38 |  0.05 |  0.03 |  0.03 |  0.01 |       0.14 |       0.05 |  0.02 |   -13.98
+  39 |  0.03 |  0.02 |  0.01 |  0.01 |       0.07 |       0.03 |  0.01 |   -12.33
+  40 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |   -10.51
+  41 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |    -8.77
+
+Case 3: shoulders-down (take m4-down-11)
+tick | neck  | head  | chest | spine | upper arms | lower arms | hands | shoulder
+  -2 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |   -18.85
+  -1 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |   -19.29
+   0 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |   -19.50
+   1 |  5.10 |  4.93 |  0.15 |  0.05 |       0.11 |       0.15 |  0.08 |   -19.47
+   2 | 11.43 | 10.91 |  0.55 |  0.22 |       0.30 |       0.50 |  0.27 |   -19.18
+   3 | 17.05 | 15.87 |  1.11 |  0.47 |       0.49 |       0.90 |  0.49 |   -18.66
+   4 | 21.04 | 18.91 |  1.62 |  0.74 |       0.63 |       1.12 |  0.63 |   -17.91
+   5 | 19.84 | 17.09 |  1.89 |  0.93 |       0.70 |       1.10 |  0.63 |   -16.94
+   6 | no frame with this tick
+   7 | 14.52 | 12.07 |  1.64 |  0.83 |       0.67 |       0.86 |  0.52 |   -14.44
+   8 | 11.98 |  9.98 |  1.33 |  0.67 |       0.67 |       0.70 |  0.43 |   -12.94
+   9 |  9.38 |  7.90 |  0.82 |  0.43 |       0.30 |       0.40 |  0.28 |   -12.94
+  10 |  7.88 |  6.64 |  0.77 |  0.40 |       0.47 |       0.37 |  0.24 |   -11.17
+  11 |  6.46 |  5.45 |  0.64 |  0.33 |       0.66 |       0.34 |  0.21 |    -9.27
+  12 | no frame with this tick
+  13 |  4.34 |  3.66 |  0.45 |  0.24 |       0.68 |       0.25 |  0.27 |    -5.11
+  14 |  3.51 |  2.97 |  0.36 |  0.19 |       0.58 |       0.19 |  0.32 |    -3.07
+  15 |  2.86 |  2.42 |  0.29 |  0.16 |       0.50 |       0.15 |  0.38 |    -1.00
+  16 |  2.35 |  1.99 |  0.25 |  0.13 |       0.47 |       0.14 |  0.44 |     1.17
+  17 |  1.91 |  1.61 |  0.19 |  0.11 |       0.38 |       0.15 |  0.49 |     3.27
+  18 |  1.57 |  1.33 |  0.17 |  0.09 |       0.35 |       0.17 |  0.54 |     5.46
+  19 |  1.26 |  1.08 |  0.12 |  0.07 |       0.27 |       0.21 |  0.59 |     7.57
+  20 | no frame with this tick
+  21 |  0.79 |  0.70 |  0.05 |  0.04 |       0.06 |       0.30 |  0.65 |    11.38
+  22 |  0.57 |  0.52 |  0.01 |  0.01 |       0.12 |       0.34 |  0.66 |    13.02
+  23 | no frame with this tick
+  24 |  0.30 |  0.31 |  0.06 |  0.02 |       0.31 |       0.38 |  0.62 |    15.73
+  25 |  0.19 |  0.22 |  0.09 |  0.03 |       0.38 |       0.38 |  0.58 |    16.88
+  26 |  0.10 |  0.14 |  0.11 |  0.04 |       0.45 |       0.38 |  0.54 |    17.82
+  27 | no frame with this tick
+  28 |  0.01 |  0.06 |  0.12 |  0.05 |       0.53 |       0.35 |  0.44 |    19.15
+  29 |  0.17 |  0.06 |  0.19 |  0.08 |       0.76 |       0.41 |  0.42 |    19.15
+  30 | no frame with this tick
+  31 |  0.07 |  0.01 |  0.10 |  0.04 |       0.48 |       0.25 |  0.25 |    19.50
+  32 |  0.12 |  0.05 |  0.11 |  0.05 |       0.48 |       0.23 |  0.21 |    19.30
+  33 |  0.13 |  0.07 |  0.11 |  0.05 |       0.47 |       0.21 |  0.17 |    18.86
+  34 |  0.14 |  0.07 |  0.10 |  0.05 |       0.44 |       0.19 |  0.15 |    18.17
+  35 |  0.13 |  0.07 |  0.09 |  0.04 |       0.40 |       0.17 |  0.13 |    17.25
+  36 | no frame with this tick
+  37 |  0.09 |  0.05 |  0.06 |  0.03 |       0.26 |       0.11 |  0.09 |    14.83
+  38 |  0.08 |  0.05 |  0.05 |  0.02 |       0.21 |       0.09 |  0.08 |    13.28
+  39 | no frame with this tick
+  40 |  0.03 |  0.02 |  0.02 |  0.01 |       0.06 |       0.03 |  0.03 |     9.72
+  41 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |     7.72
+  42 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |     7.72
+
+Case 4: lost (take m4-lost-21)
+tick | neck  | head  | chest | spine | upper arms | lower arms | hands | weight
+  -2 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 | 1.000
+  -1 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 | 1.000
+   0 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 | 1.000
+   1 | no frame with this tick
+   2 | 11.15 | 10.55 |  0.41 |  0.15 |       0.10 |       0.30 |  0.16 | 1.000
+   3 | 16.59 | 15.25 |  0.85 |  0.35 |       0.21 |       0.54 |  0.29 | 1.000
+   4 | 20.52 | 18.12 |  1.28 |  0.58 |       0.32 |       0.67 |  0.36 | 1.000
+   5 | 19.28 | 16.27 |  1.50 |  0.73 |       0.39 |       0.64 |  0.35 | 1.000
+   6 | 16.72 | 13.73 |  1.47 |  0.73 |       0.39 |       0.57 |  0.31 | 1.000
+   7 | 14.00 | 11.43 |  1.25 |  0.62 |       0.34 |       0.47 |  0.26 | 1.000
+   8 | 11.50 |  9.45 |  0.96 |  0.48 |       0.27 |       0.35 |  0.19 | 0.999
+   9 | no frame with this tick
+  10 |  7.72 |  6.57 |  0.59 |  0.26 |       1.95 |       0.25 |  0.18 | 0.867
+  11 |  6.23 |  5.34 |  0.44 |  0.21 |       1.80 |       0.18 |  0.15 | 0.803
+  12 |  5.03 |  4.36 |  0.33 |  0.18 |       1.75 |       0.15 |  0.15 | 0.731
+  13 |  4.03 |  3.49 |  0.23 |  0.13 |       1.36 |       0.10 |  0.14 | 0.667
+  14 | no frame with this tick
+  15 |  2.58 |  2.26 |  0.11 |  0.08 |       0.98 |       0.05 |  0.14 | 0.531
+  16 |  2.00 |  1.77 |  0.04 |  0.06 |       0.73 |       0.02 |  0.11 | 0.467
+  17 |  1.57 |  1.41 |  0.04 |  0.05 |       0.67 |       0.03 |  0.10 | 0.399
+  18 |  1.23 |  1.12 |  0.06 |  0.05 |       0.59 |       0.04 |  0.10 | 0.331
+  19 | no frame with this tick
+  20 |  0.77 |  0.72 |  0.08 |  0.04 |       0.34 |       0.06 |  0.10 | 0.203
+  21 |  0.62 |  0.61 |  0.09 |  0.06 |       0.57 |       0.06 |  0.10 | 0.127
+  22 |  0.52 |  0.48 |  0.09 |  0.03 |       0.26 |       0.06 |  0.09 | 0.067
+  23 |  0.45 |  0.42 |  0.09 |  0.03 |       0.24 |       0.07 |  0.10 | 0.003
+  24 |  0.42 |  0.40 |  0.08 |  0.15 |       1.40 |       0.06 |  0.08 | none
+  25 | no frame with this tick
+  26 |  0.31 |  0.39 |  0.06 |  0.19 |       1.72 |       0.05 |  0.06 | none
+  27 |  0.25 |  0.33 |  0.05 |  0.16 |       1.51 |       0.04 |  0.05 | none
+  28 | no frame with this tick
+  29 |  0.17 |  0.23 |  0.03 |  0.11 |       1.05 |       0.03 |  0.03 | none
+  30 |  0.13 |  0.19 |  0.03 |  0.09 |       0.86 |       0.02 |  0.03 | none
+  31 |  0.10 |  0.14 |  0.02 |  0.07 |       0.64 |       0.02 |  0.02 | none
+  32 |  0.07 |  0.10 |  0.01 |  0.05 |       0.47 |       0.01 |  0.02 | none
+  33 |  0.05 |  0.08 |  0.01 |  0.04 |       0.35 |       0.01 |  0.01 | none
+  34 | no frame with this tick
+  35 |  0.03 |  0.04 |  0.01 |  0.02 |       0.18 |       0.00 |  0.01 | none
+  36 |  0.02 |  0.03 |  0.00 |  0.01 |       0.12 |       0.00 |  0.00 | none
+  37 |  0.01 |  0.02 |  0.00 |  0.01 |       0.08 |       0.00 |  0.00 | none
+  38 |  0.01 |  0.01 |  0.00 |  0.01 |       0.05 |       0.00 |  0.00 | none
+  39 |  0.01 |  0.01 |  0.00 |  0.00 |       0.03 |       0.00 |  0.00 | none
+  40 |  0.00 |  0.00 |  0.00 |  0.00 |       0.02 |       0.00 |  0.00 | none
+  41 |  0.00 |  0.00 |  0.00 |  0.00 |       0.01 |       0.00 |  0.00 | none
+  42 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 | none
+  43 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 | none
+
+Case 5: idle (take m4-idle-24)
+tick | neck  | head  | chest | spine | upper arms | lower arms | hands
+  -2 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  -1 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+   0 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+   1 |  5.09 |  4.93 |  0.14 |  0.05 |       0.03 |       0.11 |  0.04
+   2 | no frame with this tick
+   3 | 17.05 | 15.88 |  1.12 |  0.47 |       0.22 |       0.59 |  0.18
+   4 | 21.04 | 18.90 |  1.63 |  0.74 |       0.36 |       0.68 |  0.18
+   5 | 19.78 | 17.04 |  1.89 |  0.92 |       0.46 |       0.63 |  0.15
+   6 | 17.16 | 14.39 |  1.85 |  0.93 |       0.47 |       0.55 |  0.13
+   7 | 14.36 | 11.93 |  1.59 |  0.81 |       0.41 |       0.46 |  0.10
+   8 | 11.75 |  9.79 |  1.24 |  0.63 |       0.33 |       0.34 |  0.07
+   9 | no frame with this tick
+  10 |  7.63 |  6.43 |  0.66 |  0.35 |       0.18 |       0.16 |  0.03
+  11 |  6.13 |  5.19 |  0.49 |  0.26 |       0.14 |       0.10 |  0.02
+  12 | no frame with this tick
+  13 |  3.99 |  3.39 |  0.29 |  0.16 |       0.09 |       0.05 |  0.01
+  14 |  3.23 |  2.74 |  0.22 |  0.12 |       0.07 |       0.04 |  0.01
+  15 | no frame with this tick
+  16 |  2.11 |  1.79 |  0.14 |  0.08 |       0.04 |       0.02 |  0.01
+  17 |  1.70 |  1.45 |  0.11 |  0.06 |       0.03 |       0.01 |  0.01
+  18 |  1.38 |  1.17 |  0.09 |  0.05 |       0.03 |       0.01 |  0.01
+  19 |  1.12 |  0.95 |  0.07 |  0.04 |       0.02 |       0.01 |  0.00
+  20 |  0.90 |  0.77 |  0.05 |  0.03 |       0.02 |       0.01 |  0.00
+  21 |  0.73 |  0.62 |  0.04 |  0.03 |       0.01 |       0.00 |  0.00
+  22 |  0.59 |  0.50 |  0.03 |  0.02 |       0.01 |       0.00 |  0.00
+  23 |  0.48 |  0.41 |  0.03 |  0.02 |       0.01 |       0.00 |  0.00
+  24 | no frame with this tick
+  25 |  0.32 |  0.27 |  0.02 |  0.01 |       0.01 |       0.00 |  0.00
+  26 |  0.26 |  0.22 |  0.01 |  0.01 |       0.00 |       0.00 |  0.00
+  27 |  0.21 |  0.18 |  0.01 |  0.01 |       0.00 |       0.00 |  0.00
+  28 | no frame with this tick
+  29 |  0.14 |  0.12 |  0.01 |  0.00 |       0.00 |       0.00 |  0.00
+  30 | no frame with this tick
+  31 |  0.07 |  0.06 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  32 |  0.05 |  0.05 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  33 |  0.04 |  0.03 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  34 |  0.03 |  0.02 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  35 |  0.02 |  0.02 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  36 | no frame with this tick
+  37 |  0.01 |  0.01 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  38 |  0.01 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  39 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  40 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  41 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  42 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+
+Case 6: motion (take m4-motion-14)
+tick | neck  | head  | chest | spine | upper arms | lower arms | hands
+  -2 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  -1 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+   0 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+   1 |  5.09 |  4.93 |  0.14 |  0.05 |       0.13 |       0.09 |  0.07
+   2 | no frame with this tick
+   3 | 17.09 | 15.91 |  1.12 |  0.47 |       0.75 |       0.73 |  0.39
+   4 | 21.11 | 18.96 |  1.64 |  0.74 |       0.98 |       0.90 |  0.48
+   5 | 19.85 | 17.10 |  1.89 |  0.91 |       1.01 |       0.85 |  0.45
+   6 | 17.22 | 14.45 |  1.84 |  0.92 |       0.94 |       0.72 |  0.39
+   7 | 14.41 | 11.98 |  1.57 |  0.79 |       0.78 |       0.60 |  0.30
+   8 | 11.79 |  9.83 |  1.23 |  0.62 |       0.60 |       0.43 |  0.22
+   9 |  9.52 |  7.99 |  0.90 |  0.46 |       0.43 |       0.29 |  0.14
+  10 |  7.65 |  6.46 |  0.65 |  0.34 |       0.30 |       0.16 |  0.09
+  11 |  6.15 |  5.21 |  0.48 |  0.25 |       0.21 |       0.11 |  0.06
+  12 |  4.95 |  4.21 |  0.36 |  0.19 |       0.15 |       0.07 |  0.05
+  13 |  4.00 |  3.41 |  0.28 |  0.15 |       0.12 |       0.05 |  0.06
+  14 | no frame with this tick
+  15 |  2.62 |  2.23 |  0.17 |  0.09 |       0.07 |       0.04 |  0.07
+  16 |  2.11 |  1.80 |  0.13 |  0.07 |       0.06 |       0.08 |  0.07
+  17 |  1.71 |  1.46 |  0.10 |  0.06 |       0.05 |       0.08 |  0.07
+  18 |  1.38 |  1.18 |  0.08 |  0.05 |       0.05 |       0.07 |  0.08
+  19 |  1.12 |  0.96 |  0.07 |  0.04 |       0.05 |       0.07 |  0.09
+  20 |  0.91 |  0.77 |  0.05 |  0.03 |       0.04 |       0.08 |  0.08
+  21 |  0.74 |  0.63 |  0.04 |  0.02 |       0.04 |       0.08 |  0.09
+  22 | no frame with this tick
+  23 |  0.48 |  0.41 |  0.03 |  0.01 |       0.03 |       0.09 |  0.09
+  24 |  0.39 |  0.34 |  0.02 |  0.01 |       0.04 |       0.09 |  0.09
+  25 |  0.32 |  0.27 |  0.02 |  0.01 |       0.03 |       0.11 |  0.09
+  26 |  0.26 |  0.22 |  0.01 |  0.01 |       0.04 |       0.09 |  0.09
+  27 |  0.21 |  0.18 |  0.01 |  0.01 |       0.04 |       0.09 |  0.10
+  28 |  0.17 |  0.15 |  0.01 |  0.00 |       0.03 |       0.11 |  0.09
+  29 |  0.14 |  0.12 |  0.01 |  0.00 |       0.17 |       0.27 |  0.04
+  30 | no frame with this tick
+  31 |  0.08 |  0.07 |  0.00 |  0.00 |       0.13 |       0.03 |  0.11
+  32 | no frame with this tick
+  33 |  0.04 |  0.04 |  0.00 |  0.00 |       0.02 |       0.07 |  0.06
+  34 |  0.03 |  0.03 |  0.00 |  0.00 |       0.02 |       0.06 |  0.06
+  35 |  0.02 |  0.02 |  0.00 |  0.00 |       0.02 |       0.05 |  0.05
+  36 |  0.01 |  0.01 |  0.00 |  0.00 |       0.01 |       0.04 |  0.04
+  37 |  0.01 |  0.01 |  0.00 |  0.00 |       0.01 |       0.04 |  0.03
+  38 |  0.01 |  0.01 |  0.00 |  0.00 |       0.01 |       0.02 |  0.02
+  39 |  0.00 |  0.00 |  0.00 |  0.00 |       0.01 |       0.02 |  0.01
+  40 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.01 |  0.01
+  41 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  42 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00

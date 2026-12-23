@@ -1,5 +1,8 @@
 # The videos and the pictures of the tracked cases of slice 5 (2026-12-23)
 
+Note, added with media-run-4.txt: this record is of the first code, before the anchor rule of V4. The files of case 2 (shoulders up) now have `-first-code` before the extension,
+for example head-hit-tracked-shoulders-up-first-code.mp4. Each other file name of this record now holds the recording of media-run-4.txt. The first-code files of those names are in the Git history.
+
 Renderer: the output renderer page in headless Chrome 159.0.8154.113, backend webgpu, quality profile production_v1. It is not OBS.
 Page size 1920 x 1080. The screencast of the browser gives each picture that the page shows, as JPEG (quality 90) of 1280 x 720.
 A screencast picture has no alpha, so the page has a gray background (128, 128, 128) for the time of the recording.
