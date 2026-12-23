@@ -152,3 +152,125 @@ No fix was made. Each finding has the steps.
 - The data folder `%LOCALAPPDATA%\com.oshi-connect.opensekai.physicsqa\`. Its asset library has the copy of the Catboy model that the import made (22,771,036 bytes) and the copy of the GLB.
 - The two saved shows in `%USERPROFILE%\source\physics-qa\`. They do not contain a model.
 - The helper scripts and the records of this run in the `physics` folder of the VM Agent folder. The tar file and the Catboy file were deleted from the Agent folder.
+
+## Second pass
+
+This section records a second run in the same VM on 2026-12-23. The first pass could not run a launch, because its commit refused each run that has a launch. The commit of this pass has the launch in the stage. This pass has three parts: the flight of a launched prop (R19 checks 4 to 7 on Windows), the Reaction field (the result is in `../slice-5/ui-check-windows.md`), and a measurement of finding 2.
+
+### Facts of the second pass
+
+| Item | Value |
+| --- | --- |
+| Commit | `ce69fabe6b15015278084de2ace9abdd5617cb66` |
+| Machine, app, app identifier | The same as in the first pass |
+| Renderer backend | `webgl2` (preview, from `appStatus`) |
+| Quality profile | `preview_v1` |
+| Character | Catboy ARKit VRM from the asset library of the first pass (asset `avatar_7b7c…4373`), at the origin, in its rest pose, without tracking |
+| Frontend | Built on the Mac from this commit. The page in the VM loaded `assets/index-Bbw0lv3-.js`, which is the script name of that build. |
+| Sources in the VM | All items of the tree but `target` were removed. Then the tar file of this commit was extracted into the tree. `tar` gave exit code 1 for 7 entries below `.claude/skills` (links). The build does not use them. |
+| Build | The command and the variables of the first pass. 45.14 s (`cargo` reported "Finished" in 45.14 s; the Rust sources did not change). |
+| Stage | `physicsProbe`: engine `ready`, `loadMs` 403, `error` null. At the end of the pass: `resets` 0, `stageMs` maximum 0.4 ms and mean 0.19 ms with 16 props and 17 character bodies (app timing). The error output of the app was empty. |
+| Output | `output_main` had no OBS source. OBS was not used. OBS timing: not measured. |
+| Usual data folder | `%LOCALAPPDATA%\com.oshi-connect.opensekai\` had 371 files and its newest file had the time 05:45:42 UTC before the start, after the start, after the last step, and after the stop of the app. |
+
+The steps were driven as in the first pass (**P**, **K**, **O**, **R**, frame tap). One more method was used in check 3: **W**, a window size set with the Win32 function `MoveWindow` from PowerShell. No DOM event was sent to the page.
+
+### Results of the second pass
+
+| # | Check | Result |
+| --- | --- | --- |
+| 1 | Launch Prop: flight to Head | Passed |
+| 1 | Launch Prop: flight to Hips | Passed (2 runs) |
+| 1 | Launch Prop: error for a prop with Body Fixed, and with Body Off | Passed, with finding 5 again |
+| 1 | Pictures of the ball in flight | Not run. The Blueprints panel replaces the Scene view, thus the Run control and the scene do not show together. The frame tap gave the path. |
+| 2 | Reaction field (slice 5 R20) | Passed. See `../slice-5/ui-check-windows.md`. |
+| 3 | Finding 2: where the limit alert is cut, and the light budget alert | Measured. See findings 6 and 7. |
+
+Not run in this pass: a launch at Chest, a speed that is not 8 m/s, a launch at a character that moves, and all OBS parts.
+
+### Check 1: the flight of a launched prop
+
+Test entities, made with **O**: the character `Catboy`, the prop `QA ball` (a `box` prop with scale 0.2; Dynamic, Sphere, 1 kg, Bounce 0.5, Friction 0.5; at 0, 0.1, 2.5, at rest on the floor in front of the character), and the prop `QA fixed`. `physicsProbe` gave `props` 2 and `characterBodies` 17 before the first run.
+
+The graph was made in the Blueprints panel, not through the operator socket.
+
+| Step | Driven by | Result |
+| --- | --- | --- |
+| New blueprint | P on "+" | A blueprint came with the nodes On Keystroke Pressed and Toggle Visibility. |
+| Manual Trigger | P on the palette entry | The node came on the canvas. The toolbar got the Run control. |
+| Launch Prop | P (drag from the output of the trigger to the canvas), K ("Launch", Enter) | The node came with a wire from the trigger. Its fields showed Prop `QA ball`, Character `Catboy`, Bone Head, Speed (m/s) 8. Speed was not changed in this pass. |
+| Run, Bone Head | P on Run, frame tap | The ball left the floor and hit the head. No text showed at the side of the "Blueprints" heading. The scene revision did not change. |
+| The ball back at its place | O (one patch to remove the ball, one patch to make it again) | The ball was at rest at 0, 0.1, 2.5. |
+| Bone to Hips | P on the select, K (Down, Down, Enter) | The field showed Hips. |
+| Run, Bone Hips | P on Run, frame tap | The ball hit the hips. No text showed. |
+| Body of the ball to Fixed | P on the select in the Inspector, K (Down, Enter) | 1 revision. In the Blueprints panel, the Prop field of the node showed "Missing". No text showed before the run. |
+| Run | P on Run | The text "Prop is not Dynamic" showed at the side of the "Blueprints" heading. The panel selected the Launch Prop node: the node got the highlight of a selected node, and its fields showed at the right. Before the run, no node was selected. The ball did not move. |
+| Body of the ball to Dynamic | P, K (Up, Enter) | 1 revision. The Prop field showed `QA ball` again. The text "Prop is not Dynamic" was still there (finding 5). |
+| Run, Bone Hips again | P on Run, frame tap | The ball hit the hips at the same tick and place as in the first Hips run. The text went away. |
+| Body of the ball to Off | P, K (Up, Enter) | 1 revision. The prop had no `physics` group. |
+| Run | P on Run | The text "Prop is not Dynamic" showed again, and the Launch Prop node was selected. The Prop field showed "Missing". |
+
+The frame tap gave these values. A tick is 1/60 s. The character is at the origin and looks along +z, thus a smaller z is nearer to the character. The file `windows-launch-flight.txt` has the samples from the launch to 6 ticks after the hit.
+
+| Value | Head | Hips | Hips, second run |
+| --- | --- | --- | --- |
+| Frames in the record, ticks without a frame | 541, 0 | 541, 0 | 958, 3 |
+| Start place | 0, 0.0999, 2.5 | 0, 0.0999, 2.5 | 0, 0.1, 2.5 |
+| Hit: ticks after the launch | 25 | 21 | 21 |
+| Hit: place of the ball centre | 0, 1.5467, 0.184 | 0, 0.9381, 0.2205 | 0, 0.9381, 0.2205 |
+| Mean velocity of the 3 ticks before the hit sample (m/s) | 0, 1.88, -5.73 (speed 6.03) | 0, 1.13, -6.82 (speed 6.92) | 0, 1.13, -6.82 |
+| Mean velocity of the 3 ticks after the hit sample (m/s) | 0, -1.23, 2.83 (speed 3.08) | 0, -0.94, 3.38 (speed 3.51) | 0, -0.94, 3.38 |
+| Largest height | 1.5467 | 0.9397 | 0.9397 |
+| Largest distance from x = 0 | 0 | 0 | 0 |
+| Place at the end of the record | 0, 0.0998, 7.3815 (5.9 s after the launch) | 0, 0.0996, 8.5504 (5.48 s) | 0, 0.0997, 8.8841 (6 s) |
+
+The hit sample is the last sample before the z speed changes its sign. In each run the ball went toward the character, stopped in front of the body, went back along +z, and came to the floor. The Mac record of the same cases (`launch-summary.txt`, `head-8` and `hips-8`) has the same hit ticks (25 and 21), the same hit places (0, 1.5467, 0.184 and 0, 0.9381, 0.2205), and the same largest heights. Thus the launch gives the same path on Windows with `webgl2` as on macOS.
+
+`physicsProbe` showed `reacting` as an empty list in the full pass. This is correct for this commit: the reaction is not connected to the stage.
+
+Pictures: `windows-launch-head-after.jpg` (the graph and the node fields after the Head run; no error text), `windows-launch-fixed-error.jpg` (the text and the selected node after the run with Body Fixed).
+
+### Check 3: the place of the alert (finding 2)
+
+The alert is one paragraph with the role `alert` at the end of the Inspector, after the last section (`apps/desktop/src/components/Inspector.svelte`, line 186). It is not a part of the Physics section. It shows the text "Too many physical props" and the three light budget texts. Thus the two alerts have the same place.
+
+The Properties panel is a column 320 px wide. It scrolls when its content is higher than the column. The Inspector shows its section index (a row 39 px high) only when the sections do not fit in the column. The alert is 18 px high and has a top margin of 12 px. All values below are CSS px. The VM display has a scale of 200 % and a size of 1380 × 742 CSS px. "Page" is the client area of the window.
+
+The 17th prop (`QA seventeen`, Body Off, sections Transform and Physics) gave these results. For each row, an accepted change (Visible off, then on, **P**) removed the old alert first. Then Body was set to Dynamic with **P** and **K**, and **R** gave the positions.
+
+| Window (physical px), set by | Page | Column height | Before the change | After the refused change |
+| --- | --- | --- | --- | --- |
+| 2200 × 1200, W | 1087 × 545 | 507 | The content is 673 px high with the index. The column was at the end of its scroll range. | 8.1 px of the 18 px of the alert were in view. The column bottom cut 9.9 px. |
+| Maximized, P (double-click on the title bar) | 1380 × 652 | 614 | The same | 8.1 px in view. 9.9 px cut. |
+| 2200 × 1486, W | 1087 × 688 | 650 | The content (634 px, calculated) was in view without the index and without a scroll bar. | The content became too high. The index came, a scroll bar came, and the Body select moved 39 px down. The alert was fully out of view: its top was 15.4 px below the column bottom. |
+| 2200 × 1630, W | 1087 × 760 | 722 | The same as the row above | The alert was fully in view, 30 px below the Body select. |
+
+The limits that follow from these heights were calculated, not measured at each exact value:
+
+- Column lower than 634 px (page lower than 672 px): the column scrolls. At the end of the scroll range, the alert shows only its top 8 px. At a different scroll position, the alert is fully out of view.
+- Column from 634 px to 663 px (page from 672 px to 701 px): the alert is fully out of view.
+- Column 664 px or higher (page 702 px or higher): the alert is fully in view.
+
+The two windows 2200 × 1486 and 2200 × 1630 are higher than the work area of this display, and a part of each was above the top of the screen. Thus, on this display, no window that is fully on the screen shows the alert in full.
+
+The light budget alert, at the maximized size: `QA light` is a directional light made with **O**, and the Back Light got shadows with **O**, thus the scene had 2 shadow lights. The Inspector of `QA light` (sections Transform, Light, Affect, Shadow) has a content height of 1170 px. With the column at the end of its scroll range, **P** on the Shadow box gave no revision, and the box stayed clear. The alert "Scene has the maximum of 2 shadow lights" came in the same paragraph. 8.3 px of its 18 px were in view and the column bottom cut 9.8 px. The app header showed `INVALID_INPUT` (finding 1). Thus the light budget alert is cut in the same way. The cut is a property of the alert place of the Inspector, not of the physics fields.
+
+Pictures: `windows-alert-cut-maximized.jpg`, `windows-alert-light-cut.jpg`, `windows-alert-out-of-view.jpg` (page 1087 × 688), `windows-alert-in-view.jpg` (page 1087 × 760). Each picture shows the full page, also the part that was not on the screen.
+
+### Findings of the second pass
+
+No fix was made.
+
+- Finding 1 occurs also for the light budget: the header shows `INVALID_INPUT` after a refused Shadow change.
+- Finding 2 is measured in check 3. It is the same for the light budget alert.
+- Finding 5 occurred again with the text "Prop is not Dynamic". Steps: run the graph with a prop that has Body Fixed. Set Body to Dynamic. Go back to the Blueprints panel. Result: the text is still there until the next run.
+
+6. **A refused change can move the fields and put the alert fully out of view.** Steps: make 16 physical props. Use a window with a page height from 672 px to 701 px (CSS px), so that the Inspector of a prop with Body Off shows no section index. Select a 17th prop and set Body to Dynamic. Result: the section index comes, the Body select moves 39 px down, a scroll bar comes, and the alert is below the bottom edge of the panel. The select shows Off again and no reason is in view. (In this run the title bar was above the top of the screen, thus the header text of finding 1 was also not in view.)
+7. **The alert of one asset shows in the Inspector of a different asset.** Steps: do the steps of finding 1. Then select a light. Result: the text "Too many physical props" is at the end of the Inspector of the light. In the same way, after a refused Shadow change on a light, the selection of a prop showed "Scene has the maximum of 2 shadow lights" at the end of the Inspector of the prop. The text goes away at the next accepted change.
+
+### What stays in the VM after the second pass
+
+- The source tree `%USERPROFILE%\source\opensekai-physics` (now the sources of this commit) and its `target`.
+- The data folder of the app identifier, with the Catboy copy of the first pass. No show was saved in this pass.
+- The helper scripts and the records of this pass (file names that start with `p2-`, and `revlog2.txt`) in the `physics` folder of the VM Agent folder. The tar file was deleted from the Agent folder. No Catboy file was put into the Agent folder in this pass.
+- The app and the helper jobs were stopped. The VM runs.
