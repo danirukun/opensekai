@@ -52,6 +52,8 @@ mod youtube;
 pub use youtube::*;
 mod capture;
 pub use capture::*;
+mod physics;
+pub use physics::*;
 strings!(Backend { Webgpu=>"webgpu", Webgl2=>"webgl2" });
 // Light scale R2: WebGPU timestamps on, or the WebGL 2 timer query extension.
 strings!(GpuTimerSupport { Supported=>"supported", Unsupported=>"unsupported" });
@@ -869,6 +871,12 @@ pub enum SceneEntity {
         source: MeshSource,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         materials: Option<Box<BTreeMap<String, MaterialValues>>>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        physics: Option<MeshPhysics>,
     },
     Avatar {
         id: Id,
@@ -899,6 +907,12 @@ pub enum SceneEntity {
         lighting: Option<Box<AvatarLighting>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         materials: Option<Box<BTreeMap<String, MaterialValues>>>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        physics: Option<AvatarPhysics>,
     },
     Tracking {
         id: Id,
@@ -1287,6 +1301,20 @@ pub enum PatchOp {
         #[serde(rename = "entityId")]
         entity_id: Id,
         lighting: Option<Box<AvatarLighting>>,
+    },
+    SetMeshPhysics {
+        #[serde(rename = "entityId")]
+        entity_id: Id,
+        /// Required; null removes the group.
+        #[serde(deserialize_with = "nullable")]
+        physics: Option<MeshPhysics>,
+    },
+    SetAvatarPhysics {
+        #[serde(rename = "entityId")]
+        entity_id: Id,
+        /// Required; null removes the group.
+        #[serde(deserialize_with = "nullable")]
+        physics: Option<AvatarPhysics>,
     },
     SetTrackingSmoothing {
         #[serde(rename = "entityId")]
@@ -3317,6 +3345,14 @@ impl Validate for SceneView {
         require(
             self.entities
                 .iter()
+                .filter(|e| matches!(e, SceneEntity::Mesh { physics: Some(_), .. }))
+                .count()
+                <= MAX_PHYSICAL_PROPS,
+            PHYSICAL_PROPS_MESSAGE,
+        )?;
+        require(
+            self.entities
+                .iter()
                 .filter(|e| matches!(e, SceneEntity::Screen { .. }))
                 .count()
                 <= MAX_SCREENS,
@@ -3479,6 +3515,14 @@ pub fn validate_patch_ops(ops: &[PatchOp], max: usize) -> Result<(), AppError> {
                 lighting: Some(lighting),
                 ..
             } => lighting.validate()?,
+            PatchOp::SetMeshPhysics {
+                physics: Some(physics),
+                ..
+            } => physics.validate()?,
+            PatchOp::SetAvatarPhysics {
+                physics: Some(physics),
+                ..
+            } => physics.validate()?,
             PatchOp::SetCameraEffects {
                 effects: Some(effects),
                 ..
@@ -3858,6 +3902,10 @@ pub fn validate_call(method: &str, params: &Value) -> Result<(), AppError> {
             let p = decode::<TrackingProbeParams>(params)?;
             require(id_text_ok(&p.source_id), "invalid source ID")
         }
+        "physicsProbe" => require(
+            params.as_object().is_some_and(|o| o.is_empty()),
+            "expected empty params",
+        ),
         "captureFrame" => decode::<CaptureParams>(params)?.validate(),
         "benchmarkStart" => decode::<BenchmarkParams>(params).map(|_| ()),
         "benchmarkStatus" | "benchmarkCancel" => decode::<RunParams>(params).map(|_| ()),
@@ -3948,6 +3996,7 @@ pub fn validate_result(method: &str, result: &Value) -> Result<(), AppError> {
             | "blueprintInspect"
             | "blueprintDebug"
             | "trackingProbe"
+            | "physicsProbe"
             | "captureFrame"
             | "benchmarkStart"
             | "benchmarkStatus"
@@ -3982,6 +4031,7 @@ pub fn validate_result(method: &str, result: &Value) -> Result<(), AppError> {
         "blueprintInspect" => validate_blueprint_inspect(data),
         "blueprintDebug" => validate_blueprint_debug(data),
         "trackingProbe" => decode::<TrackingProbe>(data)?.validate(),
+        "physicsProbe" => decode::<PhysicsProbe>(data)?.validate(),
         "captureFrame" => decode::<CaptureRecord>(data)?.validate(),
         "benchmarkStart" | "benchmarkStatus" | "benchmarkCancel" => {
             decode::<BenchmarkRun>(data)?.validate()
@@ -4456,6 +4506,20 @@ impl Validate for SceneEntity {
         } = self
         {
             lighting.validate()?;
+        }
+        if let Self::Mesh {
+            physics: Some(physics),
+            ..
+        } = self
+        {
+            physics.validate()?;
+        }
+        if let Self::Avatar {
+            physics: Some(physics),
+            ..
+        } = self
+        {
+            physics.validate()?;
         }
         if let Self::Avatar {
             materials: Some(materials),

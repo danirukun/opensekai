@@ -42,6 +42,7 @@ fn avatar(asset: &str) -> SceneEntity {
         hidden_meshes: None,
         lighting: None,
         materials: None,
+        physics: None,
     }
 }
 fn sender(id: &str, enabled: bool, port: u16) -> SceneEntity {

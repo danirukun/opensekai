@@ -16,6 +16,7 @@ export * from './blueprint-file';
 export * from './quality';
 export * from './grading';
 export * from './avatar-lighting';
+export * from './physics';
 export * from './camera-effects';
 export * from './expressions';
 export * from './blueprint-templates';

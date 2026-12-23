@@ -11,6 +11,7 @@ import { ScalarValueSchema } from './blueprint-values';
 import { z } from "zod";
 import { CameraGradingSchema } from './grading';
 import { AvatarLightingSchema } from './avatar-lighting';
+import { AvatarPhysicsSchema, MAX_PHYSICAL_PROPS, MeshPhysicsSchema, PhysicsProbeParamsSchema, PhysicsProbeSchema, physicalPropsError } from './physics';
 import { CameraEffectsSchema } from './camera-effects';
 import { CameraAntiAliasingSchema, QualityProfileIdSchema, OUTPUT_FRAME_LIMITS, OUTPUT_RENDER_SCALES, isOutputSize, isDefaultOutputFormat } from './quality';
 import { AvatarRigSchema, VmcPosesEnvelopeSchema, VmcSenderSettingsSchema, VmcSenderStatusSchema } from './vmc-sender';
@@ -46,7 +47,8 @@ export const LIMITS = {
     screens: 16,
     webScreens: 4,
     videoScreens: 4,
-    captureScreens: 2
+    captureScreens: 2,
+    physicalProps: MAX_PHYSICAL_PROPS
 } as const;
 // B34b R3: the one place for each light budget message, in check order.
 export const LIGHT_BUDGET_MESSAGES = {
@@ -268,7 +270,8 @@ export const SceneEntitySchema = z.discriminatedUnion("kind", [
                 assetId: IdSchema.nullable()
             })
         ]),
-        materials: MaterialGroupSchema.optional()
+        materials: MaterialGroupSchema.optional(),
+        physics: MeshPhysicsSchema.optional()
     }),
     EntityBaseSchema.extend({
         kind: z.literal("avatar"),
@@ -279,7 +282,8 @@ export const SceneEntitySchema = z.discriminatedUnion("kind", [
         expressions: AvatarExpressionsSchema.optional(),
         hiddenMeshes: HiddenMeshesSchema.optional(),
         lighting: AvatarLightingSchema.optional(),
-        materials: MaterialGroupSchema.optional()
+        materials: MaterialGroupSchema.optional(),
+        physics: AvatarPhysicsSchema.optional()
     }),
     EntityBaseSchema.extend({kind:z.literal('tracking'),config:TrackingConfigSchema,generation:u,smoothing:TrackingSmoothingSchema.optional(),calibration:TrackingCalibrationSchema.optional(),mapping:TrackingMappingSchema.optional()}),
     EntityBaseSchema.extend({
@@ -345,6 +349,7 @@ const SceneViewShapeSchema = z.strictObject({
  if(s.entities.filter(e=>e.kind==='haze').length>LIMITS.hazes)return false;
  if(s.entities.filter(e=>e.kind==='snow').length>LIMITS.snows)return false;
  if(s.entities.filter(e=>e.kind==='fpsCounter').length>LIMITS.fpsCounters)return false;
+ if(physicalPropsError(s.entities))return false;
  if(s.entities.filter(e=>e.kind==='screen').length>LIMITS.screens||s.entities.filter(isVideoScreen).length>LIMITS.videoScreens)return false;
  if(s.entities.filter(e=>e.kind==='screen'&&e.content.kind==='web').length>LIMITS.webScreens)return false;
  if(s.entities.filter(isCaptureScreen).length>LIMITS.captureScreens||!s.entities.every(e=>e.kind!=='screen'||e.content.kind!=='capture'||e.content.source===null||e.content.source.kind===e.content.target))return false;
@@ -399,6 +404,9 @@ export const PatchOpSchema = z.discriminatedUnion("kind", [
     z.strictObject({kind:z.literal('setHiddenMeshes'),entityId:IdSchema,hiddenMeshes:HiddenMeshesSchema}),
     z.strictObject({kind:z.literal('setMaterialValues'),entityId:IdSchema,materials:MaterialGroupSchema}),
     z.strictObject({kind:z.literal('setAvatarLighting'),entityId:IdSchema,lighting:AvatarLightingSchema.nullable()}),
+    // Physics slice 2 R1 and R2: `null` removes the group.
+    z.strictObject({kind:z.literal('setMeshPhysics'),entityId:IdSchema,physics:MeshPhysicsSchema.nullable()}),
+    z.strictObject({kind:z.literal('setAvatarPhysics'),entityId:IdSchema,physics:AvatarPhysicsSchema.nullable()}),
     z.strictObject({kind:z.literal('setAvatarExpression'),entityId:IdSchema,name:ExpressionNameSchema,settings:ExpressionSettingsSchema.nullable()}),
     z.strictObject({kind:z.literal('setCameraRenderEnvironment'),entityId:IdSchema,renderEnvironment:z.boolean()}),
     z.strictObject({kind:z.literal('setCameraAntiAliasing'),entityId:IdSchema,antiAliasing:CameraAntiAliasingSchema}),
@@ -782,6 +790,7 @@ export const ParamSchemas = {
     blueprintInspect: z.strictObject({ sinceRevision: u.optional() }),
     blueprintDebug: BlueprintDebugParamsSchema,
     trackingProbe: TrackingProbeParamsSchema,
+    physicsProbe: PhysicsProbeParamsSchema,
     captureFrame: CaptureParamsSchema,
     benchmarkStart: BenchmarkParamsSchema,
     benchmarkStatus: z.strictObject({
@@ -820,6 +829,7 @@ export const ResultSchemas = {
     blueprintInspect: BlueprintInspectSchema,
     blueprintDebug: BlueprintDebugSchema,
     trackingProbe: TrackingProbeSchema,
+    physicsProbe: PhysicsProbeSchema,
     captureFrame: CaptureRecordSchema,
     benchmarkStart: BenchmarkRunSchema,
     benchmarkStatus: BenchmarkRunSchema,
@@ -845,6 +855,7 @@ export const MethodSchema = z.enum([
     "blueprintInspect",
     "blueprintDebug",
     "trackingProbe",
+    "physicsProbe",
     "captureFrame",
     "benchmarkStart",
     "benchmarkStatus",

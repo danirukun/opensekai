@@ -55,7 +55,7 @@ R1. `MeshPhysicsSchema` is a strict object `{ body: 'dynamic' | 'fixed', shape: 
 
 R2. `AvatarPhysicsSchema` is a strict object `{ collide: boolean, reaction: number }`. An `avatar` entity gets `physics?: AvatarPhysics`. The patch operation is `{ kind: 'setAvatarPhysics', entityId, physics: AvatarPhysics | null }`. It fails with `INVALID_INPUT` for an entity that is not an avatar. In this slice the group is stored and has no effect.
 
-R3. A scene with more than `LIMITS.physicalProps` props that have a `physics` group is invalid. A patch that makes one fails with `INVALID_INPUT` and the message "Too many physical props".
+R3. A scene with more than `LIMITS.physicalProps` props that have a `physics` group is invalid. A patch that makes one fails with `INVALID_INPUT` and the message "Too many physical props". The message is the constant `PHYSICAL_PROPS_MESSAGE`. The Rust scene check gives the same message. A prop without a group and a character group do not count.
 
 R4. `physicsProbe` is a session method. Its parameters are a strict empty object. Its result is a strict object:
 - `engine`: `off`, `loading`, `ready`, `failed`, or `stopped`;
@@ -69,7 +69,9 @@ R4. `physicsProbe` is a session method. Its parameters are a strict empty object
 - `resets`: the number of world resets since the stage was made;
 - `skipped`: at most 64 entries `{ entityId, reason }`, with `reason` one of `noModel`, `noBounds`, `noRig`, `noModelPositions`, `rawBones`.
 
-R5. TypeScript (zod) and Rust accept and reject the same shapes, with shared vectors in `fixtures/protocol/physics.json`: each group, each patch operation with a value and with `null`, the limit (16 accepted, 17 rejected), each range limit, an unknown field, and the probe result (valid; an unknown `engine`; 3 `reacting` entries; a duplicate ID; an unknown `reason`). Rust omits a missing group. A scene without a group is the same on the wire and on disk as before.
+Each count is an integer that is not negative. `resets` is at most the largest safe integer (2^53 - 1). Each time is a finite number of milliseconds that is not negative. The length of `error` is counted in UTF-16 code units in TypeScript and in Rust. `error`, `loadMs`, and `stageMs` are always in the result, as a value or as null.
+
+R5. TypeScript (zod) and Rust accept and reject the same shapes, with shared vectors in `fixtures/protocol/physics.json`: each group, each patch operation with a value and with `null`, the limit (16 accepted, 17 rejected), each range limit, an unknown field, and the probe result (valid; an unknown `engine`; 3 `reacting` entries; a duplicate ID; an unknown `reason`). Rust omits a missing group. A scene without a group is the same on the wire and on disk as before. The `physics` field of an entity is a group or is absent; `null` is invalid there. The `physics` field of the two patch operations is always present, as a group or as null. The file also has vectors for full entities, for the probe parameters, and for each limit of the probe counts.
 
 R6. The two patch operations change the saved scene and the revision as each other patch does. They touch no override key, and they are not live operations.
 
@@ -126,7 +128,7 @@ R25. The session works in Node with the same code, because `apps/mcp` and the te
 
 ### Probe and MCP
 
-R26. `session.probePhysics()` returns the result of R4 from the stage. The router relays `physicsProbe` to the publisher as it relays `trackingProbe`. The MCP tool `physics_probe` maps to it and has a description.
+R26. `session.probePhysics()` returns the result of R4 from the stage. It returns the result and not a reply, because it cannot fail. A session without a stage gives the `off` result of `physicsProbeOff()`: no error, no times, zero counts, and empty lists. The router relays `physicsProbe` to the publisher as it relays `trackingProbe`. The MCP tool `physics_probe` maps to it and has a description.
 
 R27. The stage measures its own time for each frame in the state `ready` with a monotonic clock, and the time of the engine load.
 
@@ -150,7 +152,9 @@ R31. The slice claims no result that it did not measure. The cost on Windows is 
 ## E — Entities
 
 - Contracts: `MeshPhysicsSchema`, `MeshPhysics`, `AvatarPhysicsSchema`, `AvatarPhysics`, the `physics` field of the `mesh` and `avatar` entities, the patch operations `setMeshPhysics` and `setAvatarPhysics`, `LIMITS.physicalProps`, `PhysicsProbeParamsSchema`, `PhysicsProbeSchema`, `AppApi.physicsProbe`; the Rust mirrors with `MAX_PHYSICAL_PROPS`, `PatchOp::SetMeshPhysics`, `PatchOp::SetAvatarPhysics`, `PhysicsProbe`.
-- Session (`packages/session/src/physics/`): `plan.ts` (`BodySpec`, `Shape`, `SkipReason`, `planBodies`); `engine.ts` (`PhysicsEngine`, `PhysicsWorld`, `BodyState`, `EngineLoader`); `rapier-engine.ts` (`loadRapierEngine`); `stage.ts` (`PhysicsStage`, `createPhysicsStage`, `PHYSICS_*` constants). `Session.probePhysics`. `SESSION_METHODS` gets `physicsProbe`.
+- Contracts, the other names of `packages/contracts/src/physics.ts`: `MAX_PHYSICAL_PROPS`, `PHYSICAL_PROPS_MESSAGE`, `physicalPropsError`, `PHYSICS_RANGES`, `PHYSICS_DEFAULTS`, `MESH_PHYSICS_BODIES`, `MESH_PHYSICS_SHAPES`, `PHYSICS_ENGINE_STATES`, `PHYSICS_SKIP_REASONS`, `PHYSICS_PROBE_LIMITS`, `PhysicsProbe`, `PhysicsProbeParams`, `PhysicsEngineState`, `PhysicsSkipReason`, `physicsProbeOff`. `types.ts` has `PhysicsPatchOp`, which is a part of `PatchOp` and not a part of `LivePatchOp`.
+- Contracts, the other names of `crates/contracts/src/physics.rs`: `MeshPhysics`, `MeshPhysicsBody`, `MeshPhysicsShape`, `AvatarPhysics`, `PhysicsEngineState`, `PhysicsSkipReason`, `PhysicsSkipped`, `PhysicsStageMs`, `PHYSICAL_PROPS_MESSAGE`, `MAX_CHARACTER_BODIES`, `MAX_REACTING`, `MAX_PHYSICS_STEPS`, `MAX_PHYSICS_SKIPPED`.
+- Session (`packages/session/src/physics/`): `plan.ts` (`BodySpec`, `Shape`, `SkipReason`, `planBodies`); `engine.ts` (`PhysicsEngine`, `PhysicsWorld`, `BodyState`, `EngineLoader`); `rapier-engine.ts` (`loadRapierEngine`); `stage.ts` (`PhysicsStage`, `createPhysicsStage`, `PHYSICS_*` constants). `Session.probePhysics(): PhysicsProbe`. `SESSION_METHODS` gets `physicsProbe`.
 - Host: `physicsProbe` in the two relay lists of `service/router.rs`.
 - MCP: `physics_probe`.
 - No new entity kind, frame field, property key, quality profile, Blueprint node, or Inspector control.
@@ -164,10 +168,10 @@ Contract first, in TypeScript and Rust with shared vectors. Then the pure plan. 
 ## S — Structure
 
 - `spdd/analysis/2026-12-23-physics-2-props-and-floor.md`, this file; the design when a behavior changes.
-- `fixtures/protocol/physics.json` (new); `packages/contracts/src/schema.ts`, `types.ts`; `crates/contracts/src/lib.rs`; `packages/contracts/test/physics.test.ts` (new); `crates/contracts/tests/physics.rs` (new).
+- `fixtures/protocol/physics.json` (new); `packages/contracts/src/physics.ts` (new), `schema.ts`, `types.ts`, `index.ts`; `crates/contracts/src/physics.rs` (new), `lib.rs`; `packages/contracts/test/physics.test.ts` (new); `crates/contracts/tests/physics.rs` (new); a show file test in `apps/desktop/src-tauri/src/show.rs`.
 - `packages/session/package.json`, `pnpm-lock.yaml`, `docs/dependencies.md`.
-- `packages/session/src/physics/plan.ts`, `engine.ts`, `rapier-engine.ts`, `stage.ts` (new); `session.ts`, `session-api.ts`, `scene-ops.ts`; `packages/session/test/physics-plan.test.ts`, `physics-stage.test.ts`, `physics-engine.integration.test.ts`, `physics-session.integration.test.ts` (new).
-- `apps/desktop/src-tauri/src/service/router.rs`; `apps/mcp/src/tools.ts`, `server.ts`; an MCP integration test for `physics_probe`.
+- `packages/session/src/physics/plan.ts`, `engine.ts`, `rapier-engine.ts`, `stage.ts` (new); `session.ts`, `session-api.ts`, `scene-ops.ts`; `packages/session/test/physics-patch.test.ts` (new, the patch operations and the probe surface), `physics-plan.test.ts`, `physics-stage.test.ts`, `physics-engine.integration.test.ts`, `physics-session.integration.test.ts` (new).
+- `apps/desktop/src-tauri/src/service/router.rs` and a relay test in `apps/desktop/src-tauri/tests/service_integration.rs`; `apps/mcp/src/tools.ts`, `server.ts`; `apps/mcp/test/physics.integration.test.ts` (new) for `physics_probe` and for the two patch operations through `scene_patch`.
 - `ARCHITECTURE.md`; `docs/mcp-client-setup.md`; `docs/evaluation/rigid-body-physics.md`; `docs/warudo-parity.md`; `docs/adr/0003-rigid-body-physics-in-the-session.md` and `docs/adr/README.md` (the status line only, after the owner decides).
 
 ## O — Operations

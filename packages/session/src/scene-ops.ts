@@ -1,4 +1,4 @@
-import { SceneViewSchema, lightBudgetError, normalizeBodyTracking, resolveLensWrite, setMeshesVisible, toggleMeshes, type AvatarTracking, type PatchOp, type ErrorCode, type Id, type Reply, type ScenePatch, type SceneView } from "@opensekai/contracts";
+import { SceneViewSchema, lightBudgetError, physicalPropsError, normalizeBodyTracking, resolveLensWrite, setMeshesVisible, toggleMeshes, type AvatarTracking, type PatchOp, type ErrorCode, type Id, type Reply, type ScenePatch, type SceneView } from "@opensekai/contracts";
 import type { SceneEffect } from "./blueprint";
 import { delta, followers, shifted } from "./camera-follow";
 
@@ -96,6 +96,9 @@ export function applyOperations(scene: SceneView, operations: ScenePatch["operat
                  // R20: a character or a prop; `{}` removes the group.
                  case 'setMaterialValues':if(entity.kind!=='avatar'&&entity.kind!=='mesh')return failure('INVALID_INPUT','Entity has no materials',[entity.id]);if(Object.keys(operation.materials).length)entity.materials=structuredClone(operation.materials);else delete entity.materials;break;
                  case 'setAvatarLighting':if(entity.kind!=='avatar')return failure('INVALID_INPUT','Entity is not an avatar',[entity.id]);if(operation.lighting===null)delete entity.lighting;else entity.lighting=structuredClone(operation.lighting);break;
+                 // Physics slice 2 R1 and R2: `null` removes the group.
+                 case 'setMeshPhysics':if(entity.kind!=='mesh')return failure('INVALID_INPUT','Entity is not a prop',[entity.id]);if(operation.physics===null)delete entity.physics;else entity.physics=structuredClone(operation.physics);break;
+                 case 'setAvatarPhysics':if(entity.kind!=='avatar')return failure('INVALID_INPUT','Entity is not an avatar',[entity.id]);if(operation.physics===null)delete entity.physics;else entity.physics=structuredClone(operation.physics);break;
                  case 'setCameraRenderEnvironment':if(entity.kind!=='camera')return failure('INVALID_INPUT','Entity is not a camera',[entity.id]);entity.renderEnvironment=operation.renderEnvironment;break;
                  case 'setCameraAntiAliasing':if(entity.kind!=='camera')return failure('INVALID_INPUT','Entity is not a camera',[entity.id]);entity.antiAliasing=operation.antiAliasing;break;
                  case 'setCameraGrading':if(entity.kind!=='camera')return failure('INVALID_INPUT','Entity is not a camera',[entity.id]);if(operation.grading===null)delete entity.grading;else entity.grading=structuredClone(operation.grading);break;
@@ -116,7 +119,7 @@ export function applyOperations(scene: SceneView, operations: ScenePatch["operat
                  case 'controlScreenVideo':return failure('INVALID_INPUT','Video control needs a live session',[entity.id]);
                 }
             }
-            if(!SceneViewSchema.safeParse(next).success)return failure('INVALID_INPUT',lightBudgetError(next.entities)??'Invalid scene references or budget');
+            if(!SceneViewSchema.safeParse(next).success)return failure('INVALID_INPUT',lightBudgetError(next.entities)??physicalPropsError(next.entities)??'Invalid scene references or budget');
             const shared=newShare(scene,next);
             if(shared)return failure('INVALID_INPUT','Tracking source used by another avatar',shared);
             return { ok: true, data: next };

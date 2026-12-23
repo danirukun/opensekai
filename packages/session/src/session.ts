@@ -1,4 +1,4 @@
-import { fingerprint, lightBudgetIssue, IdSchema, isOverlayClipEntry, ParamSchemas, ProposalApplyParamsSchema, type ProposalApplyResult, type VmcPosesEnvelope, AssetRecordSchema, type AssetRecord, type ExpressionState, meshList, type MeshList, materialList, type MaterialList, ScenePatchSchema, SceneViewSchema, ShowSceneSchema, type ErrorCode, type Id, type Reply, type RuntimeFrame, type ScenePatch, type SceneView, type TrackingUpdate, type AppError, type InputUpdate, type BlueprintInspect, type AvatarPose, type DeviceKind, type ScalarValue, type BlueprintDebug, type TrackingProbe, type TrackingProbeParams, type TrackingStatus, type ArkitName } from "@opensekai/contracts";
+import { fingerprint, lightBudgetIssue, physicsProbeOff, type PhysicsProbe, IdSchema, isOverlayClipEntry, ParamSchemas, ProposalApplyParamsSchema, type ProposalApplyResult, type VmcPosesEnvelope, AssetRecordSchema, type AssetRecord, type ExpressionState, meshList, type MeshList, materialList, type MaterialList, ScenePatchSchema, SceneViewSchema, ShowSceneSchema, type ErrorCode, type Id, type Reply, type RuntimeFrame, type ScenePatch, type SceneView, type TrackingUpdate, type AppError, type InputUpdate, type BlueprintInspect, type AvatarPose, type DeviceKind, type ScalarValue, type BlueprintDebug, type TrackingProbe, type TrackingProbeParams, type TrackingStatus, type ArkitName } from "@opensekai/contracts";
 import { createTransformAdapter } from "./ecs";
 import {createTrackingComposer} from "./tracking";
 import type {RemotePoseFrame} from './remote-playout';
@@ -42,6 +42,8 @@ export interface Session {
     ingestRemotePose(sourceId:string,frame:RemotePoseFrame):Reply<null>;
     // The live ARKit values, run peaks, channels, and state of a tracking source (TRK-23).
     probeTracking(params: TrackingProbeParams): Reply<TrackingProbe>;
+    // The state of the physics stage (physics slice 2 R4). A session without a stage gives the `off` result.
+    probePhysics(): PhysicsProbe;
     // The run peaks of a source, for the blend shape fit.
     runPeaks(sourceId: string): Partial<Record<ArkitName, number>>;
     advance(elapsedMs: number, trackingNowMs?:number, input?: InputUpdate): RuntimeFrame;
@@ -527,6 +529,7 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
             const empty = { sourceId, generation: source.generation, values: {}, peaks: {}, presentChannels: [], eyeBones: false };
             return { ok: true, data: { ...(probe && probe.generation === source.generation ? probe : empty), state } };
         },
+        probePhysics: () => physicsProbeOff(),
         runPeaks: sourceId => tracking.runPeaks(sourceId),
         vmcPoses(frame) {
             const poses = vmcPosesFor(persistent, frame.avatarPoses ?? [], record);
