@@ -368,6 +368,7 @@ C11 to C18 came with the slice contracts on 2026-12-23, after the owner approved
 - The constants: spring frequency (start value: 20 rad/s), impulse threshold, impulse scale for `reaction` 1, and the maximum angle for each bone (start values: 30° for spine, chest, and neck; 45° for the head and the arm bones). The builder tunes them on Catboy.
 - The table of body proportions.
 - The ranges and defaults of `mass`, `bounce`, and `friction` (start values: mass 1 kg, bounce 0.3, friction 0.5).
+- The spin loss of a prop body, which makes a prop that rolls stop (goal 1). The engine has no rolling resistance. Slice 2 selected 1 in each second from one check; the owner has not reviewed this value.
 - How a sphere and a capsule get their size from the bounds, and how a scale that is not uniform applies.
 - How kinematic targets move when a frame has more than 1 step. The candidate is interpolation between the last pose and the new pose.
 - How the stage reads the impulse of a contact from Rapier. The contact point and the normal come from the contact manifold, because a contact force event has no point. The spike of slice 5 selects the impulse source: the manifold value, or the momentum change of the prop in the step.

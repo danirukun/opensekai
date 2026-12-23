@@ -179,7 +179,7 @@ Contract first, in TypeScript and Rust with shared vectors. Then the pure plan. 
 - `packages/session/package.json`, `pnpm-lock.yaml`, `docs/dependencies.md`.
 - `packages/session/src/physics/plan.ts`, `engine.ts`, `rapier-engine.ts`, `stage.ts` (new); `session.ts`, `session-api.ts`, `scene-ops.ts`; `packages/session/test/physics-patch.test.ts` (new, the patch operations and the probe surface), `physics-plan.test.ts`, `physics-stage.test.ts`, `physics-frame.test.ts` (the frames of a scene without a physical prop), `physics-engine.integration.test.ts`, `physics-session.integration.test.ts` (new).
 - `apps/desktop/src-tauri/src/service/router.rs` and a relay test in `apps/desktop/src-tauri/tests/service_integration.rs`; `apps/mcp/src/tools.ts`, `server.ts`; `apps/mcp/test/physics.integration.test.ts` (new) for `physics_probe` and for the two patch operations through `scene_patch`.
-- `ARCHITECTURE.md`; `docs/mcp-client-setup.md`; `docs/evaluation/rigid-body-physics.md`; `docs/warudo-parity.md`; `docs/adr/0003-rigid-body-physics-in-the-session.md` and `docs/adr/README.md` (the status line only, after the owner decides).
+- `ARCHITECTURE.md`; `docs/mcp-client-setup.md`; `docs/evaluation/rigid-body-physics.md`, its evidence scripts `docs/evaluation/rigid-body-physics/frame-tap.mjs` (new) and `output-page.mjs` (new), and its raw output in `docs/evaluation/rigid-body-physics/slice-2/` (new); `docs/warudo-parity.md`; `docs/adr/0003-rigid-body-physics-in-the-session.md` and `docs/adr/README.md` (the status line only, after the owner decides).
 
 ## O — Operations
 
