@@ -46,14 +46,14 @@ Runs, cleaned (first, second, third recording)
 --- record start
 {"utc": "2026-12-23T20:37:16.872Z", "recording": true, "stats": {"activeFps": 60.0000024000001, "outputSkippedFrames": 0, "outputTotalFrames": 5, "renderSkippedFrames": 0, "renderTotalFrames": 2647}}
 --- series a: editor visible, Reaction 1, rest pose
-minimized: false idle: 6.7 s pri:  20 4 20 4 4 4 20 20 20 20 4 20 4 20 20 20 4 20 20 20 20 20 20 4 20 20 20 4 4 4 4 4 4 20 20 47 4 4 
+minimized: false idle: 6.7 s
 98:103: execution error: System Events got an error: Can’t get window "OpenSekai" of process 1 whose name = "opensekai-desktop". (-1728)
-minimized:  idle: 0.1 s pri:  20 4 20 4 4 4 20 20 20 20 4 20 4 20 20 20 4 20 20 20 20 20 20 4 20 20 20 4 4 4 4 4 4 20 20 47 4 4 
+minimized:  idle: 0.1 s
 --- series b: editor minimized, Reaction 1
 94:160: execution error: System Events got an error: Can’t set window "OpenSekai" of process 1 whose name = "opensekai-desktop" to true. (-10006)
-minimized: false idle: 0.6 s pri:  20 4 20 4 4 4 20 20 20 20 4 20 4 20 20 20 4 20 20 20 20 20 20 4 20 20 20 4 4 4 4 4 4 20 20 47 4 4 
-minimized: false idle: 0.8 s pri:  20 4 20 4 4 4 20 20 20 20 4 20 4 20 20 20 4 20 20 20 20 20 20 4 20 20 20 4 4 4 4 4 4 20 20 47 4 4 
-minimized: false idle: 0.1 s pri:  20 4 20 4 4 4 20 20 20 20 4 20 4 20 20 20 4 20 20 20 20 20 20 4 20 20 20 4 4 47 4 4 4 20 20 47 4 4 
+minimized: false idle: 0.6 s
+minimized: false idle: 0.8 s
+minimized: false idle: 0.1 s
 --- series m: idle animation on, Reaction 1
 {'ok': True, 'data': {'revision': 9}}
 {'ok': True, 'data': {'revision': 10}}
@@ -66,7 +66,7 @@ minimized: false idle: 0.1 s pri:  20 4 20 4 4 4 20 20 20 20 4 20 4 20 20 20 4 2
 {"utc": "2026-12-23T20:38:44.247Z", "outputFile": "<a file in the default recording folder of OBS, moved out after the stop>", "recording": false, "statsBeforeStop": {"activeFps": 60.0000024000001, "outputSkippedFrames": 0, "outputTotalFrames": 5230, "renderSkippedFrames": 0, "renderTotalFrames": 7872}}
 --- status
 {"utc": "2026-12-23T20:38:44.439Z", "obsVersion": "33.0.3", "obsWebSocketVersion": "5.7.6", "platform": "macos", "rendererBackend": "macOS 27.2.1", "video": {"baseHeight": 1080, "baseWidth": 1920, "fpsDenominator": 1, "fpsNumerator": 60, "outputHeight": 1080, "outputWidth": 1920}, "stats": {"activeFps": 60.0000024000001, "outputSkippedFrames": 0, "outputTotalFrames": 5241, "renderSkippedFrames": 0, "renderTotalFrames": 7899}, "sceneCount": 2, "scenesHash": "9065d4a91726", "collectionCount": 3, "streaming": false, "recording": false}
-minimized: false idle: 0.0 s pri:  20 4 20 4 4 4 20 20 20 20 4 20 4 20 20 20 4 20 20 20 20 20 20 4 20 20 20 4 4 47 4 4 4 20 20 47 4 4 
+minimized: false idle: 0.0 s
 --- record start
 {"utc": "2026-12-23T20:39:44.846Z", "recording": true, "stats": {"activeFps": 60.0000024000001, "outputSkippedFrames": 0, "outputTotalFrames": 14, "renderSkippedFrames": 0, "renderTotalFrames": 11526}}
 --- series o: editor window off screen
@@ -112,6 +112,11 @@ rec3 frames 1047 (17.4 s) frames almost equal to the previous (MAD<0.05): 922
  n launch at 2.60 s: largest top-edge value +2.75 px at +0.75 s, motion span 0.17 s from +0.72 s, repeated frames 2 of 9, largest step 1.66 px
  n launch at 7.60 s: largest top-edge value +2.72 px at +0.73 s, motion span 0.15 s from +0.72 s, repeated frames 4 of 8, largest step 1.73 px
  n launch at 12.60 s: largest top-edge value +2.63 px at +0.73 s, motion span 0.17 s from +0.68 s, repeated frames 3 of 9, largest step 1.57 px
+
+Calm frames of series a (rest pose, Reaction 1, 0.6 s to 16.0 s of recording 1; launch times 2.54 s, 7.54 s, 12.54 s of the recording)
+Frames with MAD >= 0.05 to the frame before: 128. In the 1.5 s after a launch time: 118. Other: 10, at 1.95, 1.97, 5.85, 5.87, 9.75, 9.77, 11.70, 11.72, 15.60, 15.62 s.
+Key frames of the H.264 recording (ffprobe, skip_frame nokey): 0.00, 1.95, 3.90, 5.85, 7.80, 9.75, 11.70, 13.65, 15.60 s. Each of the 10 other frames is a key frame or the frame after it.
+Those frames: 20 to 71 pixels change by 8 or more gray levels, spread over the crop (bounding box about x 10 to 110, y 17 to 108 of 140x110); the top edge of the head is 34.58 px in each, or goes from 34.34 px or 34.35 px to 34.58 px at 1.95 s and 9.75 s (0.24 px, below the 0.3 px limit of a motion span). These are changes of the encoder at the key frames, not motion of the character.
 
 New pictures in the recording (MAD of the gray crop between 2 frames that follow each other)
 series a (rest pose, 0.6 s to 16.0 s of recording 1): 923 pairs of frames; MAD of the gray crop to the frame before, count in each bin: [0, 0.01): 724, [0.01, 0.05): 71, [0.05, 0.1): 27, [0.1, 0.2): 25, [0.2, 0.5): 16, [0.5, 1): 11, [1, 2): 11, [2, 100): 38
@@ -161,7 +166,7 @@ The probe and launch rows of gate item 3 from 208.4 s to 211.2 s (the only error
 
 Recording 4 (gate item 3): top edge of the head after each launch time
 rec4 frames 18212 (303.5 s) frames almost equal to the previous (MAD<0.05): 11816
-148 of the 149 launch times have a motion span. The launch time without one is the call at 209.0 s, which got "Connection closed". The times below are times in the recording: a launch at t s of the run is at t + 1.31 s of the recording, so the call at 209.0 s is the row at 210.31 s.
+A normal turn: a largest top-edge value of +2.0 px or more, a motion span that starts 0.5 s to 0.9 s after the launch time, and a span of 0.5 s or less. 146 of the 149 launch times have a normal turn. The 3 others are next to the stop of the session: the call at 209.0 s (no motion, the call got "Connection closed"), the call at 211.0 s (+0.99 px, 1.38 s after the call, 11 of 12 frames repeated; the call got "Publisher disconnected"), and the call at 213.0 s (a span of 1.60 s that starts at the launch time, 45 of 95 frames repeated). The times below are times in the recording: a launch at t s of the run is at t + 1.31 s of the recording, so the call at 209.0 s is the row at 210.31 s.
  s3 launch at 2.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.25 s from +0.62 s, repeated frames 0 of 14, largest step 0.88 px
  s3 launch at 4.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.28 s from +0.60 s, repeated frames 1 of 16, largest step 0.97 px
  s3 launch at 6.31 s: largest top-edge value +2.84 px at +0.67 s, motion span 0.27 s from +0.62 s, repeated frames 0 of 15, largest step 0.88 px
