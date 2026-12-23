@@ -1,0 +1,35 @@
+# state of the Mac
+lid (AppleClamshellState): "AppleClamshellState" = Yes
+screen locked (CGSSessionScreenIsLocked): "CGSSessionScreenIsLocked"=Yes
+Online: Yes |           Display Asleep: Yes
+windows of the app that System Events can see: 0
+bundle identifier of the app: com.oshi-connect.opensekai.physicsqa
+[{"ok":true,"data":{"revision":1}},{"ok":true,"data":{"revision":2}}]
+# Catboy with the idle animation, one ball of 1 kg (bounce 0.3). One launch at the head at 8 m/s each 2 s, from the saved place of the ball.
+## hidden-a-shown: 60 s, 30 launches. visible: true
+start: load average [5.37,4.21,4.42] probe {"engine":"ready","error":null,"loadMs":452,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.6833333333333333,"max":1},"resets":0,"skipped":[]} time 1798020937526
+end: load average [7.33,4.99,4.69] probe {"engine":"ready","error":null,"loadMs":452,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.45,"max":1},"resets":0,"skipped":[]} errors [] visible: true
+{"launchesSent":30,"launchesThatReturnedOk":30,"meanGapMs":1997}
+{"framesReceived":4071,"framesWithANewTick":4054,"firstTick":4430,"lastTick":8510,"ticks":4081,"ticksWithoutAFrame":27,"maxTickGap":4,"framesWithMoreThan4Ticks":0,"notFinite":0}
+{"reactionStarts":30,"reactionEnds":30,"largestAngle":[19.76,21.15],"largestBones":["neck"],"head":[17.03,19.16],"changePerTickMax":6.36,"belowOneAfterTicks":[18,21],"listedTicks":[41,42],"ends":["end rule","time limit"]}
+reactions with more than 42 ticks, or with a largest angle that is not on the neck []
+{"probeCalls":120,"stageMsMeanOfTheCalls":0.623,"stageMsMaxOfTheCalls":22,"resets":[0],"engine":["ready"]}
+# hide the app (System Events: set visible to false)
+## hidden-b-hidden: 180 s, 90 launches. visible: false
+start: load average [7.33,4.99,4.69] probe {"engine":"ready","error":null,"loadMs":452,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.48333333333333334,"max":2},"resets":0,"skipped":[]} time 1798021010121
+end: load average [9.14,7.2,5.7] probe {"engine":"ready","error":null,"loadMs":452,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.31666666666666665,"max":1},"resets":0,"skipped":[]} errors [] visible: false
+{"launchesSent":90,"launchesThatReturnedOk":90,"meanGapMs":1996}
+{"framesReceived":11232,"framesWithANewTick":11199,"firstTick":8788,"lastTick":20068,"ticks":11281,"ticksWithoutAFrame":82,"maxTickGap":20,"framesWithMoreThan4Ticks":5,"notFinite":0}
+{"reactionStarts":90,"reactionEnds":90,"largestAngle":[21.01,21.14],"largestBones":["neck"],"head":[18.85,19.15],"changePerTickMax":6.35,"belowOneAfterTicks":[20,22],"listedTicks":[39,44],"ends":["end rule","time limit"]}
+reactions with more than 42 ticks, or with a largest angle that is not on the neck [{"hitTick":10196,"largestBone":"neck","largestAngle":21.12,"largestAtTick":6,"largest":{"neck":21.12,"head":19.12,"chest":1.75,"spine":0.85,"leftLowerArm":0.66,"rightLowerArm":0.65,"rightUpperArm":0.43,"leftUpperArm":0.43,"leftHand":0.19,"rightHand":0.18},"changePerTick":5.64,"changeInOneFrame":11.46,"maxTicksInAFrame":5,"belowOneAfterTicks":22,"listedTicks":44,"end":"time limit"}]
+{"probeCalls":360,"stageMsMeanOfTheCalls":0.505,"stageMsMaxOfTheCalls":21,"resets":[0],"engine":["ready"]}
+# show the app again
+## hidden-c-shown-again: 20 s, 10 launches. visible: true
+start: load average [9.04,7.21,5.72] probe {"engine":"ready","error":null,"loadMs":452,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.36666666666666664,"max":1},"resets":0,"skipped":[]} time 1798021202909
+end: load average [8.98,7.38,5.83] probe {"engine":"ready","error":null,"loadMs":452,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.45,"max":1},"resets":0,"skipped":[]} errors [] visible: true
+{"launchesSent":10,"launchesThatReturnedOk":10,"meanGapMs":1996}
+{"framesReceived":1682,"framesWithANewTick":1681,"firstTick":20355,"lastTick":22036,"ticks":1682,"ticksWithoutAFrame":1,"maxTickGap":2,"framesWithMoreThan4Ticks":0,"notFinite":0}
+{"reactionStarts":10,"reactionEnds":10,"largestAngle":[21.02,21.15],"largestBones":["neck"],"head":[18.87,19.16],"changePerTickMax":6.36,"belowOneAfterTicks":[20,20],"listedTicks":[41,41],"ends":["end rule"]}
+reactions with more than 42 ticks, or with a largest angle that is not on the neck []
+{"probeCalls":40,"stageMsMeanOfTheCalls":0.483,"stageMsMaxOfTheCalls":5,"resets":[0],"engine":["ready"]}
+# the last probe call {"engine":"ready","error":null,"loadMs":452,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.4166666666666667,"max":1},"resets":0,"skipped":[]}

@@ -1017,7 +1017,26 @@ Catboy with the idle animation, one ball, and one launch at the head each 2 s (1
 | Last minute | 120 | 0.712 ms | 0.43 ms to 1.67 ms | 32 | 37 ms |
 
 - The stage time of the last minute is equal to that of the first minute. `stageMs.max` was 1 ms or 2 ms in 471 of the 597 calls. 6 single frames had 25 ms to 53 ms (3 in the first minute, 2 in minutes 2 to 4, 1 in the last minute). This run did not record the times of the probe calls against the launches, so it is unknown if these frames are frames of a hit.
-- **The editor minimized:** not run. No pointer control and no window control were available with the lid closed. Related result, which is not this check: the lid was closed for the whole run, and the session kept 60 ticks in a second.
+- **The editor minimized:** not run on macOS. A window cannot be minimized while the screen is locked. Related result, which is not this check: the lid was closed for the whole run, and the session kept 60 ticks in a second. A second related result is the run with the app hidden, below.
+
+#### The reaction while the app is hidden
+
+Raw output: [gate-3-hidden.txt](rigid-body-physics/slice-5/gate-3-hidden.txt). This is a related result for "the editor minimized". It is not that check: a hidden app is not a minimized window.
+
+The app was the release bundle of "Release bundle on macOS" (`670c0d20`, the separate identity). The lid was closed, the display was asleep, and the screen was locked, so System Events counted 0 windows of the app in each part. The scene was Catboy with the idle animation and one ball of 1 kg, with one launch at the head at 8 m/s each 2 s. The run had three parts. In the second part, System Events hid the app (`visible` false at the start and at the end of the part). The 1-minute load average went from 5.4 at the start of the run to 9.1 at the end of the second part.
+
+| Part | Time of the tap | Launches | Reactions started and ended | Neck | Head | Below 1° after | Largest change in one tick | Ticks in a second | Frames with more than 4 ticks | Mean of `stageMs.mean` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1: `visible` true | 68 s | 30 | 30 and 30 | 19.76° to 21.15° | 17.03° to 19.16° | 18 to 21 ticks | 6.36° | 60.0 | 0 (the largest frame had 4 ticks) | 0.62 ms |
+| 2: `visible` false | 188 s | 90 | 90 and 90 | 21.01° to 21.14° | 18.85° to 19.15° | 20 to 22 ticks | 6.35° | 60.0 | 5 (20, 5, 8, 9, and 5 ticks) | 0.51 ms |
+| 3: `visible` true again | 28 s | 10 | 10 and 10 | 21.02° to 21.15° | 18.87° to 19.16° | 20 ticks | 6.36° | 60.1 | 0 (the largest frame had 2 ticks) | 0.48 ms |
+
+- **The reaction continued while the app was hidden.** Each of the 90 launches returned `ok` and gave one reaction, and each reaction ended. The offsets are those of the app that is not hidden. No value was not finite. Each of the 360 probe calls showed `ready` and 0 resets.
+- **The session rate did not change:** 60.0 ticks in a second in each part. The tap received 59.8 frames in a second in part 2 (59.9 in part 1), and 82 of the 11281 ticks had no frame of their own.
+- **Frames with more than 4 ticks** came only in part 2: 5 frames in 188 s, and the largest had 20 ticks (0.33 s). The run of 5 minutes above, with the app not hidden, also had 5 such frames, in 312 s, and its largest had 8 ticks. The load average was higher in part 2 than in part 1. This run cannot tell if the hidden state has a part in these frames. The cause is unknown.
+- One reaction of part 2 had 44 ticks. It had a frame with 5 ticks, in which the stage drops ticks (V9). The other reactions had 39 to 42 ticks.
+- In part 1, 2 of the 30 reactions show 19.76° and 19.87° as the largest value of the neck, because no frame had the tick of the largest offset (see "Release bundle on macOS"). The other 28 reactions had 21.01° to 21.15° for the neck and 18.87° to 19.16° for the head.
+- After the run the app was stopped, and the record files of the library of the owner had the same sha256 as before.
 
 ### Gate item 4: the stage time with 2 characters that react
 
