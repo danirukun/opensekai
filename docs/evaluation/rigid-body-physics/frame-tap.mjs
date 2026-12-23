@@ -21,7 +21,7 @@ const stop = client.onFrame(frame => {
   if (cameraId) client.sendApplied({ outputId: descriptor.outputId, sessionId: frame.sessionId, sequence: frame.sequence, tick: frame.tick, revision: frame.scene.revision, cameraId, backend: 'webgl2', cpuMs: 0, gpuMs: null, warnings: [] });
   const places = {};
   for (const entity of frame.scene.entities) if (wanted.includes(entity.id)) places[entity.id] = { p: entity.transform.position.map(round), q: entity.transform.rotation.map(round) };
-  samples.push({ tick: frame.tick, revision: frame.scene.revision, places });
+  samples.push({ tick: frame.tick, revision: frame.scene.revision, at: Date.now(), places });
 });
 await new Promise(resolve => setTimeout(resolve, Number(seconds) * 1000));
 stop();

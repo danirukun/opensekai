@@ -32,7 +32,7 @@ function createWorld(options: WorldOptions): PhysicsWorld {
     const bodies = new Map<string, { key: string; body: RigidBody }>();
     const make = (spec: BodySpec): RigidBody => {
         const description = spec.kind === 'dynamic' ? RigidBodyDesc.dynamic().setCcdEnabled(true).setSoftCcdPrediction(CONTACT_PREDICTION) : RigidBodyDesc.kinematicPositionBased();
-        const body = world.createRigidBody(description.setTranslation(...spec.position).setRotation(rotationOf(spec.rotation)));
+        const body = world.createRigidBody(description.setAngularDamping(spec.angularDamping).setTranslation(...spec.position).setRotation(rotationOf(spec.rotation)));
         const { shape } = spec;
         // A capsule without a half height is a ball.
         const collider = shape.kind === 'box' ? ColliderDesc.cuboid(...shape.half) : shape.kind === 'sphere' || shape.halfHeight <= 0 ? ColliderDesc.ball(shape.radius) : ColliderDesc.capsule(shape.halfHeight, shape.radius);

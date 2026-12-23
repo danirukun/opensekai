@@ -5,7 +5,7 @@ import { bodyKey, planBodies, type BodyPlan, type BodySpec } from './plan';
 
 // Physics slice 2 R11 to R22, R26, R27: the physics stage of the session tick. It steps one world of rigid bodies and
 // gives the places of the Dynamic props to the frame. It never changes the saved scene, the overrides, or the revision.
-export { PHYSICS_MIN_HALF_EXTENT } from './plan';
+export { PHYSICS_MIN_HALF_EXTENT, PROP_ANGULAR_DAMPING } from './plan';
 export const PHYSICS_STEP_SECONDS = 1 / 60;
 export const PHYSICS_MAX_STEPS = 4;
 export const PHYSICS_GRAVITY = 9.81;

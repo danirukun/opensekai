@@ -3,6 +3,8 @@ import { normalize } from '../bone-offsets';
 
 // Physics slice 2 R7 to R10: the bodies that the physics stage makes for an evaluated scene. Pure data; no engine type.
 export const PHYSICS_MIN_HALF_EXTENT = 0.005;
+/** The spin loss of a prop body, per second. A ball that rolls on the floor loses no speed without it. */
+export const PROP_ANGULAR_DAMPING = 1;
 
 /** A capsule is along the Y axis of its own frame; `orientation` of the body turns it. */
 export type Shape = { kind: 'box'; half: Vec3 } | { kind: 'sphere'; radius: number } | { kind: 'capsule'; radius: number; halfHeight: number };
@@ -22,6 +24,8 @@ export interface BodySpec {
     mass: number;
     bounce: number;
     friction: number;
+    /** The part of the spin that a dynamic body loses in each second. */
+    angularDamping: number;
     /** The input transform: the place of a new body, and the target of a kinematic body. */
     position: Vec3;
     rotation: Quat;
@@ -30,8 +34,8 @@ export type SkipReason = PhysicsSkipReason;
 export interface BodyPlan { bodies: BodySpec[]; skipped: { entityId: Id; reason: SkipReason }[] }
 
 /** Each field of a body except its input transform. The stage and the engine make a body again when its key changes (R12). */
-export const bodyKey = ({ class: bodyClass, kind, shape, offset, orientation, mass, bounce, friction }: BodySpec): string =>
-    JSON.stringify([bodyClass, kind, shape, offset, orientation, mass, bounce, friction]);
+export const bodyKey = ({ class: bodyClass, kind, shape, offset, orientation, mass, bounce, friction, angularDamping }: BodySpec): string =>
+    JSON.stringify([bodyClass, kind, shape, offset, orientation, mass, bounce, friction, angularDamping]);
 
 const BOX_BOUNDS: AssetBounds = { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] };
 const UPRIGHT: Quat = [0, 0, 0, 1];
@@ -64,7 +68,7 @@ export function planBodies(scene: SceneView, record: (assetId: Id) => AssetRecor
         plan.bodies.push({
             id: entity.id, entityId: entity.id, class: 'prop', kind: physics.body === 'fixed' ? 'kinematic' : 'dynamic',
             ...shapeOf(physics.shape, bounds, transform.scale),
-            mass: physics.mass, bounce: physics.bounce, friction: physics.friction,
+            mass: physics.mass, bounce: physics.bounce, friction: physics.friction, angularDamping: PROP_ANGULAR_DAMPING,
             position: [...transform.position], rotation: normalize(transform.rotation),
         });
     }

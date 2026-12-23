@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { makeSmokeScene, type AssetRecord, type MeshPhysics, type SceneEntity, type SceneView, type Transform } from '@opensekai/contracts';
-import { bodyKey, planBodies, PHYSICS_MIN_HALF_EXTENT } from '../src/physics/plan';
+import { bodyKey, planBodies, PHYSICS_MIN_HALF_EXTENT, PROP_ANGULAR_DAMPING } from '../src/physics/plan';
 
 const group = (physics: Partial<MeshPhysics> = {}): MeshPhysics => ({ body: 'dynamic', shape: 'box', mass: 2, bounce: 0.4, friction: 0.6, ...physics });
 const at = (transform: Partial<Transform> = {}): Transform => ({ position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], ...transform });
@@ -19,7 +19,7 @@ it('plans a dynamic body of the class prop for a Dynamic prop, with the group va
     expect(plan.skipped).toEqual([]);
     const { rotation, ...body } = plan.bodies[0]!;
     expect(plan.bodies.length).toBe(1);
-    expect(body).toEqual({ id: 'crate', entityId: 'crate', class: 'prop', kind: 'dynamic', shape: { kind: 'box', half: [1, 2, 3] }, offset: [0, 0, 0], orientation: [0, 0, 0, 1], mass: 2, bounce: 0.4, friction: 0.6, position: [1, 2, 3] });
+    expect(body).toEqual({ id: 'crate', entityId: 'crate', class: 'prop', kind: 'dynamic', shape: { kind: 'box', half: [1, 2, 3] }, offset: [0, 0, 0], orientation: [0, 0, 0, 1], mass: 2, bounce: 0.4, friction: 0.6, angularDamping: PROP_ANGULAR_DAMPING, position: [1, 2, 3] });
     close(rotation, [0, half, 0, half]);
 });
 it('plans a kinematic body for a Fixed prop', () => {

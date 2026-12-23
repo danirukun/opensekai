@@ -11,7 +11,7 @@ let engine: PhysicsEngine;
 beforeAll(async () => { engine = await loadRapierEngine(); });
 
 const body = (id: string, shape: Shape, position: Vec3, extra: Partial<BodySpec> = {}): BodySpec =>
-    ({ id, entityId: id, class: 'prop', kind: 'dynamic', shape, offset: [0, 0, 0], orientation: UPRIGHT, mass: 1, bounce: 0, friction: 0.5, position, rotation: UPRIGHT, ...extra });
+    ({ id, entityId: id, class: 'prop', kind: 'dynamic', shape, offset: [0, 0, 0], orientation: UPRIGHT, mass: 1, bounce: 0, friction: 0.5, angularDamping: 0, position, rotation: UPRIGHT, ...extra });
 const box = (half: Vec3): Shape => ({ kind: 'box', half });
 const ball = (radius: number): Shape => ({ kind: 'sphere', radius });
 const worldOf = (...bodies: BodySpec[]): PhysicsWorld => {
@@ -122,6 +122,21 @@ it('friction of a contact is the mean of the two bodies (Rapier WASM boundary)',
 
 // Without continuous collision detection, the ball moves 5 m in a step and the shot moves 0.67 m in a step.
 // A contact is not fully rigid: at 300 m/s a ball goes about 6 cm into a surface, so it can pass through a Fixed prop that is thinner.
+// A ball that rolls on a level floor loses no speed in the engine. The spin loss of a body is the only thing that stops it.
+it('a ball that rolls stops when its body has a spin loss, and rolls on without one (Rapier WASM boundary)', () => {
+    const world = worldOf(body('free', ball(0.125), [0, 0.125, 0]), body('damped', ball(0.125), [0, 0.125, 3], { angularDamping: 1 }));
+    run(world, 30);
+    for (const id of ['free', 'damped']) world.setVelocity(id, [2, 0, 0], [0, 0, -16]);
+    run(world, 1200);
+    expect(world.read('free')!.position[0]).toBeGreaterThan(35);
+    expect(speed(world, 'free')).toBeGreaterThan(1.9);
+    // With a spin loss of 1 per second, a solid ball loses 2/7 of its speed per second: 7 m for a start at 2 m/s.
+    expect(world.read('damped')!.position[0]).toBeGreaterThan(5);
+    expect(world.read('damped')!.position[0]).toBeLessThan(7.5);
+    expect(speed(world, 'damped')).toBeLessThan(0.02);
+    world.free();
+});
+
 it('a small and fast Dynamic prop does not pass through the floor, or through a thin Fixed prop at 40 m/s (Rapier WASM boundary)', () => {
     const world = worldOf(body('ball', ball(0.02), [0, 5, 0]), body('sheet', box([1, 0.005, 1]), [5, 1, 0], { kind: 'kinematic' }), body('shot', ball(0.02), [5, 5, 0]));
     world.setVelocity('ball', [0, -300, 0], [0, 0, 0]);
