@@ -1,6 +1,6 @@
 import { CoefficientCombineRule, ColliderDesc, JointData, RigidBodyDesc, RigidBodyType, World, init, type Collider, type ImpulseJoint, type RigidBody } from '@dimforge/rapier3d-compat';
 import type { Quat, Vec3 } from '@opensekai/contracts';
-import type { BodyState, Contact, PhysicsEngine, PhysicsWorld, WorldOptions } from './engine';
+import { REACTING_MASS_SCALE, type BodyState, type Contact, type PhysicsEngine, type PhysicsWorld, type WorldOptions } from './engine';
 import { bodyKey, type BodySpec } from './plan';
 
 // Physics slice 2 R24: the only file that imports Rapier. The stage loads it with a dynamic import, so a scene
@@ -32,8 +32,9 @@ function createWorld(options: WorldOptions): PhysicsWorld {
     world.timestep = options.stepSeconds;
     world.createCollider(ColliderDesc.cuboid(FLOOR_HALF_WIDTH, FLOOR_HALF_HEIGHT, FLOOR_HALF_WIDTH).setTranslation(0, -FLOOR_HALF_HEIGHT, 0)
         .setFriction(options.floor.friction).setRestitution(options.floor.bounce).setRestitutionCombineRule(CoefficientCombineRule.Max).setCollisionGroups(FLOOR_GROUPS));
-    // `position` and `rotation`: the last place or target that the world got for the body.
-    const bodies = new Map<string, { key: string; body: RigidBody; position: Vec3; rotation: Quat }>();
+    // `position` and `rotation`: the last place or target that the world got for the body. `mass`: the mass of the plan entry.
+    // `scale`: slice 5 R5, the body has `mass × scale` in the engine.
+    const bodies = new Map<string, { key: string; body: RigidBody; position: Vec3; rotation: Quat; mass: number; scale: number }>();
     // V12: a body at rest sleeps, and a body that only arrives in its place does not wake it. So a body that was made, a body
     // that was put at a place, and a kinematic body with a new target wake each dynamic body before the next step.
     let disturbed = false;
@@ -70,7 +71,7 @@ function createWorld(options: WorldOptions): PhysicsWorld {
             }
             for (const spec of specs) {
                 if (bodies.has(spec.id)) continue;
-                bodies.set(spec.id, { key: wanted.get(spec.id)!, body: make(spec), position: spec.position, rotation: spec.rotation });
+                bodies.set(spec.id, { key: wanted.get(spec.id)!, body: make(spec), position: spec.position, rotation: spec.rotation, mass: spec.mass, scale: 1 });
                 disturbed = true;
             }
         },
@@ -110,17 +111,26 @@ function createWorld(options: WorldOptions): PhysicsWorld {
             world.step();
         },
         read(id): BodyState | null {
-            const body = find(id);
-            if (!body) return null;
-            const { x, y, z, w } = body.rotation();
-            return { position: list(body.translation()), rotation: [x, y, z, w], linear: list(body.linvel()), angular: list(body.angvel()), mass: body.mass() };
+            const entry = bodies.get(id);
+            if (!entry) return null;
+            const { body, mass } = entry, { x, y, z, w } = body.rotation();
+            return { position: list(body.translation()), rotation: [x, y, z, w], linear: list(body.linvel()), angular: list(body.angvel()), mass };
         },
         free() { bodies.clear(); world.free(); },
         setKind(id, kind, gravityScale) {
-            const body = find(id);
-            if (!body) return;
+            const entry = bodies.get(id);
+            if (!entry) return;
+            const { body } = entry;
             body.setBodyType(kind === 'dynamic' ? RigidBodyType.Dynamic : RigidBodyType.KinematicPositionBased, true);
             body.setGravityScale(gravityScale, true);
+            // Slice 5 R5: a character body that is dynamic has a scaled mass, so a prop does not push it. The engine makes the
+            // angular inertia from the shape and the mass, so each velocity change of the body has the same scale.
+            const collider = characterCollider(body), scale = collider && kind === 'dynamic' ? REACTING_MASS_SCALE : 1;
+            if (collider && scale !== entry.scale) {
+                collider.setMass(entry.mass * scale);
+                body.recomputeMassPropertiesFromColliders();
+                entry.scale = scale;
+            }
             // A new gravity scale alone does not start the sleep time of a body at rest again, and the body can sleep in the next step.
             if (kind === 'dynamic') { body.wakeUp(); return; }
             // A body that becomes kinematic stays at its place until it gets a target.
@@ -143,7 +153,13 @@ function createWorld(options: WorldOptions): PhysicsWorld {
                 joints.set(key, joint);
             }
         },
-        applyImpulse(id, impulse, point) { find(id)?.applyImpulseAtPoint(vector(impulse), vector(point), true); },
+        applyImpulse(id, [x, y, z], point) {
+            const entry = bodies.get(id);
+            if (!entry) return;
+            // Slice 5 R5: the impulse gives the velocity change of the plan mass.
+            const { body, scale } = entry;
+            body.applyImpulseAtPoint({ x: x * scale, y: y * scale, z: z * scale }, vector(point), true);
+        },
         contacts() {
             const found: Contact[] = [];
             let ids: Map<number, string> | null = null;

@@ -479,3 +479,79 @@ it('lists the contact of a prop with a character body that is dynamic, and a pro
     expect(moving[0]!.normal[1]).toBeCloseTo(1, 3);
     world.free();
 });
+
+it('a character body that is dynamic has the mass of its plan entry for `read` and for an impulse (Rapier WASM boundary, slice 5 R5)', () => {
+    const radius = 0.1, mass = 5;
+    const world = still(part('hero:head', ball(radius), [0, 1.5, 0], { mass }), body('crate', box([0.1, 0.1, 0.1]), [5, 1.5, 0], { mass: 3 }));
+    // The mass is that of the plan before a step, in each kind, immediately after a change of the kind, and after a step.
+    expect(world.read('hero:head')!.mass).toBe(mass);
+    for (const kind of ['dynamic', 'kinematic', 'dynamic'] as const) {
+        world.setKind('hero:head', kind, 0);
+        expect(world.read('hero:head')!.mass).toBe(mass);
+        world.step();
+        expect(world.read('hero:head')!.mass).toBe(mass);
+    }
+    // At the centre: impulse / mass. At the top, along X: the same linear change, and a spin about -Z of r × J / I with I = 2/5 · m · r².
+    world.applyImpulse('hero:head', [0, 0, 10], [0, 1.5, 0]);
+    let read = world.read('hero:head')!;
+    read.linear.forEach((value, axis) => expect(value).toBeCloseTo([0, 0, 2][axis]!, 5));
+    expect(Math.hypot(...read.angular)).toBeLessThan(1e-6);
+    world.setVelocity('hero:head', [0, 0, 0], [0, 0, 0]);
+    world.applyImpulse('hero:head', [1, 0, 0], [0, 1.5 + radius, 0]);
+    read = world.read('hero:head')!;
+    read.linear.forEach((value, axis) => expect(value).toBeCloseTo([0.2, 0, 0][axis]!, 5));
+    read.angular.forEach((value, axis) => expect(value).toBeCloseTo([0, 0, -radius / (0.4 * mass * radius * radius)][axis]!, 3));
+    // The same with no step after the change of the kind, in the two directions.
+    world.setKind('hero:head', 'kinematic', 0);
+    world.setKind('hero:head', 'dynamic', 0);
+    world.setVelocity('hero:head', [0, 0, 0], [0, 0, 0]);
+    world.applyImpulse('hero:head', [0, 0, 10], world.read('hero:head')!.position);
+    expect(world.read('hero:head')!.linear[2]).toBeCloseTo(2, 5);
+    // A prop has no scale: a change of its kind keeps its mass in the engine, and an impulse gives impulse / mass.
+    world.setKind('crate', 'kinematic', 1);
+    world.setKind('crate', 'dynamic', 0);
+    world.step();
+    world.setVelocity('crate', [0, 0, 0], [0, 0, 0]);
+    world.applyImpulse('crate', [0, 0, 3], [5, 1.5, 0]);
+    expect(world.read('crate')).toMatchObject({ mass: 3 });
+    expect(world.read('crate')!.linear[2]).toBeCloseTo(1, 5);
+    world.free();
+});
+
+it('a prop does not push a character body that is dynamic, and the contact has its impulse (Rapier WASM boundary, slice 5 R5)', () => {
+    // A ball of 1 kg at 8 m/s hits a body of 5 kg at its centre. `prop` is the same body as a Dynamic prop, which has no scale.
+    const hit = (target: BodySpec) => {
+        const world = still(target, body('ball', ball(0.1), [0, 1.5, 1], { bounce: 0.5 }));
+        world.setKind(target.id, 'dynamic', 0);
+        world.setVelocity('ball', [0, 0, -8], [0, 0, 0]);
+        let impulse = 0, fastest = 0;
+        run(world, 60, () => {
+            for (const contact of world.contacts()) impulse += contact.impulse;
+            fastest = Math.max(fastest, Math.hypot(...world.read(target.id)!.linear));
+        });
+        const result = { impulse, fastest, ball: world.read('ball')!.linear[2] };
+        world.free();
+        return result;
+    };
+    const scaled = hit(part('hero:head', ball(0.1), [0, 1.5, 0], { mass: 5 })), prop = hit(body('head', ball(0.1), [0, 1.5, 0], { mass: 5 }));
+    // Measured: the ball comes back at 4.0 m/s, the contact has an impulse of 12.0 N·s, and the body gets 0.0024 m/s.
+    // The same body as a prop gets 2 m/s, and the ball goes on at 2 m/s.
+    expect(scaled.impulse).toBeCloseTo(scaled.ball + 8, 2);
+    expect(scaled.fastest).toBeLessThan(0.005);
+    expect(scaled.ball).toBeGreaterThan(3.9);
+    expect(prop.fastest).toBeCloseTo(2, 2);
+});
+
+it('a character body that is dynamic and moves pushes a prop at rest, and keeps its velocity (Rapier WASM boundary, slice 5 R5)', () => {
+    const world = still(part('hero:hand', ball(0.05), [0, 1.5, 0], { mass: 0.13 }), body('ball', ball(0.1), [0, 1.5, 0.5]));
+    world.setKind('hero:hand', 'dynamic', 0);
+    world.setVelocity('hero:hand', [0, 0, 3], [0, 0, 0]);
+    run(world, 30);
+    const hand = world.read('hero:hand')!, pushed = world.read('ball')!;
+    // Measured: the hand of 0.13 kg and the ball of 1 kg (bounce 0) go on together at 2.977 m/s. With the plan mass in the
+    // engine, the momentum of the hand gives 0.35 m/s.
+    expect(pushed.linear[2]).toBeGreaterThan(2.9);
+    expect(hand.linear[2]).toBeGreaterThan(2.9);
+    expect(pushed.position[2]).toBeGreaterThan(1.5);
+    world.free();
+});

@@ -154,7 +154,7 @@ it('a launched ball turns the head and the pose comes back, and a calm character
         // R13: in the first ticks the weight is 1. Where no limit acted, the pose shows the bodies.
         if (i - hit < 8 && poseError(frame, physical.spy.world!) < 0.01) proofs += 1;
     }
-    // Measured: the hit comes 19 ticks after the launch. The largest offset is 19.0° on the neck, the largest change in one tick is 5.3°,
+    // Measured: the hit comes 19 ticks after the launch. The largest offset is 19.1° on the neck, the largest change in one tick is 5.3°,
     // each offset is below 1° 20 ticks after the hit, and the probe lists the character for 41 ticks.
     expect(hit).toBeGreaterThan(10);
     expect(hit).toBeLessThan(30);
@@ -179,8 +179,9 @@ it('a launched ball turns the head and the pose comes back, and a calm character
     expect(physical.session.probePhysics()).toMatchObject({ engine: 'ready', props: 1, characterBodies: 17, reacting: [], resets: 0 });
 });
 
-it('a second launch during a reaction adds to it, with no change above the limit of one tick (session API and Rapier WASM boundary, R10, R27)', async () => {
-    const { next, aim, launch, spy, reacting, session } = await start(sceneOf({ idle: true }));
+// A launch, and a second launch that hits during the reaction of the first.
+async function twoHits(reaction: number) {
+    const { next, aim, launch, spy, reacting, session } = await start(sceneOf({ idle: true, physics: { collide: true, reaction } }));
     for (let i = 0; i < 30; i++) next();
     aim('head', 8);
     launch();
@@ -194,20 +195,37 @@ it('a second launch during a reaction adds to it, with no change above the limit
         if (second < 0 && spy.impulses.length > REACTION_IMPULSE_STEPS) second = i - 1;
         if (first >= 0 && reacting().length === 0) end = i;
     }
-    // Measured: the second hit comes 19 ticks after the first. The offset is 1.5° before it and then 9.5°, 17.5°, 25.5°, and 30° (the
-    // limit of the neck): a reacting body is dynamic, so the ball also pushes it in the engine, and the limit of one tick acts for 3 ticks.
-    const atSecond = angles[second - 1]!, afterSecond = Math.max(...angles.slice(second));
-    expect(first).toBeGreaterThan(0);
-    expect(second - first).toBeGreaterThan(12);
-    expect(second - first).toBeLessThan(LIMIT_TICKS);
-    // The character reacted from the first hit to the end, and the second hit turned it again.
-    expect(end).toBeGreaterThan(second + 10);
-    expect(afterSecond).toBeGreaterThan(atSecond + 5);
-    expect(spy.impulses.length).toBe(2 * REACTION_IMPULSE_STEPS);
-    expect(seen.numbers.change).toBeLessThanOrEqual(REACTION_MAX_STEP + 1e-6);
-    expect(seen.numbers.largest).toBeLessThanOrEqual(REACTION_MAX_ANGLE[seen.numbers.bone]! + 1e-6);
     for (let i = 0; i < 10; i++) expect(offsetsOf(next())).toEqual({});
     expect(session.probePhysics()).toMatchObject({ engine: 'ready', reacting: [], resets: 0 });
+    return { first, second, end, parts: spy.impulses.length, change: seen.numbers.change, atSecond: angles[second - 1]!, firstPeak: Math.max(...angles.slice(0, second)), secondPeak: Math.max(...angles.slice(second)) };
+}
+
+it('a second launch during a reaction adds what a first hit gives, with no change at the limit of one tick (session API and Rapier WASM boundary, R10, R27)', async () => {
+    const hits = await twoHits(1);
+    // Measured: the second hit comes 19 ticks after the first. The first hit gives 20.2°. The offset is 1.5° before the second hit and
+    // 20.6° after it, with 5.6° in one tick at most. With the plan mass in the engine, the second ball pushed the neck to its limit
+    // of 30°, with 8° in one tick for 3 ticks.
+    expect(hits.first).toBeGreaterThan(0);
+    expect(hits.second - hits.first).toBeGreaterThan(12);
+    expect(hits.second - hits.first).toBeLessThan(LIMIT_TICKS);
+    // The character reacted from the first hit to the end, and the second hit turned it again.
+    expect(hits.end).toBeGreaterThan(hits.second + 10);
+    expect(hits.parts).toBe(2 * REACTION_IMPULSE_STEPS);
+    expect(hits.secondPeak).toBeGreaterThan(hits.atSecond + 5);
+    // R5: the ball does not push the dynamic bodies, so the second hit gives the turn of a first hit on top of the offset that was there.
+    expect(hits.secondPeak).toBeLessThan(hits.firstPeak + hits.atSecond + 1);
+    expect(hits.change).toBeLessThan(REACTION_MAX_STEP - 1);
+});
+
+it('the Reaction setting scales a hit during a reaction as it scales a first hit (session API and Rapier WASM boundary, R9, R27)', async () => {
+    const full = await twoHits(1), quarter = await twoHits(0.25);
+    // Measured with the reaction 0.25: 4.8° from the first hit, 0.4° before the second hit, 4.8° after it, and 1.3° in one tick at
+    // most. With the plan mass in the engine, the second hit gave 24° at this setting.
+    expect(quarter.parts).toBe(2 * REACTION_IMPULSE_STEPS);
+    expect(quarter.firstPeak).toBeLessThan(0.35 * full.firstPeak);
+    expect(quarter.secondPeak).toBeLessThan(0.35 * full.secondPeak);
+    expect(quarter.secondPeak).toBeGreaterThan(quarter.atSecond + 1);
+    expect(quarter.change).toBeLessThan(0.35 * full.change);
 });
 
 it('a prop of 1000 kg at rest on a hand starts no reaction in 600 ticks (session API and Rapier WASM boundary, R6, R28)', async () => {
@@ -276,14 +294,15 @@ it('a prop of 1000 kg at 30 m/s gives a reaction that stays finite, with no rese
         if (hit < 0 && reacting().length > 0) hit = i;
         if (hit >= 0 && end < 0 && reacting().length === 0) end = i;
     }
-    // Measured: the hit comes 5 ticks after the launch, on the neck, with a contact impulse of 23488 N·s. The prop also pushes the
-    // dynamic bodies in the engine: the offsets go to the limits (45° on the head, 8° in one tick), and the time limit ends the
-    // reaction 42 ticks after the hit.
+    // Measured: the hit comes 5 ticks after the launch, on the neck, with a contact impulse of 23488 N·s. The largest offset is 21.5° on
+    // the head, with 7.9° in one tick at most, and the reaction ends 41 ticks after the hit. With the plan mass in the engine, the
+    // prop pushed the bodies to the limits (45° on the head, 8° in one tick).
     expect(hit).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(hit);
     expect(seen.numbers.finite).toBe(true);
     expect(seen.numbers.change).toBeLessThanOrEqual(REACTION_MAX_STEP + 1e-6);
-    for (const [bone, angle] of Object.entries(REACTION_MAX_ANGLE)) expect(seen.numbers.bone === bone ? seen.numbers.largest : 0).toBeLessThanOrEqual(angle + 1e-6);
+    // R5: the scaled mass of the head and the neck is above the mass of the prop, so the offsets stay below the limits of R13.
+    expect(seen.numbers.largest).toBeLessThan(30);
     // R9: the contact impulse is far above the maximum. Each part changes the velocity of the body by a quarter of the maximum.
     expect(Math.max(...spy.contacts.map(contact => contact.impulse))).toBeGreaterThan(10000);
     const first = spy.impulses.slice(0, REACTION_IMPULSE_STEPS);
@@ -291,6 +310,88 @@ it('a prop of 1000 kg at 30 m/s gives a reaction that stays finite, with no rese
     for (const part of first) expect(part.change).toBeCloseTo(REACTION_SPEED_MAX / REACTION_IMPULSE_STEPS, 6);
     expect(first.reduce((sum, part) => sum + part.change, 0)).toBeLessThanOrEqual(REACTION_SPEED_MAX + 1e-6);
     expect(session.probePhysics()).toMatchObject({ engine: 'ready', reacting: [], resets: 0 });
+});
+
+// A box of 0.2 m on the left hand of a character without a pose, and a ball that hits the head. The reaction makes the hand
+// dynamic under the box. The character of the smoke scene moves up and down by 2 cm, so the height of the box is from the hand.
+async function boxOnHand(mass: number) {
+    const hand = bodyOfBone(planBodies(sceneOf(), record).bodies, 'performer', 'leftHand')!;
+    const top: Vec3 = [hand.position[0] + hand.offset[0], hand.position[1] + hand.offset[1] + (hand.shape as { radius: number }).radius, hand.position[2] + hand.offset[2]];
+    const crate = ball({ shape: 'box', mass, bounce: 0 }, [top[0], top[1] + RADIUS + 0.001, top[2]], 'crate');
+    const { next, aim, launch, spy, reacting, session } = await start(sceneOf({ props: [crate, ball()] }));
+    const height = () => spy.world!.read('crate')!.position[1] - spy.world!.read('performer:leftHand')!.position[1];
+    for (let i = 0; i < 60; i++) next();
+    const before = height();
+    aim('head', 8);
+    launch();
+    const seen = watch(), arm: Record<string, number> = {};
+    let hit = -1, end = -1, lowest = Infinity;
+    for (let i = 0; i < 400; i++) {
+        const frame = next();
+        seen.see(frame);
+        for (const [bone, value] of Object.entries(offsetsOf(frame))) if (bone.startsWith('left')) arm[bone] = Math.max(arm[bone] ?? 0, angleOf(value));
+        if (hit < 0 && reacting().length > 0) hit = i;
+        if (hit >= 0 && end < 0 && reacting().length === 0) end = i;
+        if (hit >= 0) lowest = Math.min(lowest, height());
+    }
+    return { hit, end, before, lowest, arm, numbers: seen.numbers, parts: spy.impulses.length, probe: session.probePhysics() };
+}
+
+it('a box of 3 kg stays on a hand through a reaction, and a box of 1000 kg pushes the arm to its limit (session API and Rapier WASM boundary, R5, R28)', async () => {
+    const light = await boxOnHand(3), heavy = await boxOnHand(1000);
+    // Measured, 3 kg: the box is 0.1282 m above the bone of the hand, and 0.07 mm lower at most in the reaction and in the 340 ticks
+    // after it. The offsets of the arm are 0.35° at most (the hand), and the neck has 19.2°. With the plan mass in the engine, the
+    // box pushed the hand to its limit of 45° and fell.
+    // Measured, 1000 kg: the hand goes to 45°, the lower arm to 7.8°, with 8° in one tick, and the box falls to the floor.
+    expect(light.hit).toBeGreaterThanOrEqual(0);
+    expect(light.end).toBeGreaterThan(light.hit);
+    expect(light.parts).toBe(REACTION_IMPULSE_STEPS);
+    expect(light.numbers.bone).toBe('neck');
+    expect(Math.max(...Object.values(light.arm))).toBeLessThan(2);
+    expect(light.lowest).toBeGreaterThan(light.before - 0.01);
+    expect(light.probe).toMatchObject({ engine: 'ready', reacting: [], resets: 0 });
+    // The limit that stays: a prop of about the scaled mass of a body pushes it. The limits of R13 hold, and the reaction ends.
+    expect(heavy.end).toBeGreaterThan(heavy.hit);
+    expect(heavy.lowest).toBeLessThan(heavy.before - 0.5);
+    expect(heavy.numbers.finite).toBe(true);
+    expect(heavy.numbers.change).toBeLessThanOrEqual(REACTION_MAX_STEP + 1e-6);
+    expect(heavy.numbers.largest).toBeLessThanOrEqual(REACTION_MAX_ANGLE[heavy.numbers.bone]! + 1e-6);
+    expect(heavy.probe).toMatchObject({ engine: 'ready', reacting: [], resets: 0 });
+});
+
+it('a hand that strikes a prop during a reaction pushes it as a calm hand does, and starts no second hit (session API and Rapier WASM boundary, R5, R28, V7)', async () => {
+    const hand = bodyOfBone(planBodies(sceneOf(), record).bodies, 'performer', 'leftHand')!;
+    const centre: Vec3 = [hand.position[0] + hand.offset[0], hand.position[1] + hand.offset[1], hand.position[2] + hand.offset[2]];
+    const rest: Vec3 = [centre[0] + 0.5, centre[1], centre[2]];
+    const plate: SceneEntity = { id: 'plate', name: 'plate', visible: true, transform: { ...UNIT, position: [rest[0], rest[1] - RADIUS - 0.02, rest[2]], scale: [0.5, 0.04, 0.5] }, kind: 'mesh', source: { kind: 'box' }, physics: { body: 'fixed', shape: 'box', mass: 1, bounce: 0, friction: 0.8 } };
+    const { next, aim, launch, patch, spy, reacting, session } = await start(sceneOf({ props: [ball(), ball({ bounce: 0 }, rest, 'rest'), plate] }));
+    for (let i = 0; i < 30; i++) next();
+    const before = placeOf(next(), 'rest');
+    aim('head', 8);
+    launch();
+    for (let i = 0; i < 60 && reacting().length === 0; i++) next();
+    expect(reacting()).toEqual(['performer']);
+    // The character goes 5 cm in each tick, as in the test with a calm hand. The hand is a dynamic body in each of these ticks.
+    const seen = watch();
+    let at = before, touched = -1;
+    for (let i = 1; i <= 18; i++) {
+        patch({ kind: 'setTransform', entityId: 'performer', transform: { ...UNIT, position: [0.05 * i, 0, 0] } });
+        const frame = next();
+        seen.see(frame);
+        at = placeOf(frame, 'rest');
+        if (touched < 0 && spy.contacts.some(contact => contact.propId === 'rest')) touched = i;
+        expect(reacting()).toEqual(['performer']);
+    }
+    let end = -1;
+    for (let i = 0; i < 60 && end < 0; i++) { seen.see(next()); if (reacting().length === 0) end = i; }
+    // Measured: the contact comes in the 8th tick, and the ball goes 0.59 m in the 18 ticks (0.58 m with a calm hand in the same
+    // ticks). The largest contact impulse of the ball is 5.0 N·s. The reaction of the first hit has 20.5° on the neck.
+    expect(touched).toBeGreaterThan(0);
+    expect(at[0] - before[0]).toBeGreaterThan(0.4);
+    expect(spy.impulses.length).toBe(REACTION_IMPULSE_STEPS);
+    expect(end).toBeGreaterThanOrEqual(0);
+    expect(seen.numbers.change).toBeLessThanOrEqual(REACTION_MAX_STEP + 1e-6);
+    expect(session.probePhysics()).toMatchObject({ engine: 'ready', props: 3, reacting: [], resets: 0 });
 });
 
 it('a character with the reaction 0 starts no reaction, and the reaction 0 ends a reaction over the fade time (session API and Rapier WASM boundary, R6, R17, V3)', async () => {
@@ -323,7 +424,7 @@ it('a character with the reaction 0 starts no reaction, and the reaction 0 ends 
         if (hit >= 0 && i === hit + 6) { off = i; atOff = angle; patch({ kind: 'setAvatarPhysics', entityId: 'performer', physics: { collide: true, reaction: 0 } }); }
         if (off >= 0 && reacting().length === 0) end = i;
     }
-    // Not at once: the weight goes to 0 in the fade time, as at the time limit. Measured: 15.9° at the patch and 12.3° in the next tick.
+    // Not at once: the weight goes to 0 in the fade time, as at the time limit. Measured: 16.0° at the patch and 12.3° in the next tick.
     expect(atOff).toBeGreaterThan(5);
     expect(afterOff).toBeGreaterThan(atOff / 2);
     expect(end - off).toBe(FADE_TICKS);
@@ -373,7 +474,7 @@ it('a frame of 3 ticks makes 3 steps of a reaction, and the shown offsets change
         if (hit >= 0 && end < 0 && reacting().length === 0) end = i;
         if (angle > 0 && i - hit < 3 && poseError(frame, spy.world!) < 0.01) proofs += 1;
     }
-    // Measured: the largest offset is 19.4° on the neck, the largest change in one frame is 3 times 3.4°, and the character is calm 13 frames after the hit.
+    // Measured: the largest offset is 19.5° on the neck, the largest change in one frame is 3 times 3.4°, and the character is calm 13 frames after the hit.
     expect(hit).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(hit);
     expect((end - hit) * 3).toBeLessThan(LIMIT_TICKS + FADE_TICKS + 3);
@@ -401,7 +502,7 @@ it('a character with the scale 1.3 and without a pose reacts: the frame gets a p
         expect(frame.avatarPoses).toEqual([{ avatarId: 'performer', bones: {}, expressions: {}, boneOffsets: offsetsOf(frame) }]);
         if (i - hit < 8 && poseError(frame, spy.world!, RIG, transform) < 0.01) proofs += 1;
     }
-    // Measured: the largest offset is 16.5° on the neck, with 4.7° in one tick at most, and the character is calm 40 ticks after the hit.
+    // Measured: the largest offset is 16.6° on the neck, with 4.6° in one tick at most, and the character is calm 40 ticks after the hit.
     expect(hit).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(hit);
     expect(seen.numbers.largest).toBeGreaterThan(10);

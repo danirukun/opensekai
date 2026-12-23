@@ -11,6 +11,13 @@ export interface WorldOptions {
     /** A fixed surface at height 0. */
     floor: { friction: number; bounce: number };
 }
+/**
+ * Slice 5 R5: while a character body is dynamic, an engine gives it this many times the mass of its plan entry. A prop then
+ * does not push the body, and the body pushes a prop as a kinematic body does. Each reacting body has the same scale, so the
+ * joints between them act as before.
+ */
+export const REACTING_MASS_SCALE = 1000;
+/** `mass` is the mass of the plan entry of the body, also while a character body has a scaled mass in the engine. */
 export interface BodyState { position: Vec3; rotation: Quat; linear: Vec3; angular: Vec3; mass: number }
 /** A spherical joint. Each anchor is in the frame of its body. The two bodies of a joint do not collide. */
 export interface JointSpec { parent: string; child: string; parentAnchor: Vec3; childAnchor: Vec3 }
@@ -43,12 +50,19 @@ export interface PhysicsWorld {
     /** Releases the world. No other member can be called after this. */
     free(): void;
 
-    // The members below are for the hit reaction (slice 5). The Rapier engine of slice 2 does not implement them.
-    /** Changes the kind of a body and its gravity scale. The body keeps its mass and its collision class. */
+    // The members below are for the hit reaction (slice 5).
+    /**
+     * Changes the kind of a body and its gravity scale. The body keeps its collision class and the mass that `read` gives.
+     * A character body that becomes dynamic gets `REACTING_MASS_SCALE` times its mass in the engine, and its mass again when
+     * it becomes kinematic. A prop body has no scale.
+     */
     setKind(id: string, kind: BodyKind, gravityScale: number): void;
     /** Makes the spherical joints of the world equal to the list. */
     setJoints(joints: readonly JointSpec[]): void;
-    /** Applies an impulse (newton seconds) to a body at a point of the world. */
+    /**
+     * Applies an impulse (newton seconds) to a body at a point of the world. The velocity change is that of the mass that
+     * `read` gives, also for a character body with a scaled mass.
+     */
     applyImpulse(id: string, impulse: Vec3, point: Vec3): void;
     /** The contacts of the last step between a dynamic prop body and a character body. */
     contacts(): Contact[];
