@@ -4,6 +4,8 @@ Date: 2026-12-23. Scope: slice 5 of the physical props design (#15 CHR-09). Anal
 
 Revised on 2026-12-23 against the plan, the stage, and the engine interface that slices 2 to 4 built: V8 to V10, R5 to R9, R11, R13, R20, R23, R24, and the Norms changed. The spike of operation 1 ran on 2026-12-23, and its result is in this contract ("Spike result"). R5 to R30 follow that result. The constants stay start values until the checks on Catboy.
 
+Revised again on 2026-12-23 with the reaction module (operation 3): R6, R7, R11, R13 to R15, R17, the Entities, and the Structure changed. The reason for the change of R11 is in "Check with the plan bodies".
+
 The owner approved the design on 2026-12-23. D1 to D12 are integrator decisions of the analysis. V1 to V10 are reversible choices of this contract.
 
 ## Decisions
@@ -101,9 +103,9 @@ R6. After each step, the stage reads the contacts (`contacts()`) between a Dynam
 - the impulse is `REACTION_IMPULSE_MIN` or more;
 - before the step, the velocity of the prop had a part toward the body, along the contact normal, of `REACTION_SPEED_MIN` or more (V7). The stage keeps the velocity of each Dynamic prop from before each step;
 - the same prop gave no hit on this character in the last `REACTION_REHIT_SECONDS`.
-A prop that rests on a body has a contact impulse of `mass · g / 60` in each step, which is above the impulse threshold for a prop of 3 kg or more. The speed rule stops that case.
+A prop that rests on a body has a contact impulse of `mass · g / 60` in each step, which is above the impulse threshold for a prop of 3 kg or more. The speed rule stops that case. The time of the third rule is a count of steps (12 steps at 60 steps in a second), and the count is in the reaction state of the character. A reaction that ends by R14 and R15 is 20 steps or longer, so a calm character needs no count.
 
-R7. A hit on a calm character starts a reaction: each reacting body of that character becomes dynamic with gravity scale 0 (`setKind`; the plan does not change, V8). Each body gets the linear and angular velocity of its tracked motion (`setVelocity`), from the last two targets of the body. A target is the input transform of the body in the plan: the frame of its bone. After a teleport or on the first frame, that velocity is zero. While a body reacts, the stage does not set a kinematic target for it and does not put it at a place, except for R17.
+R7. A hit on a calm character starts a reaction: each reacting body of that character becomes dynamic with gravity scale 0 (`setKind`; the plan does not change, V8). Each body gets the linear and angular velocity of its tracked motion (`setVelocity`), from the last two targets of the body. The linear velocity is that of the centre of mass of the body (R11). A target is the input transform of the body in the plan: the frame of its bone. After a teleport or on the first frame, that velocity is zero. While a body reacts, the stage does not set a kinematic target for it and does not put it at a place, except for R17.
 
 R8. The stage joins each reacting body to the nearest ancestor body with a spherical joint (`setJoints`). The nearest ancestor body is the body of the nearest ancestor bone that has a body (`HUMANOID_PARENTS`; a shoulder has no body, so an upper arm joins the chest, or the spine on a rig without a chest). The frame of a body is the frame of its bone, so the anchor in the child body is the zero vector, and the anchor in the parent body is the origin of the child bone in the frame of the parent body, from the targets at the start (V4). The hips body stays kinematic and holds the chain. When the reaction ends, the joint list is empty again.
 
@@ -113,23 +115,23 @@ R10. A hit on a character that reacts or fades applies its impulse (R9), sets th
 
 ### While it reacts
 
-R11. Before each step, for each reacting body, the stage sets the velocities with the pose spring, and then applies the impulse parts that are due (R9): `dw = (wn² · e_r + 2 · wn · (w_t − w)) · dt` and `dv = (wn² · e_p + 2 · wn · (v_t − v)) · dt`. `e_r` is the rotation from the body to its target as an axis times an angle in radians. `e_p` is the position difference. `w_t` and `v_t` are the tracked velocities. The targets of a frame with more than 1 step move in equal parts, as kinematic targets do. In a frame that drops ticks, the targets go to the new places over the steps of the frame in the same way, and the reaction continues (V9).
+R11. Before each step, for each reacting body, the stage sets the velocities with the pose spring, and then applies the impulse parts that are due (R9): `dw = (wn² · e_r + 2 · wn · (w_t − w)) · dt` and `dv = (wn² · e_p + 2 · wn · (v_t − v)) · dt`. `e_r` is the rotation from the body to its target as an axis times an angle in radians. `e_p` is the position difference. `w_t` and `v_t` are the tracked velocities. The engine has the linear velocity of a body at its centre of mass, and the origin of a plan body is its bone. Thus `e_p`, `v`, and `v_t` are for the centre of mass: the centre of the shape of the body (`offset` of the plan), on the body and on the target. `e_r` and `e_p` compare the body with its target at the start of the step. `w_t` and `v_t` are the velocities that take the target from its place at the start of the step to its place at the end of the step. The targets of a frame with more than 1 step move in equal parts, as kinematic targets do. In a frame that drops ticks, the targets go to the new places over the steps of the frame in the same way, and the reaction continues (V9).
 
 R12. The hips, legs, and feet bodies stay kinematic. A reacting body collides with Dynamic props only, as before.
 
 ### Output
 
-R13. For each reacting bone `b`, the physics offset is `O_b = conj(T_p) · conj(D_a) · D_b · T_p`, with `D_b = S_b · conj(T_b)`, as the design defines `T`, `S`, `a`, and `p`. The stage keeps the axis of `O_b`, limits its angle to `REACTION_MAX_ANGLE`, and multiplies the angle by the weight. The shown offset of a bone then moves toward this value by `REACTION_MAX_STEP` at most in one tick (D12). The stage writes `O_b · B_b`, with the shown offset as `O_b`, to `boneOffsets[b]` of the pose that leaves the stage, where `B_b` is the offset that came in. Only rotations go out. The proof of the formula is a test with `skeletonOf`: with the weight 1 and below the limits, `skeletonOf` of the pose that leaves the stage gives each reacting bone the rotation of its body, within 0.01°. The stage makes a new pose object for a character that reacts; it does not change the pose that came in.
+R13. For each reacting bone `b`, the physics offset is `O_b = conj(T_p) · conj(D_a) · D_b · T_p`, with `D_b = S_b · conj(T_b)`, as the design defines `T`, `S`, `a`, and `p`. The stage keeps the axis of `O_b`, limits its angle to `REACTION_MAX_ANGLE`, and multiplies the angle by the weight. The shown offset of a bone then moves toward this value by `REACTION_MAX_STEP` at most in one tick (D12); a frame with n steps permits n times that angle. The stage writes `O_b · B_b`, with the shown offset as `O_b`, to `boneOffsets[b]` of the pose that leaves the stage, where `B_b` is the offset that came in. On a rig without a chest bone, a `chest` offset of the pose acts on the spine after the `spine` offset (`blendBones`); if the pose has a `chest` offset, the stage writes the value of the spine there. Only rotations go out. `p` is the nearest ancestor of `b` that the rig has, as `skeletonOf` uses it, so the stage needs the target rotation of each bone above a reacting bone, also of a bone without a body. The proof of the formula is a test with `skeletonOf`: with the weight 1 and below the limits, `skeletonOf` of the pose that leaves the stage gives each reacting bone the rotation of its body, within 0.01°. The stage makes a new pose object for a character that reacts; it does not change the pose that came in.
 
 ### End
 
-R14. End rule: when each reacting body is within `REACTION_END_ANGLE` and `REACTION_END_DISTANCE` of its target for `REACTION_END_TICKS` ticks, or `REACTION_MAX_SECONDS` passed since the last hit (V5), the target of the weight becomes 0.
+R14. End rule: when each reacting body is within `REACTION_END_ANGLE` and `REACTION_END_DISTANCE` of its target for `REACTION_END_TICKS` ticks, or `REACTION_MAX_SECONDS` passed since the last hit (V5), the target of the weight becomes 0. The times of R14 and R15 are counts of steps: 30 steps for `REACTION_MAX_SECONDS` and 12 steps for `REACTION_FADE_SECONDS`.
 
-R15. The weight moves to its target at the rate `1 / REACTION_FADE_SECONDS`. A reaction that starts from calm has the weight 1 at once, because its offsets start at zero. When the weight is 0 and its target is 0, the stage removes the joints, makes the bodies kinematic at their targets, and the character is calm (D5).
+R15. The weight moves to its target at the rate `1 / REACTION_FADE_SECONDS`. A reaction that starts from calm has the weight 1 at once, because its offsets start at zero. When the weight is 0 and its target is 0, the stage removes the joints, makes the bodies kinematic at their targets, and the character is calm (D5). If the limit of R13 kept a shown offset above zero, that offset first goes to zero in the next frames, with the bodies kinematic. The character is calm when each shown offset is zero. A hit in that time starts a reaction again and keeps the shown offsets.
 
 R16. A calm character adds no dynamic body, no joint, and no bone offset. Its pose leaves the stage as the same value that came in.
 
-R17. A world reset, a teleport of the character, a model change, Collide off, or a hidden character makes the character calm at once (V2). `reaction` set to 0 sets the target of the weight to 0 (V3).
+R17. A world reset, a teleport of the character, a model change, Collide off, or a hidden character makes the character calm at once (V2). `reaction` set to 0 sets the target of the weight to 0 (V3). A character that became calm at once has no count of R6 for the next hit.
 
 R18. The values of a reacting body are part of the reset rule of slice 2: a value that is not finite makes a new world.
 
@@ -170,7 +172,8 @@ R30. The slice claims no result that it did not measure. Windows beyond the buil
 ## E — Entities
 
 - Research: `switch.mjs`, a section in the research `README.md`, raw output in `results.txt`.
-- Session: `physics/reaction.ts` (`ReactionState`, `REACTION_*` constants, `springStep`, `reactionOffsets`, `limitAngle`, `stepReaction`); `physics/stage.ts` (the reaction step, the contacts); `physics/engine.ts` and `rapier-engine.ts` (the 4 members); `physics/plan.ts` (the joint list of a character).
+- Session: `physics/reaction.ts` (`ReactionState`, the `REACTION_*` constants, `REACTING_BONES`, `springStep`, `trackedMotion`, `reactionJoints`, `jointsOf`, `findHits`, `hitImpulse`, `hitReaction`, `stepReaction`, `endReaction`, `reactionOffsets`, `limitAngle`, `scaleAngle`, `turnToward`, `showReaction`, `runCommands`); `physics/stage.ts` (the reaction step, the contacts); `physics/engine.ts` and `rapier-engine.ts` (the 4 members). The joint list of a character is in `reaction.ts`, and `plan.ts` does not change.
+- The reaction module gives a new state and a list of commands for the engine (`setKind`, `setVelocity`, `applyImpulse`, `place`). The stage calls `stepReaction` before each step, `findHits` and then `hitReaction` after each step, and `showReaction` one time in each frame after the steps.
 - Desktop: the Reaction field in `AvatarPhysicsFields.svelte`.
 - No new contract field, patch operation, session method, MCP tool, frame field, Blueprint node, or dependency.
 
@@ -182,7 +185,7 @@ The spike first, and the contract revision from its result. Then the pure reacti
 
 - `spdd/analysis/2026-12-23-physics-5-hit-reaction.md`, this file; the design for each behavior change and for the gate result.
 - `docs/evaluation/rigid-body-physics/research/switch.mjs` (new), `run.sh`, `README.md`, `results.txt`.
-- `packages/session/src/physics/reaction.ts` (new), `stage.ts`, `engine.ts`, `rapier-engine.ts`, `plan.ts`; `packages/session/test/physics-reaction.test.ts` (new), `physics-reaction.integration.test.ts` (new), `physics-engine.integration.test.ts`.
+- `packages/session/src/physics/reaction.ts` (new), `stage.ts`, `engine.ts`, `rapier-engine.ts`; `packages/session/test/physics-reaction.test.ts` (new), `physics-reaction.integration.test.ts` (new), `physics-engine.integration.test.ts`.
 - `apps/desktop/src/components/AvatarPhysicsFields.svelte` and its test.
 - `ARCHITECTURE.md`; `docs/handbook/characters.md`; `docs/evaluation/rigid-body-physics.md`; `docs/warudo-parity.md`.
 
