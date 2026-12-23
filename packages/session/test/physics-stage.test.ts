@@ -4,30 +4,34 @@ import { expect, it } from 'vitest';
 import { makeSmokeScene, PhysicsProbeSchema, physicsProbeOff, rotateByQuaternion, type AssetRecord, type AvatarPose, type AvatarRig, type MeshPhysics, type Quat, type SceneEntity, type SceneView, type Transform, type Vec3 } from '@opensekai/contracts';
 import { skeletonOf } from '../src/skeleton';
 import { TELEPORT_LIMITS } from '../src/spring-resets';
-import type { BodyState, PhysicsEngine, PhysicsWorld, WorldOptions } from '../src/physics/engine';
+import { multiplyQuat } from '../src/bone-offsets';
+import type { BodyState, Contact, JointSpec, PhysicsEngine, PhysicsWorld, WorldOptions } from '../src/physics/engine';
 import { launchVelocity, type LaunchPropEffect } from '../src/physics/launch';
-import { bodyKey, bodyOfBone, type BodySpec } from '../src/physics/plan';
+import { bodyKey, bodyOfBone, type BodyKind, type BodySpec } from '../src/physics/plan';
+import { REACTING_BONES, REACTION_END_TICKS, REACTION_FADE_SECONDS, REACTION_IMPULSE_STEPS, REACTION_MAX_SECONDS, REACTION_MAX_STEP, REACTION_REHIT_SECONDS, angleBetween, angleOf, hitImpulse, rotationOf } from '../src/physics/reaction';
 import { createPhysicsStage, FLOOR_BOUNCE, FLOOR_FRICTION, PHYSICS_GRAVITY, PHYSICS_MAX_STEPS, PHYSICS_PROBE_WINDOW, PHYSICS_RANGE, PHYSICS_RESET_LIMIT, PHYSICS_STEP_SECONDS, type PhysicsStage } from '../src/physics/stage';
 
 // Physics slice 2 R11 to R22 and R27: the stage with a stub of the engine interface (D9).
 // The stub world: in each step a dynamic body goes down 1 m, and a kinematic body goes to its target. A step takes 0.5 ms of the injected clock.
-interface StubBody { key: string; spec: BodySpec; state: BodyState; target: { position: Vec3; rotation: Quat } | null }
-interface StubWorld extends PhysicsWorld { options: WorldOptions; bodies: Map<string, StubBody>; calls: string[]; targets: Quat[]; steps: number; freed: boolean }
+// Slice 5: `setKind` changes the kind of a body. A dynamic body with the gravity scale 0 moves with its linear velocity, and its rotation
+// stays. The world keeps each impulse and does not apply it. Each step takes the next list of `state.contacts` as the contacts of that step.
+interface StubBody { key: string; spec: BodySpec; state: BodyState; target: { position: Vec3; rotation: Quat } | null; kind: BodyKind; gravity: number }
+interface StubWorld extends PhysicsWorld { options: WorldOptions; bodies: Map<string, StubBody>; calls: string[]; targets: Quat[]; steps: number; freed: boolean; joints: readonly JointSpec[]; impulses: { id: string; impulse: Vec3; point: Vec3 }[]; touching: Contact[] }
 function harness() {
-    const state = { clock: 0, throwSteps: 0, thrown: undefined as unknown, poison: null as string | null, loads: 0, logs: [] as unknown[], records: [] as AssetRecord[] };
+    const state = { clock: 0, throwSteps: 0, thrown: undefined as unknown, poison: null as string | null, loads: 0, logs: [] as unknown[], records: [] as AssetRecord[], contacts: [] as Contact[][] };
     const worlds: StubWorld[] = [];
     const engine: PhysicsEngine = {
         createWorld(options) {
             const bodies = new Map<string, StubBody>(), calls: string[] = [], targets: Quat[] = [];
             const world: StubWorld = {
-                options, bodies, calls, targets, steps: 0, freed: false,
+                options, bodies, calls, targets, steps: 0, freed: false, joints: [], impulses: [], touching: [],
                 setBodies(specs) {
                     calls.push(`setBodies ${specs.map(spec => spec.id).join(',')}`);
                     const keys = new Map(specs.map(spec => [spec.id, bodyKey(spec)]));
                     for (const [id, body] of bodies) if (keys.get(id) !== body.key) bodies.delete(id);
-                    for (const spec of specs) if (!bodies.has(spec.id)) bodies.set(spec.id, { key: keys.get(spec.id)!, spec, target: null, state: { position: [...spec.position], rotation: [...spec.rotation], linear: [0, 0, 0], angular: [0, 0, 0], mass: spec.mass } });
+                    for (const spec of specs) if (!bodies.has(spec.id)) bodies.set(spec.id, { key: keys.get(spec.id)!, spec, target: null, kind: spec.kind, gravity: 1, state: { position: [...spec.position], rotation: [...spec.rotation], linear: [0, 0, 0], angular: [0, 0, 0], mass: spec.mass } });
                 },
-                place(id, position, rotation) { calls.push(`place ${id} ${position.join(',')}`); const body = bodies.get(id); if (body) body.state = { ...body.state, position: [...position], rotation: [...rotation], linear: [0, 0, 0], angular: [0, 0, 0] }; },
+                place(id, position, rotation) { calls.push(`place ${id} ${position.join(',')}`); const body = bodies.get(id); if (body) { body.target = null; body.state = { ...body.state, position: [...position], rotation: [...rotation], linear: [0, 0, 0], angular: [0, 0, 0] }; } },
                 setTarget(id, position, rotation) { calls.push(`target ${id} ${position.join(',')}`); targets.push(rotation); const body = bodies.get(id); if (body) body.target = { position: [...position], rotation: [...rotation] }; },
                 setVelocity(id, linear, angular) { calls.push(`velocity ${id}`); const body = bodies.get(id); if (body) body.state = { ...body.state, linear, angular }; },
                 step() {
@@ -36,14 +40,19 @@ function harness() {
                     if (state.throwSteps > 0) { state.throwSteps -= 1; throw state.thrown === undefined ? new Error('step failed') : state.thrown; }
                     world.steps += 1;
                     for (const body of bodies.values()) {
-                        if (body.spec.kind === 'dynamic') body.state.position[1] -= 1;
+                        if (body.kind === 'dynamic' && body.gravity === 0) body.state.position = body.state.position.map((value, axis) => value + body.state.linear[axis]! * options.stepSeconds) as Vec3;
+                        else if (body.kind === 'dynamic') body.state.position[1] -= 1;
                         else if (body.target) { body.state.position = body.target.position; body.state.rotation = body.target.rotation; }
                     }
                     if (state.poison) { const body = bodies.get(state.poison); if (body) body.state.position[0] = Number.NaN; }
+                    world.touching = state.contacts.shift() ?? [];
                 },
                 read: id => { const body = bodies.get(id); return body ? structuredClone(body.state) : null; },
                 free() { world.freed = true; },
-                setKind() {}, setJoints() {}, applyImpulse() {}, contacts: () => [],
+                setKind(id, kind, gravity) { calls.push(`kind ${id} ${kind} ${gravity}`); const body = bodies.get(id); if (body) { body.kind = kind; body.gravity = gravity; body.target = null; } },
+                setJoints(joints) { calls.push(`joints ${joints.map(joint => `${joint.parent}>${joint.child}`).join(',')}`); world.joints = joints; },
+                applyImpulse(id, impulse, point) { calls.push(`impulse ${id}`); world.impulses.push({ id, impulse, point }); },
+                contacts: () => world.touching,
             };
             worlds.push(world);
             return world;
@@ -720,4 +729,330 @@ it('gives its state and the body plan of its last frame, and no body after a cle
     expect(bodyOfBone(view.plan.bodies, 'performer', 'head')).toMatchObject({ class: 'character', kind: 'kinematic' });
     h.stage.clear();
     expect(h.stage.view()).toEqual({ engine: 'off', plan: { bodies: [], skipped: [] } });
+});
+
+// Physics slice 5 R6 to R19, V9: the reaction in the stage, with the stub world. The ball is in the range of the stage, and its body
+// gets a velocity toward the character, so a contact of the stub passes the trigger rule (R6). In the stub a reacting body does not
+// turn, so a test turns a body to make an offset.
+const STEP_TICKS = (seconds: number) => Math.round(seconds / PHYSICS_STEP_SECONDS);
+const nearBall = prop('ball', [0, 50, 3], group({ shape: 'sphere' }));
+const touch = (extra: Partial<Contact> = {}): Contact => ({ propId: 'ball', bodyId: 'performer:head', point: [0, 1.5, 0.1], normal: [0, 0, 1], impulse: 5, ...extra });
+const turnX = (degrees: number): Quat => rotationOf([degrees * Math.PI / 180, 0, 0]);
+const UPPER = REACTING_BONES.map(bone => `performer:${bone}`);
+const LEG_TURNED = poseOf({ leftUpperLeg: { rotation: [HALF, 0, 0, HALF], space: 'normalized' } });
+const withReaction = (scene: SceneView, reaction: number) => withPerformer(scene, entity => ({ ...entity, physics: { collide: true, reaction } } as SceneEntity));
+// A character with its bodies in the world after the frame of tick 1. `hit` runs a frame of one step that has a contact of the ball on the head.
+async function readyToReact(...props: SceneEntity[]) {
+    const h = await readyWithCharacter(RIG, ...(props.length ? props : [nearBall]));
+    h.run([poseOf()], 1);
+    const since = (mark: number, kind = '') => h.world().calls.slice(mark).filter(call => call.startsWith(kind));
+    const hit = (tick: number, poses: AvatarPose[] = [poseOf()], next: SceneView = h.scene, contact = touch()) => {
+        h.world().bodies.get('ball')!.state.linear = [0, 0, -8];
+        h.state.contacts = [[contact]];
+        return h.run(poses, tick, next);
+    };
+    return { ...h, since, hit, mark: () => h.world().calls.length, body: (bone: string) => h.world().bodies.get(`performer:${bone}`)! };
+}
+
+it('starts a reaction on a hit: the upper-body bodies become dynamic with no gravity, get their tracked velocity, and get joints (slice 5 R6 to R8, R19)', async () => {
+    const h = await readyToReact(), poses = [poseOf()], mark = h.mark();
+    const out = h.hit(2, poses);
+    // The hit comes from the contacts after the step.
+    expect(h.since(mark)[0]).toBe('step');
+    expect(h.since(mark, 'kind ')).toEqual(UPPER.map(id => `kind ${id} dynamic 0`));
+    expect(h.since(mark, 'velocity ')).toEqual(UPPER.map(id => `velocity ${id}`));
+    expect(h.since(mark, 'impulse ')).toEqual([]);
+    // Each reacting body is on the nearest body above it. A shoulder has no body, so an upper arm is on the chest.
+    expect(h.world().joints.map(joint => `${joint.parent}>${joint.child}`)).toEqual([
+        'performer:hips>performer:spine', 'performer:spine>performer:chest', 'performer:chest>performer:neck', 'performer:neck>performer:head',
+        'performer:chest>performer:leftUpperArm', 'performer:leftUpperArm>performer:leftLowerArm', 'performer:leftLowerArm>performer:leftHand',
+        'performer:chest>performer:rightUpperArm', 'performer:rightUpperArm>performer:rightLowerArm', 'performer:rightLowerArm>performer:rightHand',
+    ]);
+    for (const id of UPPER) expect(h.world().bodies.get(id)).toMatchObject({ kind: 'dynamic', gravity: 0 });
+    for (const bone of ['hips', 'leftUpperLeg', 'rightFoot']) expect(h.body(bone)).toMatchObject({ kind: 'kinematic', gravity: 1 });
+    expect(h.stage.probe()).toMatchObject({ engine: 'ready', reacting: ['performer'], characterBodies: 17, resets: 0 });
+    expect(PhysicsProbeSchema.safeParse(h.stage.probe()).success).toBe(true);
+    // R13: no shown offset is above zero, so the pose leaves as the object that came in. The plan keeps the kind `kinematic` (V8).
+    expect(out.poses).toBe(poses);
+    expect(bodyOfBone(h.stage.view().plan.bodies, 'performer', 'head')).toMatchObject({ kind: 'kinematic' });
+    expect(h.world().calls.filter(call => call.startsWith('setBodies')).length).toBe(1);
+});
+
+it('starts no reaction for a contact that does not pass the trigger rule, and gives the same pose object (slice 5 R6, R16, V1)', async () => {
+    const h = await readyToReact(), poses = [poseOf()], mark = h.mark();
+    // A contact on a leg body, a contact with a small impulse, and a contact of a prop that does not move toward the body.
+    expect(h.hit(2, poses, h.scene, touch({ bodyId: 'performer:leftUpperLeg' })).poses).toBe(poses);
+    expect(h.hit(3, poses, h.scene, touch({ impulse: 0.4 })).poses).toBe(poses);
+    h.state.contacts = [[touch()]];
+    h.world().bodies.get('ball')!.state.linear = [0, 0, -0.5];
+    expect(h.run(poses, 4).poses).toBe(poses);
+    expect([...h.since(mark, 'kind '), ...h.since(mark, 'joints'), ...h.since(mark, 'impulse ')]).toEqual([]);
+    expect(h.stage.probe().reacting).toEqual([]);
+});
+
+it('before each step of a reaction: the pose spring, then one part of the impulse; a reacting body gets no target and no place (slice 5 R7, R9, R11)', async () => {
+    const h = await readyToReact();
+    h.hit(2);
+    const moved = poseOf({ ...ARM_TURNED.bones, ...LEG_TURNED.bones });
+    let mark = h.mark();
+    h.run([moved], 3);
+    expect(h.since(mark, 'velocity ')).toEqual(UPPER.map(id => `velocity ${id}`));
+    expect(h.since(mark).slice(10, 12)).toEqual(['impulse performer:head', 'target performer:leftUpperLeg ' + h.body('leftUpperLeg').state.position.join(',')]);
+    expect(h.since(mark).at(-1)).toBe('step');
+    // The arm bodies react: only the leg bodies follow the pose as kinematic bodies.
+    expect(h.calls('target').slice(-3).map(call => call.split(' ')[1])).toEqual(['performer:leftUpperLeg', 'performer:leftLowerLeg', 'performer:leftFoot']);
+    expect(h.since(mark, 'target ').length).toBe(3);
+    expect(h.since(mark, 'place ')).toEqual([]);
+    // A frame of 3 steps: the other 3 parts, one before each step. After that, the hit is fully applied.
+    mark = h.mark();
+    h.run([moved], 6);
+    expect(h.since(mark).filter(call => call === 'step' || call.startsWith('impulse'))).toEqual(['impulse performer:head', 'step', 'impulse performer:head', 'step', 'impulse performer:head', 'step']);
+    expect(h.since(mark, 'velocity ').length).toBe(30);
+    mark = h.mark();
+    h.run([moved], 7);
+    expect(h.since(mark, 'impulse ')).toEqual([]);
+    // R9: the parts are equal, and their sum is the impulse of the hit with the mass of the body.
+    const impulses = h.world().impulses, mass = h.body('head').state.mass;
+    expect(impulses.length).toBe(REACTION_IMPULSE_STEPS);
+    near(impulses[0]!.impulse, hitImpulse(touch(), mass, 1).map(value => value / REACTION_IMPULSE_STEPS));
+    for (const part of impulses) expect(part.impulse).toEqual(impulses[0]!.impulse);
+});
+
+it('one prop gives one hit on a character in the time of the rule, and a later hit adds to the reaction (slice 5 R6, R10)', async () => {
+    const h = await readyToReact(), again = 2 + STEP_TICKS(REACTION_REHIT_SECONDS);
+    h.hit(2);
+    h.hit(3);
+    for (let tick = 4; tick < again; tick++) h.run([poseOf()], tick);
+    expect(h.world().impulses.length).toBe(REACTION_IMPULSE_STEPS);
+    // The end rule passed in the stub, where each body is on its target: the weight goes down. The hit stops that.
+    const mark = h.mark();
+    h.hit(again);
+    expect(h.since(mark, 'kind ')).toEqual([]);
+    for (let tick = again + 1; tick <= again + REACTION_END_TICKS; tick++) h.run([poseOf()], tick);
+    expect(h.world().impulses.length).toBe(2 * REACTION_IMPULSE_STEPS);
+    expect(h.stage.probe().reacting).toEqual(['performer']);
+    expect(h.since(mark, 'kind ')).toEqual([]);
+});
+
+it('ends a reaction by the end rule and the fade: the bodies are kinematic at their targets, the joints are gone, and the character is calm (slice 5 R14 to R16, R19)', async () => {
+    const h = await readyToReact();
+    h.hit(2);
+    // In the stub each body stays on its target, so the end rule passes after its ticks. The weight then goes to 0 in the fade time.
+    const last = 2 + REACTION_END_TICKS + STEP_TICKS(REACTION_FADE_SECONDS) - 1;
+    for (let tick = 3; tick < last; tick++) {
+        h.run([poseOf()], tick);
+        expect(h.stage.probe().reacting, String(tick)).toEqual(['performer']);
+    }
+    expect(h.since(0, 'kind ').length).toBe(10);
+    const mark = h.mark(), poses = [poseOf()];
+    expect(h.run(poses, last).poses).toBe(poses);
+    expect(h.since(mark, 'kind ')).toEqual(UPPER.map(id => `kind ${id} kinematic 1`));
+    expect(h.since(mark, 'place ').map(call => call.split(' ')[1])).toEqual(UPPER);
+    expect(h.since(mark, 'joints')).toEqual(['joints ']);
+    expect(h.stage.probe().reacting).toEqual([]);
+    near(h.body('head').state.position, RIG.modelPositions!.head!);
+    // The character is calm: the next frames have no spring, and the arm follows the pose as a kinematic body again.
+    const calm = h.mark();
+    h.run([ARM_TURNED], last + 1);
+    expect(h.since(calm, 'velocity ')).toEqual([]);
+    expect(h.since(calm, 'target ').length).toBe(3);
+});
+
+it('ends a reaction by the time limit when a body stays away from its target (slice 5 R14, V5)', async () => {
+    const h = await readyToReact();
+    h.hit(2);
+    h.body('head').state.rotation = turnX(20);
+    const last = 2 + STEP_TICKS(REACTION_MAX_SECONDS) + STEP_TICKS(REACTION_FADE_SECONDS);
+    for (let tick = 3; tick < last; tick++) h.run([poseOf()], tick);
+    expect(h.stage.probe().reacting).toEqual(['performer']);
+    expect(h.since(0, 'kind ').length).toBe(10);
+    h.run([poseOf()], last);
+    expect(h.since(0, 'kind ').length).toBe(20);
+    expect(h.stage.probe().reacting).toEqual([]);
+});
+
+it('writes the shown offset of a bone to a new pose object, with the limit of one tick for each step, and does not change the pose that came in (slice 5 R13)', async () => {
+    const h = await readyToReact(), tilt: Quat = rotationOf([0, 0, 0.2]);
+    const poses = [{ ...poseOf({ head: { rotation: [0, 0, 0, 1], space: 'normalized' } }), boneOffsets: { head: tilt, neck: tilt } }], copy = structuredClone(poses);
+    h.hit(2, poses);
+    // The head body is 40° from its target.
+    h.body('head').state.rotation = multiplyQuat(turnX(40), h.body('head').state.rotation);
+    const shownOf = (out: { poses: AvatarPose[] }) => angleBetween(out.poses[0]!.boneOffsets!.head!, tilt);
+    const first = h.run(poses, 3);
+    expect(first.poses).not.toBe(poses);
+    expect(first.poses[0]).not.toBe(poses[0]);
+    expect(poses).toEqual(copy);
+    // `O · B`: the offset that came in stays under the physics offset, and each other field is the value that came in.
+    expect(shownOf(first)).toBeCloseTo(REACTION_MAX_STEP, 6);
+    expect(first.poses[0]).toEqual({ ...poses[0], boneOffsets: { head: first.poses[0]!.boneOffsets!.head, neck: tilt } });
+    expect(first.poses[0]!.bones).toBe(poses[0]!.bones);
+    // A frame of 2 steps permits 2 times the limit. A frame without a step keeps the shown offset.
+    expect(shownOf(h.run(poses, 5))).toBeCloseTo(3 * REACTION_MAX_STEP, 6);
+    expect(shownOf(h.run(poses, 5))).toBeCloseTo(3 * REACTION_MAX_STEP, 6);
+    expect(shownOf(h.run(poses, 6))).toBeCloseTo(4 * REACTION_MAX_STEP, 6);
+    expect(shownOf(h.run(poses, 7))).toBeCloseTo(40, 6);
+    expect(poses).toEqual(copy);
+});
+
+it('gives a character without a pose a pose that has only the physics offsets, when the frame has room for it (slice 5 R13)', async () => {
+    const h = await readyToReact();
+    h.hit(2, []);
+    h.body('head').state.rotation = turnX(5);
+    const none: AvatarPose[] = [];
+    const out = h.run(none, 3);
+    expect(none).toEqual([]);
+    expect(out.poses).toEqual([{ avatarId: 'performer', bones: {}, expressions: {}, boneOffsets: { head: out.poses[0]!.boneOffsets!.head } }]);
+    expect(angleOf(out.poses[0]!.boneOffsets!.head!)).toBeCloseTo(5, 6);
+    // The frame has 2 poses at most. With 2 poses of other characters, the reaction of this frame is not shown.
+    const full: AvatarPose[] = [{ ...poseOf(), avatarId: 'other_a' }, { ...poseOf(), avatarId: 'other_b' }];
+    expect(h.run(full, 4).poses).toBe(full);
+});
+
+it('uses the targets of each step, not of the frame, for the pose spring (slice 5 R11)', async () => {
+    const h = await readyToReact(), hand = RIG.modelPositions!.leftHand!;
+    // The character goes 0.03 m in each tick. The hit gives each reacting body that velocity.
+    h.hit(2, [poseOf()], movedBy(h.scene, 0.03));
+    near(h.body('leftHand').state.linear, [0.03 / PHYSICS_STEP_SECONDS, 0, 0]);
+    // A frame of 2 steps: the target moves 0.03 m in each step, so a body that is on its target stays on it.
+    const mark = h.mark();
+    h.run([poseOf()], 4, movedBy(h.scene, 0.09));
+    near(h.body('leftHand').state.position, [hand[0] + 0.09, hand[1], hand[2]]);
+    near(h.body('leftHand').state.linear, [0.03 / PHYSICS_STEP_SECONDS, 0, 0]);
+    expect(h.since(mark, 'target performer:leftHand ')).toEqual([]);
+    expect(h.body('leftHand').kind).toBe('dynamic');
+});
+
+it('continues a reaction in a frame that dropped ticks, while the calm bodies go to their places with no sweep (slice 5 V9, slice 2 V11)', async () => {
+    const h = await readyToReact();
+    h.hit(2);
+    const mark = h.mark();
+    h.run([poseOf({ ...ARM_TURNED.bones, ...LEG_TURNED.bones })], 4 + PHYSICS_MAX_STEPS);
+    expect(h.since(mark, 'place ').map(call => call.split(' ')[1])).toEqual(['performer:leftUpperLeg', 'performer:leftLowerLeg', 'performer:leftFoot']);
+    expect(h.since(mark, 'target ')).toEqual([]);
+    expect(h.since(mark, 'velocity ').length).toBe(10 * PHYSICS_MAX_STEPS);
+    expect(h.since(mark, 'kind ')).toEqual([]);
+    expect(h.stage.probe()).toMatchObject({ reacting: ['performer'], steps: PHYSICS_MAX_STEPS, resets: 0 });
+});
+
+it('lets the bodies follow their targets again when a reaction ends in a step of a longer frame (slice 5 R15)', async () => {
+    const h = await readyToReact(), hand = RIG.modelPositions!.leftHand!;
+    const last = 2 + REACTION_END_TICKS + STEP_TICKS(REACTION_FADE_SECONDS) - 1;
+    // The character goes 0.03 m in each tick, and each reacting body stays on its target.
+    h.hit(2, [poseOf()], movedBy(h.scene, 0.03));
+    for (let tick = 3; tick < last; tick++) h.run([poseOf()], tick, movedBy(h.scene, 0.03 * (tick - 1)));
+    // The bodies become kinematic before the first step of this frame, and the frame has one more step.
+    const mark = h.mark();
+    h.run([poseOf()], last + 1, movedBy(h.scene, 0.03 * last));
+    expect(h.since(mark, 'kind ').length).toBe(10);
+    expect(h.since(mark, 'target performer:leftHand ').length).toBe(2);
+    expect(h.body('leftHand').kind).toBe('kinematic');
+    near(h.body('leftHand').state.position, [hand[0] + 0.03 * last, hand[1], hand[2]]);
+    expect(h.stage.probe().reacting).toEqual([]);
+});
+
+// R17 and V2. Each case ends the reaction in one frame: the bodies that stay are kinematic, the world has no joint, and the pose is the object that came in.
+it.each([
+    ['its root makes a teleport', (scene: SceneView) => movedBy(scene, 2), 17],
+    ['its model changes', null, 17],
+    ['its scale changes', (scene: SceneView) => withPerformer(scene, entity => ({ ...entity, transform: { ...entity.transform, scale: [1.1, 1.1, 1.1] } })), 17],
+    ['Collide goes off', (scene: SceneView) => withPerformer(scene, entity => ({ ...entity, physics: { collide: false, reaction: 1 } } as SceneEntity)), 0],
+    ['it is hidden', (scene: SceneView) => withPerformer(scene, entity => ({ ...entity, visible: false })), 0],
+    ['the scene has no Dynamic prop', (scene: SceneView) => ({ ...scene, entities: scene.entities.map(entity => entity.id === 'ball' ? { ...entity, physics: group({ body: 'fixed', shape: 'sphere' }) } as SceneEntity : entity) }), 0],
+] as const)('makes a reacting character calm at once when %s (slice 5 R17)', async (_, change, bodies) => {
+    const h = await readyToReact();
+    h.hit(2);
+    h.body('head').state.rotation = turnX(20);
+    const shown = h.run([poseOf()], 3);
+    expect(angleOf(shown.poses[0]!.boneOffsets!.head!)).toBeCloseTo(REACTION_MAX_STEP, 6);
+    if (!change) h.state.records = [{ ...heroRecord(), bounds: { min: [-0.7, 0, -0.2], max: [0.7, 1.7, 0.15] } }];
+    const mark = h.mark(), poses = [poseOf()];
+    const out = h.run(poses, 4, change ? change(h.scene) : h.scene);
+    expect(out.poses).toBe(poses);
+    expect(h.stage.probe()).toMatchObject({ engine: 'ready', reacting: [], characterBodies: bodies, resets: 0 });
+    expect(h.since(mark, 'kind ')).toEqual(UPPER.map(id => `kind ${id} kinematic 1`));
+    expect(h.since(mark, 'joints')).toEqual(['joints ']);
+    expect(h.since(mark, 'velocity ')).toEqual([]);
+    expect(h.characterIds().length).toBe(bodies);
+    for (const id of h.characterIds()) expect(h.world().bodies.get(id)!.kind, id).toBe('kinematic');
+    if (bodies === 0) return;
+    // The bodies are at the places of this frame.
+    const plan = h.stage.view().plan.bodies;
+    for (const id of UPPER) near(h.world().bodies.get(id)!.state.position, plan.find(spec => spec.id === id)!.position);
+    // The next frames are those of a calm character.
+    const calm = h.mark();
+    expect(h.run(poses, 5, change ? change(h.scene) : h.scene).poses).toBe(poses);
+    expect(h.since(calm).filter(call => call !== 'step')).toEqual([]);
+});
+
+it('drops each reaction with the world: a reset and a clear leave no reacting character (slice 5 R17, R18)', async () => {
+    const h = await readyToReact(), poses = [poseOf()];
+    h.hit(2);
+    h.state.throwSteps = 1;
+    expect(h.run(poses, 3).poses).toBe(poses);
+    expect(h.stage.probe()).toMatchObject({ engine: 'ready', reacting: [], resets: 1 });
+    h.run(poses, 4);
+    expect(h.worlds.length).toBe(2);
+    expect(h.world().calls.filter(call => call.startsWith('kind ') || call.startsWith('joints'))).toEqual([]);
+    // A value of a reacting body that is not finite is a reset.
+    h.hit(5);
+    expect(h.stage.probe().reacting).toEqual(['performer']);
+    h.state.poison = 'performer:head';
+    expect(h.run(poses, 6).poses).toBe(poses);
+    expect(h.stage.probe()).toMatchObject({ reacting: [], resets: 2 });
+    h.state.poison = null;
+    h.run(poses, 7);
+    h.hit(8);
+    expect(h.stage.probe().reacting).toEqual(['performer']);
+    h.stage.clear();
+    expect(h.stage.probe().reacting).toEqual([]);
+    h.run(poses, 9);
+    expect(h.worlds.length).toBe(4);
+    expect(h.stage.probe()).toMatchObject({ engine: 'ready', reacting: [], characterBodies: 17 });
+});
+
+it('a character that became calm at once has no count of the last hit: the same prop can hit it in the next step (slice 5 R17)', async () => {
+    const h = await readyToReact();
+    h.hit(2);
+    const mark = h.mark();
+    h.hit(3, [poseOf()], movedBy(h.scene, 2));
+    expect(h.since(mark, 'kind ')).toEqual([...UPPER.map(id => `kind ${id} kinematic 1`), ...UPPER.map(id => `kind ${id} dynamic 0`)]);
+    expect(h.stage.probe().reacting).toEqual(['performer']);
+    // After a teleport the tracked velocity is zero.
+    expect(h.body('leftHand').state.linear).toEqual([0, 0, 0]);
+});
+
+it('starts no reaction for a character with the reaction 0, and ends a reaction over the fade time when the reaction becomes 0 (slice 5 R6, R17, V3)', async () => {
+    const h = await readyToReact(), off = withReaction(h.scene, 0), poses = [poseOf()];
+    expect(h.hit(2, poses, off).poses).toBe(poses);
+    expect(h.since(0, 'kind ')).toEqual([]);
+    expect(h.stage.probe().reacting).toEqual([]);
+    // A reaction of 0.5 gives half of the impulse.
+    h.hit(3, poses, withReaction(h.scene, 0.5));
+    h.run(poses, 4, withReaction(h.scene, 0.5));
+    near(h.world().impulses[0]!.impulse, hitImpulse(touch(), h.body('head').state.mass, 0.5).map(value => value / REACTION_IMPULSE_STEPS));
+    h.body('head').state.rotation = turnX(20);
+    // With the reaction 0 the weight goes down from the next step, and the character is calm after the fade time, not at once.
+    const fade = STEP_TICKS(REACTION_FADE_SECONDS);
+    for (let tick = 5; tick < 4 + fade; tick++) {
+        h.run(poses, tick, off);
+        expect(h.stage.probe().reacting, String(tick)).toEqual(['performer']);
+    }
+    expect(h.since(0, 'kind ').length).toBe(10);
+    h.run(poses, 4 + fade, off);
+    expect(h.since(0, 'kind ').length).toBe(20);
+    expect(h.stage.probe().reacting).toEqual([]);
+});
+
+it('does a launch and starts a reaction in one frame: the trigger rule has the velocity of the launch (slice 4 R12, slice 5 R6)', async () => {
+    const ball = prop('ball', [0, 1.5, 3], group({ shape: 'sphere' }));
+    const h = await readyToReact(ball), poses = [poseOf()];
+    const run = (tick: number, launches?: LaunchPropEffect[]) => { h.state.contacts = [[touch()]]; return h.stage.advance({ scene: h.scene, poses, tick, revision: 0, ...(launches ? { launches } : {}) }); };
+    // The ball of the stub does not move toward the character, so its contact is not a hit.
+    run(2);
+    expect(h.stage.probe().reacting).toEqual([]);
+    const mark = h.mark();
+    expect(run(3, [launchOf()]).dropped).toBeUndefined();
+    expect(h.since(mark).slice(0, 3)).toEqual(['place ball 0,1.5,3', 'velocity ball', 'step']);
+    expect(h.since(mark, 'kind ').length).toBe(10);
+    expect(h.stage.probe().reacting).toEqual(['performer']);
 });

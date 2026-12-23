@@ -11,6 +11,8 @@ import { TELEPORT_LIMITS } from '../src/spring-resets';
 
 // Boundary: the physics stage with the real Rapier WASM module in Node (physics slice 3 R7 to R11). The character is `performer` of the
 // smoke scene with the VRM 1 rig of the skeleton vectors: its head bone is at 1.43 m and its arms are held out along X at 1.31 m.
+// These tests are for the kinematic bodies of slice 3. The character has the reaction 0, so a hit starts no reaction (slice 5 R6).
+const NO_REACTION: AvatarPhysics = { collide: true, reaction: 0 };
 const vectors = JSON.parse(readFileSync(fileURLToPath(new URL('../../../fixtures/pose/skeleton-vectors.json', import.meta.url)), 'utf8')) as { models: Record<string, { rig: AvatarRig }> };
 const RIG = vectors.models.vrm1!.rig;
 const RECORD: AssetRecord = { id: 'fixture_vrm_1', format: 'vrm', sha256: 'a'.repeat(64), bytes: 1, sourceUrl: null, licenseLabel: 'fixture', importerVersion: 1, name: 'hero', expressions: [], rig: RIG, bounds: { min: [-0.7, 0, -0.2], max: [0.7, 1.63, 0.15] } };
@@ -23,7 +25,7 @@ const ball = (position: Vec3, physics?: Partial<MeshPhysics>): SceneEntity => ({
 const plate = (centre: Vec3, top: number): SceneEntity => ({ id: 'plate', name: 'plate', visible: true, transform: { ...UNIT, position: [centre[0], top - 0.02, centre[2]], scale: [0.5, 0.04, 0.5] }, kind: 'mesh', source: { kind: 'box' }, physics: { body: 'fixed', shape: 'box', mass: 1, bounce: 0, friction: 0.8 } });
 const sceneOf = (performer: { transform?: Partial<Transform>; visible?: boolean; physics?: AvatarPhysics }, ...props: SceneEntity[]): SceneView => {
     const scene = makeSmokeScene();
-    scene.entities = [...scene.entities.filter(entity => entity.kind === 'avatar').map(entity => ({ ...entity, visible: performer.visible ?? true, transform: { ...UNIT, ...performer.transform }, ...(performer.physics ? { physics: performer.physics } : {}) } as SceneEntity)), ...props];
+    scene.entities = [...scene.entities.filter(entity => entity.kind === 'avatar').map(entity => ({ ...entity, visible: performer.visible ?? true, transform: { ...UNIT, ...performer.transform }, physics: performer.physics ?? NO_REACTION } as SceneEntity)), ...props];
     return scene;
 };
 const pose = (bones: AvatarPose['bones'] = {}): AvatarPose => ({ avatarId: 'performer', bones, expressions: {} });
@@ -165,7 +167,7 @@ it('a session gives its poses to the stage: a ball bounces off the head, and eac
     const sceneWith = (physical: boolean): SceneView => {
         const scene = makeSmokeScene(), prop = ball([centre[0], centre[1] + 1, centre[2]]);
         // The idle animation gives the character a pose in each frame.
-        scene.entities = scene.entities.map(entity => entity.kind === 'avatar' ? { ...entity, idleAnimation: { kind: 'builtin', enabled: true } } : entity);
+        scene.entities = scene.entities.map(entity => entity.kind === 'avatar' ? { ...entity, idleAnimation: { kind: 'builtin', enabled: true }, physics: NO_REACTION } : entity);
         scene.entities.push(physical ? prop : { ...prop, physics: undefined } as SceneEntity);
         return JSON.parse(JSON.stringify(scene)) as SceneView;
     };

@@ -1,6 +1,6 @@
 import { HUMANOID_PARENTS, type AssetBounds, type AssetRecord, type AvatarPose, type AvatarRig, type Id, type PhysicsSkipReason, type Quat, type SceneView, type Vec3 } from '@opensekai/contracts';
 import { normalize } from '../bone-offsets';
-import { skeletonOf } from '../skeleton';
+import { skeletonOf, type BoneFrame } from '../skeleton';
 
 // Physics slice 2 R7 to R10 and slice 3 R1 to R7: the bodies that the physics stage makes for an evaluated scene. Pure data; no engine type.
 export const PHYSICS_MIN_HALF_EXTENT = 0.005;
@@ -50,7 +50,15 @@ export interface BodySpec {
     bone?: string;
 }
 export type SkipReason = PhysicsSkipReason;
-export interface BodyPlan { bodies: BodySpec[]; skipped: { entityId: Id; reason: SkipReason }[] }
+export interface BodyPlan {
+    bodies: BodySpec[];
+    skipped: { entityId: Id; reason: SkipReason }[];
+    /**
+     * Slice 5 R13: the world frame of each bone of each character that has bodies, also of a bone without a body (a shoulder,
+     * the upper chest). The plan has this field only when a character has bodies.
+     */
+    skeletons?: { entityId: Id; bones: Record<string, BoneFrame> }[];
+}
 
 const keyOf = ({ class: bodyClass, kind, shape, offset, orientation, mass, bounce, friction, angularDamping }: BodySpec): string =>
     JSON.stringify([bodyClass, kind, shape, offset, orientation, mass, bounce, friction, angularDamping]);
@@ -225,6 +233,7 @@ export function planBodies(scene: SceneView, record: (assetId: Id) => AssetRecor
         const reason = !result.ok && result.reason !== 'rawBones' ? result.reason : !model.bounds ? 'noBounds' : !result.ok ? result.reason : null;
         if (reason !== null || !result.ok) { plan.skipped.push({ entityId: entity.id, reason: reason ?? 'rawBones' }); continue; }
         characters += 1;
+        (plan.skeletons ??= []).push({ entityId: entity.id, bones: result.skeleton.bones });
         for (const body of bodiesAtScale(model, model.rig!, model.bounds!, result.skeleton.scale)) {
             const frame = result.skeleton.bones[body.bone];
             if (!frame) continue;
