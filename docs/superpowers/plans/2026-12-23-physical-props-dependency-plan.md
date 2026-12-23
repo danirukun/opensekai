@@ -1,0 +1,61 @@
+# Physical props and hit reactions — dependency plan
+
+**Spec:** [physical props design](../specs/2026-12-22-physical-props-design.md) (approved 2026-12-23). **Decision record:** [ADR 0003](../../adr/0003-rigid-body-physics-in-the-session.md) (Proposed). **Research:** [rigid body physics research](../../evaluation/rigid-body-physics/research/README.md).
+
+The design has five slices. Each slice gets its own SPDD contract and its own implementation plan. The contracts are written now. Each implementation plan is written when its inputs are known, because later slices depend on facts that earlier slices measure: the cost of the stage in the WebView worker (slice 2), the body proportions on a real avatar (slice 3), and the result of the reaction spike (slice 5, operation 1).
+
+## Slices
+
+| # | Slice | Contract | Needs | Gives to later slices |
+| --- | --- | --- | --- | --- |
+| 1 | Session skeleton | `spdd/{analysis,prompt}/2026-12-23-physics-1-session-skeleton.md` | — | `bounds` and `rig.modelPositions` on asset records, `HUMANOID_PARENTS`, `skeletonOf` and the `Skeleton` type, the shared vectors `fixtures/pose/skeleton-vectors.json` |
+| 2 | Physics stage, physical props, and the floor | `spdd/{analysis,prompt}/2026-12-23-physics-2-props-and-floor.md` | 1 (`bounds`) | The `physics` groups in the scene, `setMeshPhysics` and `setAvatarPhysics`, `LIMITS.physicalProps`, the engine interface, the Rapier engine, the stage with its states, `physicsProbe` and `physics_probe`, the first cost in the WebView worker |
+| 3 | Bodies of characters | `spdd/{analysis,prompt}/2026-12-23-physics-3-character-bodies.md` | 1, 2 | The character part of the body plan, `BODY_RATIOS`, kinematic character bodies, the teleport rule for bodies |
+| 4 | Launch Prop node and the Inspector sections | `spdd/{analysis,prompt}/2026-12-23-physics-4-launch-prop-and-inspector.md` | 2 (Inspector), 3 (Launch Prop) | The node `prop.launch`, the launch effect, the Physics sections, the handbook parts |
+| 5 | Hit reaction, with its gate | `spdd/{analysis,prompt}/2026-12-23-physics-5-hit-reaction.md` | 3, 4 | The reaction, the gate result, the decision for or against approach 2 |
+
+The contracts of slices 1 and 2 are firm. The contracts of slices 3 to 5 name a "revise when" condition. The integrator reads them again when that condition is true, and changes them before the plan of the slice is written.
+
+## Order and parallel work
+
+```
+1 ── 2 ── 3 ──┬── 4 (Launch Prop) ── 5
+     │        │
+     └── 4 (Inspector sections)
+spike (slice 5, operation 1) runs beside slice 1
+```
+
+- Slice 1 goes first. It changes the asset record contract in TypeScript and Rust, so the integrator owns it.
+- The reaction spike (slice 5, operation 1) can run in a parallel worktree while slice 1 is in work. It touches only `docs/evaluation/rigid-body-physics/research/`. Its result tells us early whether a reaction that starts at the contact can work with approach 1.
+- Slice 2 starts after slice 1 merges, because an asset prop takes its shape from `bounds`.
+- Slice 3 starts after slice 2 merges.
+- The Inspector part of slice 4 needs only the scene contract of slice 2. It can run in a parallel worktree with slice 3: it owns files in `apps/desktop/src` only. The Launch Prop part of slice 4 starts after slice 3 merges.
+- Slice 5 starts after slice 4 merges, because the gate uses Launch Prop.
+
+## Shared contracts and owners
+
+The integrator owns these, and changes them one at a time:
+
+- `AssetRecord` (`bounds`, `rig.modelPositions`) in `packages/contracts` and `crates/contracts`. Slice 1.
+- The scene contract (`physics` on `mesh` and `avatar`), the patch operations, `LIMITS.physicalProps`, and the `physicsProbe` method with its result schema, in `packages/contracts` and `crates/contracts`. Slice 2. The probe schema has its final shape in slice 2, with the fields that slices 3 and 5 fill, so later slices do not change the contract.
+- The dependency `@dimforge/rapier3d-compat` 0.21.0, `pnpm-lock.yaml`, and `docs/dependencies.md`. Slice 2.
+- The engine interface (`packages/session/src/physics/engine.ts`). Slice 2 defines it. Slice 5 adds members to it. No other slice changes it.
+- The Blueprint node `prop.launch` and its effect. Slice 4.
+
+## Rules for every slice
+
+- Read the contract of the slice and the design before code. Record a behavior change in the design and the contract before coding it.
+- Each slice ends with OBS evidence in `docs/evaluation/rigid-body-physics.md`, its parity entry in `docs/warudo-parity.md` (verified behavior only), and an `ARCHITECTURE.md` update when it adds a data path.
+- Use the Catboy avatar for live checks. Use the running app, MCP, and OBS. A running editor preview is not evidence for the OBS output.
+- An unavailable measurement is unknown, never zero. The budgets of the design stay proposals until slice 2 measures the stage in the WebView worker.
+- No renderer change in any slice. If a slice seems to need one, stop and record the reason first.
+- ADR 0003 gets its decision from the owner before slice 2 merges.
+- Do not push or open a pull request until the slice is complete.
+
+## Plans
+
+| Plan | State |
+| --- | --- |
+| Slice 1 | Not written. It is the next document |
+| Reaction spike | Not written. It is one script and one results section |
+| Slices 2 to 5 | Not written. Each is written after the slice before it merges |

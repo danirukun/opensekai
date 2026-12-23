@@ -1,6 +1,6 @@
 # Physical props and hit reactions (rigid body physics, spec 1)
 
-Date: 2026-12-22. Status: in owner review. The owner approved design sections 1 to 4 on 2026-12-06 and sections 5 and 6 on 2026-12-22, in the design session. The owner has not approved this file yet. Issues: [#15](https://github.com/danirukun/opensekai/issues/15) (CHR-09), [#90](https://github.com/danirukun/opensekai/issues/90) (BP-10). Parity: CHR-09 (first subset), BP-08 (prop interactions, first subset), BP-10 (physics, first subset). Decision record: [ADR 0003](../../adr/0003-rigid-body-physics-in-the-session.md) (Proposed). Research evidence: [rigid body physics research](../../evaluation/rigid-body-physics/research/README.md).
+Date: 2026-12-22. Status: approved by the owner on 2026-12-23. Plan: [dependency plan](../plans/2026-12-23-physical-props-dependency-plan.md), with one contract for each slice. Issues: [#15](https://github.com/danirukun/opensekai/issues/15) (CHR-09), [#90](https://github.com/danirukun/opensekai/issues/90) (BP-10). Parity: CHR-09 (first subset), BP-08 (prop interactions, first subset), BP-10 (physics, first subset). Decision record: [ADR 0003](../../adr/0003-rigid-body-physics-in-the-session.md) (Proposed). Research evidence: [rigid body physics research](../../evaluation/rigid-body-physics/research/README.md).
 
 ## Intent
 
@@ -165,7 +165,7 @@ Payload estimates for a binary wire that does not exist yet:
 - A prop is a `mesh` entity with a source (`box`, 1 × 1 × 1, or `asset`) and a transform. Entities have no parent.
 - Limits: 64 entities in a scene, 2 avatars, 2 avatar poses in a frame, 256 KiB for a JSON frame (`packages/contracts/src/schema.ts`).
 - Tracking loss: a source keeps full weight for 500 ms, then fades to idle in 250 ms (`packages/session/src/tracking.ts`). A remote pose is extrapolated for 100 ms at most (`packages/session/src/remote-playout.ts`).
-- `trackingProbe` is a read-only session method that the host router relays (`SESSION_METHODS`, `packages/session/src/session-api.ts`; `service/router.rs`).
+- `trackingProbe` is a read-only session method that the host router relays (`SESSION_METHODS`, `packages/session/src/session-api.ts`; `service/router.rs`). The MCP tool `tracking_probe` maps to it (`apps/mcp/src/tools.ts`).
 
 ## Approaches
 
@@ -200,7 +200,8 @@ A new physics stage runs in `advance()` after `composeBoneOffsets` and before `a
 
 Rules:
 
-- The engine loads only when a scene has a physical prop. A scene without one costs nothing.
+- The engine loads only when a scene has a physical prop. A scene without one costs nothing. The load is asynchronous: while the engine loads, the props stay at their saved places and the frames continue.
+- Code that runs before the stage reads the input transform of a Dynamic prop, not the simulated one: look-at, camera follow, Blueprint reads, and `scene_inspect`. This is a limit of spec 1.
 - The stage never commits. It changes only the evaluated scene and the poses of the frame.
 - The input transform of a Dynamic prop (the saved transform with overrides, before the stage) is its start place. When that input changes (a patch, a gizmo drag, a Blueprint move), the body goes there with zero velocity.
 - A Fixed prop follows its input transform in each tick, so a tween can move a platform. The engine moves it as a kinematic body, so a Fixed prop that moves pushes Dynamic props.
@@ -338,7 +339,7 @@ The owner approved the design sections. These details were not discussed one by 
 | C4 | The skeleton ignores `boneScales` in spec 1 | Bone scales are from 0.5 to 1.5 and are rare. The error is a body of a slightly wrong size |
 | C5 | A Dynamic prop more than 100 m away returns to its saved place | The floor has no edge, so a prop can roll away without end |
 | C6 | Launch Prop aims at the bone position at launch time | A prediction needs velocities of the pose, which spec 2 adds |
-| C7 | `physics_probe` is an MCP tool | The live checks read the probe through MCP |
+| C7 | `physics_probe` is an MCP tool, as `tracking_probe` is | The live checks read the probe through MCP |
 | C8 | A new hit during a reaction starts the 3 s again | A second ball must not cut the first reaction |
 | C9 | The floor is always on while the world exists | A Dynamic prop without a floor falls without end |
 | C10 | The Inspector shows the saved transform of a Dynamic prop, not the simulated one. A gizmo drag sets a new saved transform | Blueprint overrides already work this way: the saved scene and the shown scene can differ |
@@ -399,7 +400,7 @@ Each slice gets its own contract and plan, and each ends with OBS evidence.
 4. **Launch Prop node and the Inspector sections.** With a handbook part for props.
 5. **Hit reaction, with its gate.**
 
-Next step after the owner approves this file: write the slice contracts (requirements in `spdd/analysis/`, the seven REASONS sections in `spdd/prompt/`) and the dependency plan. No code comes before the contract of its slice.
+The [dependency plan](../plans/2026-12-23-physical-props-dependency-plan.md) lists the contract of each slice (requirements in `spdd/analysis/`, the seven REASONS sections in `spdd/prompt/`). No code comes before the contract of its slice. The contracts decide the items of "Left to the builder"; where a contract and this section differ, the contract applies.
 
 ## Unknown
 
