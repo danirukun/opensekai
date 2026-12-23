@@ -3,6 +3,21 @@ import type {Id,Quat,Vec3} from './types';
 import {ARKIT_NAMES,type ArkitName} from './expressions';
 import {OVERLAY_POSE_IDS,type OverlayPoseId} from './pose-catalog';
 export const HUMANOID_BONES=['hips','spine','chest','upperChest','neck','head','leftEye','rightEye','jaw','leftUpperLeg','leftLowerLeg','leftFoot','leftToes','rightUpperLeg','rightLowerLeg','rightFoot','rightToes','leftShoulder','leftUpperArm','leftLowerArm','leftHand','rightShoulder','rightUpperArm','rightLowerArm','rightHand',...(['left','right'] as const).flatMap(side=>['ThumbMetacarpal','ThumbProximal','ThumbDistal','IndexProximal','IndexIntermediate','IndexDistal','MiddleProximal','MiddleIntermediate','MiddleDistal','RingProximal','RingIntermediate','RingDistal','LittleProximal','LittleIntermediate','LittleDistal'].map(finger=>side+finger))] as [string,...string[]];
+// The humanoid parent of each bone; the hips have none. It is equal to `VRMHumanBoneParentMap` of three-vrm
+// (`packages/renderer/test/humanoid-parents.test.ts` proves it). A rig can lack a bone: the parent in a skeleton is then
+// the nearest ancestor in this table that the rig has (physics slice 1 R8).
+const FINGER_PARENTS=(['left','right'] as const).flatMap(side=>[
+ [`${side}ThumbMetacarpal`,`${side}Hand`],[`${side}ThumbProximal`,`${side}ThumbMetacarpal`],[`${side}ThumbDistal`,`${side}ThumbProximal`],
+ ...['Index','Middle','Ring','Little'].flatMap(finger=>[[`${side}${finger}Proximal`,`${side}Hand`],[`${side}${finger}Intermediate`,`${side}${finger}Proximal`],[`${side}${finger}Distal`,`${side}${finger}Intermediate`]]),
+] as [string,string][]);
+export const HUMANOID_PARENTS:Readonly<Record<string,string>>=Object.freeze(Object.fromEntries([
+ ['spine','hips'],['chest','spine'],['upperChest','chest'],['neck','upperChest'],['head','neck'],['leftEye','head'],['rightEye','head'],['jaw','head'],
+ ...(['left','right'] as const).flatMap(side=>[
+  [`${side}UpperLeg`,'hips'],[`${side}LowerLeg`,`${side}UpperLeg`],[`${side}Foot`,`${side}LowerLeg`],[`${side}Toes`,`${side}Foot`],
+  [`${side}Shoulder`,'upperChest'],[`${side}UpperArm`,`${side}Shoulder`],[`${side}LowerArm`,`${side}UpperArm`],[`${side}Hand`,`${side}LowerArm`],
+ ] as [string,string][]),
+ ...FINGER_PARENTS,
+]));
 // Which VMC bone positions the composer keeps. A missing rule means 'all'.
 export type VmcPositionRule='all'|'rotationsOnly'|'hipsOnly';
 export type TrackingConfig={kind:'vmc';enabled:boolean;bindAddress:string;port:number;senderAddress:string|null;positions?:VmcPositionRule}|{kind:'ifacialmocap';enabled:boolean;bindAddress:string;port:number;phoneAddress:string|null}|{kind:'openseeface';enabled:boolean;bindAddress:string;port:number;senderAddress:string|null}|{kind:'mediapipe';enabled:boolean;deviceId:string;face:boolean;upperBody:boolean;hands:boolean;mirror:boolean}|{kind:'facekit';enabled:boolean;deviceId:string}|{kind:'remote';enabled:boolean;participantId:string;offsetMs:number};

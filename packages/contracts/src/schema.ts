@@ -496,6 +496,12 @@ export const AssetImageSchema = z.strictObject({
     height: n.int().min(1).max(IMAGE_LIMITS.side),
     frames: n.int().min(1).max(IMAGE_LIMITS.frames)
 }).refine(image => image.width * image.height <= IMAGE_LIMITS.area, 'Image area is too large');
+// Physics slice 1 R1: the box around a model at rest, in the frame of the file, in metres.
+export const BOUNDS_LIMIT = 10000;
+const boundsValue = n.min(-BOUNDS_LIMIT).max(BOUNDS_LIMIT);
+const boundsPoint = z.tuple([boundsValue, boundsValue, boundsValue]);
+export const AssetBoundsSchema = z.strictObject({ min: boundsPoint, max: boundsPoint })
+    .refine(bounds => bounds.min.every((value, axis) => value <= bounds.max[axis]!), 'Bounds min is above max');
 export const AssetRecordSchema = z.strictObject({
     id: IdSchema,
     format: z.enum([
@@ -520,6 +526,7 @@ export const AssetRecordSchema = z.strictObject({
     rig: AvatarRigSchema.optional(),
     meshes: AssetMeshesSchema.optional(),
     materials: AssetMaterialsSchema.optional(),
+    bounds: AssetBoundsSchema.optional(),
     image: AssetImageSchema.optional(),
     video: AssetVideoSchema.optional(),
     animation: AssetAnimationSchema.optional()
@@ -534,7 +541,8 @@ export const AssetRecordSchema = z.strictObject({
     : !record.id.startsWith('hdr_'), 'HDR fields do not match the format')
   .refine(record => isAnimationFormat(record.format)
     ? record.animation !== undefined && record.id.startsWith('animation_') && record.expressions.length === 0 && record.rig === undefined && record.eyeBones === undefined && record.meshes === undefined && record.materials === undefined && record.image === undefined && record.video === undefined
-    : record.animation === undefined && !record.id.startsWith('animation_'), 'Animation fields do not match the format');
+    : record.animation === undefined && !record.id.startsWith('animation_'), 'Animation fields do not match the format')
+  .refine(record => record.bounds === undefined || record.format === 'glb' || record.format === 'vrm', 'Only a model record has bounds');
 export const isImageRecord = (record: { format: string }): boolean => isImageFormat(record.format);
 export const isVideoRecord = (record: { format: string }): boolean => isVideoFormat(record.format);
 export const isHdrRecord = (record: { format: string }): boolean => isHdrFormat(record.format);

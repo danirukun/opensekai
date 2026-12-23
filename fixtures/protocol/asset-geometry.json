@@ -1,0 +1,1235 @@
+{
+ "valid": [
+  {
+   "name": "a vrm record with bounds and model positions",
+   "record": {
+    "id": "avatar_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "vrm",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "rig": {
+     "metaVersion": "1",
+     "restPositions": {
+      "hips": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "head": [
+       0.25,
+       0.5,
+       0.125
+      ]
+     },
+     "identityRest": true,
+     "modelPositions": {
+      "hips": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "head": [
+       0.5,
+       1.5,
+       0.375
+      ]
+     }
+    },
+    "bounds": {
+     "min": [
+      -0.75,
+      -0.25,
+      -0.5
+     ],
+     "max": [
+      0.75,
+      1.625,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "a glb record with bounds",
+   "record": {
+    "id": "scene_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "glb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "bounds": {
+     "min": [
+      -0.75,
+      -0.25,
+      -0.5
+     ],
+     "max": [
+      0.75,
+      1.625,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "a vrm record with neither field",
+   "record": {
+    "id": "avatar_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "vrm",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "rig": {
+     "metaVersion": "1",
+     "restPositions": {
+      "hips": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "head": [
+       0.25,
+       0.5,
+       0.125
+      ]
+     },
+     "identityRest": true
+    }
+   }
+  },
+  {
+   "name": "a glb record with neither field",
+   "record": {
+    "id": "scene_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "glb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": []
+   }
+  },
+  {
+   "name": "bounds with min equal to max",
+   "record": {
+    "id": "scene_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "glb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "bounds": {
+     "min": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "max": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "bounds at the limit",
+   "record": {
+    "id": "scene_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "glb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "bounds": {
+     "min": [
+      -10000.0,
+      -0.5,
+      -0.5
+     ],
+     "max": [
+      0.5,
+      10000.0,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "55 model positions",
+   "record": {
+    "id": "avatar_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "vrm",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "rig": {
+     "metaVersion": "1",
+     "restPositions": {
+      "hips": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "head": [
+       0.25,
+       0.5,
+       0.125
+      ]
+     },
+     "identityRest": true,
+     "modelPositions": {
+      "hips": [
+       0.5,
+       0.125,
+       0.25
+      ],
+      "spine": [
+       0.5,
+       0.140625,
+       0.25
+      ],
+      "chest": [
+       0.5,
+       0.15625,
+       0.25
+      ],
+      "upperChest": [
+       0.5,
+       0.171875,
+       0.25
+      ],
+      "neck": [
+       0.5,
+       0.1875,
+       0.25
+      ],
+      "head": [
+       0.5,
+       0.203125,
+       0.25
+      ],
+      "leftEye": [
+       0.5,
+       0.21875,
+       0.25
+      ],
+      "rightEye": [
+       0.5,
+       0.234375,
+       0.25
+      ],
+      "jaw": [
+       0.5,
+       0.25,
+       0.25
+      ],
+      "leftUpperLeg": [
+       0.5,
+       0.265625,
+       0.25
+      ],
+      "leftLowerLeg": [
+       0.5,
+       0.28125,
+       0.25
+      ],
+      "leftFoot": [
+       0.5,
+       0.296875,
+       0.25
+      ],
+      "leftToes": [
+       0.5,
+       0.3125,
+       0.25
+      ],
+      "rightUpperLeg": [
+       0.5,
+       0.328125,
+       0.25
+      ],
+      "rightLowerLeg": [
+       0.5,
+       0.34375,
+       0.25
+      ],
+      "rightFoot": [
+       0.5,
+       0.359375,
+       0.25
+      ],
+      "rightToes": [
+       0.5,
+       0.375,
+       0.25
+      ],
+      "leftShoulder": [
+       0.5,
+       0.390625,
+       0.25
+      ],
+      "leftUpperArm": [
+       0.5,
+       0.40625,
+       0.25
+      ],
+      "leftLowerArm": [
+       0.5,
+       0.421875,
+       0.25
+      ],
+      "leftHand": [
+       0.5,
+       0.4375,
+       0.25
+      ],
+      "rightShoulder": [
+       0.5,
+       0.453125,
+       0.25
+      ],
+      "rightUpperArm": [
+       0.5,
+       0.46875,
+       0.25
+      ],
+      "rightLowerArm": [
+       0.5,
+       0.484375,
+       0.25
+      ],
+      "rightHand": [
+       0.5,
+       0.5,
+       0.25
+      ],
+      "leftThumbMetacarpal": [
+       0.5,
+       0.515625,
+       0.25
+      ],
+      "leftThumbProximal": [
+       0.5,
+       0.53125,
+       0.25
+      ],
+      "leftThumbDistal": [
+       0.5,
+       0.546875,
+       0.25
+      ],
+      "leftIndexProximal": [
+       0.5,
+       0.5625,
+       0.25
+      ],
+      "leftIndexIntermediate": [
+       0.5,
+       0.578125,
+       0.25
+      ],
+      "leftIndexDistal": [
+       0.5,
+       0.59375,
+       0.25
+      ],
+      "leftMiddleProximal": [
+       0.5,
+       0.609375,
+       0.25
+      ],
+      "leftMiddleIntermediate": [
+       0.5,
+       0.625,
+       0.25
+      ],
+      "leftMiddleDistal": [
+       0.5,
+       0.640625,
+       0.25
+      ],
+      "leftRingProximal": [
+       0.5,
+       0.65625,
+       0.25
+      ],
+      "leftRingIntermediate": [
+       0.5,
+       0.671875,
+       0.25
+      ],
+      "leftRingDistal": [
+       0.5,
+       0.6875,
+       0.25
+      ],
+      "leftLittleProximal": [
+       0.5,
+       0.703125,
+       0.25
+      ],
+      "leftLittleIntermediate": [
+       0.5,
+       0.71875,
+       0.25
+      ],
+      "leftLittleDistal": [
+       0.5,
+       0.734375,
+       0.25
+      ],
+      "rightThumbMetacarpal": [
+       0.5,
+       0.75,
+       0.25
+      ],
+      "rightThumbProximal": [
+       0.5,
+       0.765625,
+       0.25
+      ],
+      "rightThumbDistal": [
+       0.5,
+       0.78125,
+       0.25
+      ],
+      "rightIndexProximal": [
+       0.5,
+       0.796875,
+       0.25
+      ],
+      "rightIndexIntermediate": [
+       0.5,
+       0.8125,
+       0.25
+      ],
+      "rightIndexDistal": [
+       0.5,
+       0.828125,
+       0.25
+      ],
+      "rightMiddleProximal": [
+       0.5,
+       0.84375,
+       0.25
+      ],
+      "rightMiddleIntermediate": [
+       0.5,
+       0.859375,
+       0.25
+      ],
+      "rightMiddleDistal": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "rightRingProximal": [
+       0.5,
+       0.890625,
+       0.25
+      ],
+      "rightRingIntermediate": [
+       0.5,
+       0.90625,
+       0.25
+      ],
+      "rightRingDistal": [
+       0.5,
+       0.921875,
+       0.25
+      ],
+      "rightLittleProximal": [
+       0.5,
+       0.9375,
+       0.25
+      ],
+      "rightLittleIntermediate": [
+       0.5,
+       0.953125,
+       0.25
+      ],
+      "rightLittleDistal": [
+       0.5,
+       0.96875,
+       0.25
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "an empty model position list",
+   "record": {
+    "id": "avatar_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "vrm",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "rig": {
+     "metaVersion": "1",
+     "restPositions": {
+      "hips": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "head": [
+       0.25,
+       0.5,
+       0.125
+      ]
+     },
+     "identityRest": true,
+     "modelPositions": {}
+    }
+   }
+  }
+ ],
+ "invalid": [
+  {
+   "name": "min above max on one axis",
+   "record": {
+    "id": "scene_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "glb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "bounds": {
+     "min": [
+      -0.75,
+      1.75,
+      -0.5
+     ],
+     "max": [
+      0.75,
+      1.625,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "a bounds value that is not a number (JSON has null for a value that is not finite)",
+   "record": {
+    "id": "scene_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "glb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "bounds": {
+     "min": [
+      -0.75,
+      null,
+      -0.5
+     ],
+     "max": [
+      0.75,
+      1.625,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "a bounds value above the limit",
+   "record": {
+    "id": "scene_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "glb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "bounds": {
+     "min": [
+      -0.75,
+      -0.25,
+      -0.5
+     ],
+     "max": [
+      0.75,
+      10000.5,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "a bounds value below the negative limit",
+   "record": {
+    "id": "scene_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "glb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "bounds": {
+     "min": [
+      -10000.5,
+      -0.25,
+      -0.5
+     ],
+     "max": [
+      0.75,
+      1.625,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "an unknown field in bounds",
+   "record": {
+    "id": "scene_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "glb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "bounds": {
+     "min": [
+      -0.75,
+      -0.25,
+      -0.5
+     ],
+     "max": [
+      0.75,
+      1.625,
+      0.5
+     ],
+     "center": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "bounds without max",
+   "record": {
+    "id": "scene_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "glb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "bounds": {
+     "min": [
+      -0.75,
+      -0.25,
+      -0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "bounds with 2 values on an axis list",
+   "record": {
+    "id": "scene_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "glb",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "bounds": {
+     "min": [
+      -0.75,
+      -0.25
+     ],
+     "max": [
+      0.75,
+      1.625,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "a model position of a bone name that is not humanoid",
+   "record": {
+    "id": "avatar_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "vrm",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "rig": {
+     "metaVersion": "1",
+     "restPositions": {
+      "hips": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "head": [
+       0.25,
+       0.5,
+       0.125
+      ]
+     },
+     "identityRest": true,
+     "modelPositions": {
+      "hips": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "tail": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "56 model positions",
+   "record": {
+    "id": "avatar_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "vrm",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "rig": {
+     "metaVersion": "1",
+     "restPositions": {
+      "hips": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "head": [
+       0.25,
+       0.5,
+       0.125
+      ]
+     },
+     "identityRest": true,
+     "modelPositions": {
+      "hips": [
+       0.5,
+       0.125,
+       0.25
+      ],
+      "spine": [
+       0.5,
+       0.140625,
+       0.25
+      ],
+      "chest": [
+       0.5,
+       0.15625,
+       0.25
+      ],
+      "upperChest": [
+       0.5,
+       0.171875,
+       0.25
+      ],
+      "neck": [
+       0.5,
+       0.1875,
+       0.25
+      ],
+      "head": [
+       0.5,
+       0.203125,
+       0.25
+      ],
+      "leftEye": [
+       0.5,
+       0.21875,
+       0.25
+      ],
+      "rightEye": [
+       0.5,
+       0.234375,
+       0.25
+      ],
+      "jaw": [
+       0.5,
+       0.25,
+       0.25
+      ],
+      "leftUpperLeg": [
+       0.5,
+       0.265625,
+       0.25
+      ],
+      "leftLowerLeg": [
+       0.5,
+       0.28125,
+       0.25
+      ],
+      "leftFoot": [
+       0.5,
+       0.296875,
+       0.25
+      ],
+      "leftToes": [
+       0.5,
+       0.3125,
+       0.25
+      ],
+      "rightUpperLeg": [
+       0.5,
+       0.328125,
+       0.25
+      ],
+      "rightLowerLeg": [
+       0.5,
+       0.34375,
+       0.25
+      ],
+      "rightFoot": [
+       0.5,
+       0.359375,
+       0.25
+      ],
+      "rightToes": [
+       0.5,
+       0.375,
+       0.25
+      ],
+      "leftShoulder": [
+       0.5,
+       0.390625,
+       0.25
+      ],
+      "leftUpperArm": [
+       0.5,
+       0.40625,
+       0.25
+      ],
+      "leftLowerArm": [
+       0.5,
+       0.421875,
+       0.25
+      ],
+      "leftHand": [
+       0.5,
+       0.4375,
+       0.25
+      ],
+      "rightShoulder": [
+       0.5,
+       0.453125,
+       0.25
+      ],
+      "rightUpperArm": [
+       0.5,
+       0.46875,
+       0.25
+      ],
+      "rightLowerArm": [
+       0.5,
+       0.484375,
+       0.25
+      ],
+      "rightHand": [
+       0.5,
+       0.5,
+       0.25
+      ],
+      "leftThumbMetacarpal": [
+       0.5,
+       0.515625,
+       0.25
+      ],
+      "leftThumbProximal": [
+       0.5,
+       0.53125,
+       0.25
+      ],
+      "leftThumbDistal": [
+       0.5,
+       0.546875,
+       0.25
+      ],
+      "leftIndexProximal": [
+       0.5,
+       0.5625,
+       0.25
+      ],
+      "leftIndexIntermediate": [
+       0.5,
+       0.578125,
+       0.25
+      ],
+      "leftIndexDistal": [
+       0.5,
+       0.59375,
+       0.25
+      ],
+      "leftMiddleProximal": [
+       0.5,
+       0.609375,
+       0.25
+      ],
+      "leftMiddleIntermediate": [
+       0.5,
+       0.625,
+       0.25
+      ],
+      "leftMiddleDistal": [
+       0.5,
+       0.640625,
+       0.25
+      ],
+      "leftRingProximal": [
+       0.5,
+       0.65625,
+       0.25
+      ],
+      "leftRingIntermediate": [
+       0.5,
+       0.671875,
+       0.25
+      ],
+      "leftRingDistal": [
+       0.5,
+       0.6875,
+       0.25
+      ],
+      "leftLittleProximal": [
+       0.5,
+       0.703125,
+       0.25
+      ],
+      "leftLittleIntermediate": [
+       0.5,
+       0.71875,
+       0.25
+      ],
+      "leftLittleDistal": [
+       0.5,
+       0.734375,
+       0.25
+      ],
+      "rightThumbMetacarpal": [
+       0.5,
+       0.75,
+       0.25
+      ],
+      "rightThumbProximal": [
+       0.5,
+       0.765625,
+       0.25
+      ],
+      "rightThumbDistal": [
+       0.5,
+       0.78125,
+       0.25
+      ],
+      "rightIndexProximal": [
+       0.5,
+       0.796875,
+       0.25
+      ],
+      "rightIndexIntermediate": [
+       0.5,
+       0.8125,
+       0.25
+      ],
+      "rightIndexDistal": [
+       0.5,
+       0.828125,
+       0.25
+      ],
+      "rightMiddleProximal": [
+       0.5,
+       0.84375,
+       0.25
+      ],
+      "rightMiddleIntermediate": [
+       0.5,
+       0.859375,
+       0.25
+      ],
+      "rightMiddleDistal": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "rightRingProximal": [
+       0.5,
+       0.890625,
+       0.25
+      ],
+      "rightRingIntermediate": [
+       0.5,
+       0.90625,
+       0.25
+      ],
+      "rightRingDistal": [
+       0.5,
+       0.921875,
+       0.25
+      ],
+      "rightLittleProximal": [
+       0.5,
+       0.9375,
+       0.25
+      ],
+      "rightLittleIntermediate": [
+       0.5,
+       0.953125,
+       0.25
+      ],
+      "rightLittleDistal": [
+       0.5,
+       0.96875,
+       0.25
+      ],
+      "tail": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "a model position that is not a number",
+   "record": {
+    "id": "avatar_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "vrm",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "rig": {
+     "metaVersion": "1",
+     "restPositions": {
+      "hips": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "head": [
+       0.25,
+       0.5,
+       0.125
+      ]
+     },
+     "identityRest": true,
+     "modelPositions": {
+      "hips": [
+       0.5,
+       null,
+       0.25
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "a model position with 2 values",
+   "record": {
+    "id": "avatar_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "vrm",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "rig": {
+     "metaVersion": "1",
+     "restPositions": {
+      "hips": [
+       0.5,
+       0.875,
+       0.25
+      ],
+      "head": [
+       0.25,
+       0.5,
+       0.125
+      ]
+     },
+     "identityRest": true,
+     "modelPositions": {
+      "hips": [
+       0.5,
+       0.875
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "bounds on an image record",
+   "record": {
+    "id": "image_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "png",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "image": {
+     "width": 640,
+     "height": 480,
+     "frames": 1
+    },
+    "bounds": {
+     "min": [
+      -0.75,
+      -0.25,
+      -0.5
+     ],
+     "max": [
+      0.75,
+      1.625,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "bounds on a video record",
+   "record": {
+    "id": "video_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "mp4",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "video": {
+     "width": 640,
+     "height": 480,
+     "durationMs": 1000,
+     "videoCodec": "h264",
+     "audioCodec": null,
+     "alpha": false
+    },
+    "bounds": {
+     "min": [
+      -0.75,
+      -0.25,
+      -0.5
+     ],
+     "max": [
+      0.75,
+      1.625,
+      0.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "bounds on an animation record",
+   "record": {
+    "id": "animation_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "format": "vrma",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bytes": 120,
+    "sourceUrl": null,
+    "licenseLabel": "User supplied",
+    "importerVersion": 1,
+    "name": "Model",
+    "expressions": [],
+    "animation": {
+     "durationMs": 1000,
+     "bones": {
+      "hips": {
+       "times": [
+        0.0
+       ],
+       "rotations": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+       ]
+      }
+     }
+    },
+    "bounds": {
+     "min": [
+      -0.75,
+      -0.25,
+      -0.5
+     ],
+     "max": [
+      0.75,
+      1.625,
+      0.5
+     ]
+    }
+   }
+  }
+ ]
+}

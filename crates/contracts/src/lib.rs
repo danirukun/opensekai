@@ -1364,11 +1364,28 @@ pub struct AssetRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub materials: Option<Vec<AssetMaterial>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bounds: Option<AssetBounds>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<AssetImage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<AssetVideo>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub animation: Option<AssetAnimation>,
+}
+/// Physics slice 1 R1: the box around a model at rest, in the frame of the file, in metres.
+/// Keep in step with `BOUNDS_LIMIT` in `packages/contracts/src/schema.ts`.
+pub const BOUNDS_LIMIT: f64 = 10_000.;
+object!(AssetBounds {
+    min: Vec3,
+    max: Vec3
+});
+impl AssetBounds {
+    pub fn is_valid(&self) -> bool {
+        let in_range = |v: &Vec3| v.iter().all(|n| n.is_finite() && n.abs() <= BOUNDS_LIMIT);
+        in_range(&self.min)
+            && in_range(&self.max)
+            && self.min.iter().zip(&self.max).all(|(min, max)| min <= max)
+    }
 }
 object!(AssetImage {
     width: u32,
@@ -3719,6 +3736,12 @@ impl Validate for AssetRecord {
         }
         if let Some(materials) = &self.materials {
             require(asset_materials_ok(materials), "invalid material list")?;
+        }
+        if let Some(bounds) = &self.bounds {
+            require(
+                bounds.is_valid() && matches!(self.format, AssetFormat::Glb | AssetFormat::Vrm),
+                "invalid bounds",
+            )?;
         }
         // B28 R1: the same cross-field rules as `AssetRecordSchema`.
         if self.format.is_image() {

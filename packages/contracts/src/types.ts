@@ -176,6 +176,8 @@ export interface AssetCatalog { description: string | null; tags: string[]; }
 export interface AssetCredits { title: string | null; author: string | null; license: string | null; sourceUrl: string | null; }
 export interface AssetAnimationTrack { times: number[]; rotations: number[]; }
 export interface AssetAnimation { durationMs: number; bones: Record<string, AssetAnimationTrack>; }
+/** The box around a model at rest, in the frame of the file, in metres. */
+export interface AssetBounds { min: Vec3; max: Vec3; }
 export interface AssetRecord {
     id: Id;
     format: "glb" | "vrm" | "vrma" | "fbx" | "png" | "jpeg" | "webp" | "gif" | "mp4" | "webm" | "hdr";
@@ -192,6 +194,7 @@ export interface AssetRecord {
     rig?: AvatarRig;
     meshes?: AssetMesh[];
     materials?: AssetMaterial[];
+    bounds?: AssetBounds;
     image?: AssetImage;
     video?: AssetVideo;
     animation?: AssetAnimation;

@@ -406,6 +406,7 @@ pub(super) fn vrm_rig(json: &Value) -> Option<AvatarRig> {
         },
         rest_positions,
         identity_rest,
+        model_positions: None,
     })
 }
 

@@ -94,6 +94,7 @@ fn rig(identity_rest: bool) -> AvatarRig {
             ("head".into(), [0., 0.5, 0.]),
         ]),
         identity_rest,
+        model_positions: None,
     }
 }
 fn record(id: &str, rig: Option<AvatarRig>) -> AssetRecord {
@@ -113,6 +114,7 @@ fn record(id: &str, rig: Option<AvatarRig>) -> AssetRecord {
         rig,
         meshes: None,
         materials: None,
+        bounds: None,
         image: None,
         video: None,
         animation: None,
