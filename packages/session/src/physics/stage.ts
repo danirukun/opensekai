@@ -1,10 +1,12 @@
 import { MAX_PHYSICAL_PROPS, PHYSICS_PROBE_LIMITS, type AssetRecord, type AvatarPose, type Id, type PhysicsEngineState, type PhysicsProbe, type Quat, type SceneView, type Vec3 } from '@opensekai/contracts';
 import { slerpQuat } from '../bone-offsets';
+import { avatarRoot, isTeleport, type RootSample } from '../spring-resets';
 import type { EngineLoader, PhysicsEngine, PhysicsWorld } from './engine';
 import { bodyKey, planBodies, type BodyPlan, type BodySpec } from './plan';
 
 // Physics slice 2 R11 to R22, R26, R27: the physics stage of the session tick. It steps one world of rigid bodies and
 // gives the places of the Dynamic props to the frame. It never changes the saved scene, the overrides, or the revision.
+// Slice 3 R7 to R12: the bodies of a character follow the poses that came into the stage. The stage does not change a pose.
 export { PHYSICS_MIN_HALF_EXTENT, PROP_ANGULAR_DAMPING } from './plan';
 export const PHYSICS_STEP_SECONDS = 1 / 60;
 export const PHYSICS_MAX_STEPS = 4;
@@ -64,6 +66,8 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
     let world: PhysicsWorld | null = null;
     // The bodies of the world: the key of each one, and its last input transform (R13).
     let bodies = new Map<string, { key: string; position: Vec3; rotation: Quat }>();
+    // Slice 3 R8: the root of each character that had bodies in the last frame of this world.
+    let roots = new Map<Id, RootSample>();
     let counts = { props: 0, characterBodies: 0 };
     let lastTick: number | null = null;
     let steps = 0;
@@ -79,6 +83,7 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
         try { world?.free(); } catch (failure) { logOnce(failure); }
         world = null;
         bodies = new Map();
+        roots = new Map();
         counts = { props: 0, characterBodies: 0 };
         lastTick = null;
         steps = 0;
@@ -118,12 +123,23 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
         // R14: one step for each tick since the last frame, and one step in the first frame of a world.
         steps = lastTick === null ? 1 : Math.max(0, Math.min(tick - lastTick, PHYSICS_MAX_STEPS));
         lastTick = tick;
+        // Slice 3 R8: a character whose root made a teleport since the last frame. Its bodies go to their places with no sweep.
+        const last = roots, teleported = new Set<Id>();
+        roots = new Map();
+        for (const spec of plan) {
+            if (spec.class !== 'character' || roots.has(spec.entityId)) continue;
+            const entity = scene.entities.find(item => item.id === spec.entityId);
+            if (!entity) continue;
+            const root = avatarRoot(entity.transform, poses.find(pose => pose.avatarId === entity.id)?.root), before = last.get(entity.id);
+            if (before && isTeleport(before, root)) teleported.add(entity.id);
+            roots.set(entity.id, root);
+        }
         const moving: { spec: BodySpec; from: { position: Vec3; rotation: Quat } }[] = [];
         for (const spec of plan) {
             const body = bodies.get(spec.id)!;
             if (same(body.position, spec.position) && same(body.rotation, spec.rotation)) continue;
-            if (spec.kind === 'kinematic') {
-                // R13 and D7: the target of a Fixed prop goes to the new input in equal parts over the steps.
+            if (spec.kind === 'kinematic' && !teleported.has(spec.entityId)) {
+                // R13 and D7: the target of a Fixed prop, and of a character body (slice 3 R7), goes to the new input in equal parts over the steps.
                 if (steps > 0) moving.push({ spec, from: { position: body.position, rotation: body.rotation } });
                 else continue;
             } else current.place(spec.id, spec.position, spec.rotation);
@@ -158,7 +174,7 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
             const started = now();
             const unchanged: StageOutput = { scene: input.scene, poses: input.poses };
             let plan: BodyPlan;
-            try { plan = planBodies(input.scene, record); } catch (failure) { logOnce(failure); return unchanged; }
+            try { plan = planBodies(input.scene, record, input.poses); } catch (failure) { logOnce(failure); return unchanged; }
             skipped = plan.skipped;
             if (state === 'failed') return unchanged;
             if (plan.bodies.length === 0) {

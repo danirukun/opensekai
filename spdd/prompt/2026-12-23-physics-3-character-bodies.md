@@ -26,7 +26,7 @@ Revised on 2026-12-23 against the stage that slice 2 built (commit `c8d6346a`): 
 | V4 | The bodies use `skeleton.scale` (R6) | A scale for each axis |
 | V5 | A pose with `raw` bones on a rotated rig removes the bodies while it lasts (R9) | No bodies until a model change |
 | V6 | A scene without a body of a Dynamic prop has no character bodies and no skipped entry of a character (R1). A character body collides only with a Dynamic prop, and a scene without a physical prop must keep the state `off` and load no engine (slice 2 R17) | Bodies for each character in each scene |
-| V7 | At most 2 characters have bodies: the first 2 in scene order that R1 permits. The frame has 2 avatar poses at most, and the probe range of `characterBodies` is 34 | Bodies for each character, and a larger probe range |
+| V7 | At most 2 characters have bodies (`MAX_PHYSICAL_CHARACTERS`): the first 2 in scene order that get bodies. A character with a skipped entry is not one of the 2. Each later character has no bodies and no skipped entry. The frame has 2 avatar poses at most, and the probe range of `characterBodies` is 34 | Bodies for each character, and a larger probe range |
 | V8 | `planBodies` gets the poses and gives each character body its place in the world (R7). The stage moves a character body as it moves a Fixed prop | A second plan pass in the stage |
 
 ## Constants
@@ -51,22 +51,22 @@ Revised on 2026-12-23 against the stage that slice 2 built (commit `c8d6346a`): 
 
 ### Plan
 
-R1. `planBodies(scene, record, poses)` also plans characters. `poses` is the list of poses that came into the stage; the default is an empty list, and a character without a pose has its rest pose. When the plan has one body of a Dynamic prop or more (V6), then for each `avatar` entity of the evaluated scene that is visible and whose `collide` is on (no `physics` group means on), it gives the bodies of R4 to R6, or one skipped entry with a reason. At most 2 characters get bodies (V7). The function stays pure: the same input gives the same plan. It can keep the rest shapes of a rig in a cache, because they change only with the record.
+R1. `planBodies(scene, record, poses)` also plans characters. `poses` is the list of poses that came into the stage; the default is an empty list, and a character without a pose has its rest pose. When the plan has one body of a Dynamic prop or more (V6), then for each `avatar` entity of the evaluated scene that is visible and whose `collide` is on (no `physics` group means on), it gives the bodies of R4 to R6, or one skipped entry with a reason. At most 2 characters get bodies (V7). The function stays pure: the same input gives the same plan. It can keep the rest shapes of a rig in a cache, because they change only with the record. The cache keeps the bodies of a record at its last 4 scales, and the key of each of those bodies (slice 2 R7), so a frame makes no new size and no new key text for a character.
 
-R2. The reasons are values of the probe schema of slice 2: `noModel` (no asset or no record), `noRig`, `noModelPositions`, `noBounds` (D5), and `rawBones` (R9).
+R2. The reasons are values of the probe schema of slice 2: `noModel` (no asset or no record), `noRig`, `noModelPositions`, `noBounds` (D5), and `rawBones` (R9), in this order when more than one applies. The character of the smoke scene has a model, and the sessions of the slice 2 tests have no record for it: with a Dynamic prop, those probes now have one `noModel` entry.
 
 R3. A character that is hidden, or whose `collide` is off, has no bodies and no skipped entry (V1). The same applies to each character when the plan has no body of a Dynamic prop (V6).
 
-R4. The bodies are, when the rig has the bone: hips, spine, chest, neck, head, left and right upper arm, lower arm, hand, upper leg, lower leg, foot. Each body belongs to one bone. Each body has the class `character`, the kind `kinematic`, `BODY_FRICTION`, `BODY_BOUNCE`, a mass from `BODY_DENSITY` (the volume of its shape at the scale of R6), and no spin loss. The ID of a body is the entity ID, a colon, and the bone name; an entity ID has no colon, so the ID occurs one time in the plan.
+R4. The bodies are, when the rig has the bone: hips, spine, chest, neck, head, left and right upper arm, lower arm, hand, upper leg, lower leg, foot. Each body belongs to one bone. Each body has the class `character`, the kind `kinematic`, `BODY_FRICTION`, `BODY_BOUNCE`, a mass from `BODY_DENSITY` (the volume of its shape at the scale of R6), and no spin loss. A body has the name of its bone in the field `bone`. The ID of a body is the entity ID, a colon, and the bone name. An entity ID can have each character, also a colon: when a body of the plan has that ID already, the plan adds colons at the end until the ID is free. `bodyOfBone(bodies, entityId, bone)` gives the body of a bone, so a caller does not make the ID.
 
 R5. Shapes in the rest pose, in the pose frame (the positions of a VRM 0 rig change the sign of x and z):
 - hips, spine, chest: a capsule across the body (the X axis). The centre is the midpoint between the bone and the next torso bone that the rig has (spine, chest, neck, head). Hips and chest use their ratios. The spine uses the mean of the hips and the chest values. Without a chest, the spine reaches to the neck or the head (V2).
 - neck: a capsule from the neck bone to the head bone. Without a neck bone, no body (V3).
-- head: a sphere. Its centre is at the midpoint between the head bone and the top of the bounds, above the head bone.
+- head: a sphere that sits on the head bone: its centre is above the head bone by its radius. With a `headScale` of 1, the centre is the midpoint between the head bone and the top of the bounds. (The first text put the centre at that midpoint for each scale. A smaller sphere must stay on the neck, because the top of the bounds can be the top of ears or hair.)
 - upper arm, lower arm, upper leg, lower leg: a capsule from the bone to its child. The half height is `L / 2` minus the radius, and 0 at least.
 - hand: a sphere on the line of the lower arm, after the hand bone.
 - foot: a capsule from the foot bone to the toes bone. Without a toes bone, it goes forward (+Z of the pose frame).
-- each radius and each half height is `PHYSICS_MIN_HALF_EXTENT` at least.
+- each radius and each half height is `PHYSICS_MIN_HALF_EXTENT` at least. A body needs each bone and each length of its rule: without one of them, the rig has no body for that bone.
 
 R6. The plan computes each shape with its offset in the local frame of its bone, one time for each rig. It multiplies the sizes and the offsets by `skeleton.scale` (V4). A change of the model or of the scale changes the key of a body (slice 2 R7), so the stage makes the body again.
 
@@ -100,7 +100,7 @@ R15. The parity checklist gets a partial entry for CHR-09 that lists only the ch
 
 ## E — Entities
 
-- Session: `physics/plan.ts` (`BODY_RATIOS`, `BODY_FRICTION`, `BODY_BOUNCE`, `BODY_DENSITY`, the third parameter `poses` of `planBodies`, the character bodies with their bone); `physics/stage.ts` (the poses for the plan, the last roots, the teleport rule). A `BodySpec` can get an optional field for the bone of a character body.
+- Session: `physics/plan.ts` (`BODY_RATIOS`, `BODY_FRICTION`, `BODY_BOUNCE`, `BODY_DENSITY`, `MAX_PHYSICAL_CHARACTERS`, `CHARACTER_BONES`, `RestBody`, `restBodies(rig, bounds)` for the rest shapes of a rig at a scale of 1, `bodyOfBone`, the third parameter `poses` of `planBodies`, the optional field `bone` of `BodySpec`); `physics/stage.ts` (the poses for the plan, the last roots, the teleport rule).
 - No new contract field, patch operation, session method, MCP tool, frame field, or dependency.
 
 ## A — Approach
@@ -110,7 +110,7 @@ The pure plan first: sizes and offsets from a rig and bounds, with unit tests on
 ## S — Structure
 
 - `spdd/analysis/2026-12-23-physics-3-character-bodies.md`, this file; the design when a behavior changes.
-- `packages/session/src/physics/plan.ts`, `stage.ts`; `packages/session/test/physics-plan.test.ts`, `physics-stage.test.ts`, `physics-characters.integration.test.ts` (new).
+- `packages/session/src/physics/plan.ts`, `stage.ts`; `packages/session/test/physics-plan.test.ts`, `physics-stage.test.ts`, `physics-characters.integration.test.ts` (new); `physics-session.integration.test.ts` (2 probe values, R2).
 - `ARCHITECTURE.md`; `docs/evaluation/rigid-body-physics.md`; `docs/warudo-parity.md`.
 
 ## O — Operations

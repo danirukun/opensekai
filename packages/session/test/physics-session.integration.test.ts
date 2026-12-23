@@ -52,7 +52,8 @@ it('a patch makes a prop Dynamic, the frames show it fall and rest, and the save
     expect(session.inspect().entities.find(entity => entity.id === 'crate')!.transform.position).toEqual([0, 3, 0]);
     const probe = session.probePhysics();
     expect(PhysicsProbeSchema.safeParse(probe).success).toBe(true);
-    expect(probe).toMatchObject({ engine: 'ready', error: null, props: 1, characterBodies: 0, steps: 1, resets: 0, skipped: [] });
+    // The session has no record for the model of the character of the smoke scene, so the plan skips it (slice 3 R2).
+    expect(probe).toMatchObject({ engine: 'ready', error: null, props: 1, characterBodies: 0, steps: 1, resets: 0, skipped: [{ entityId: 'performer', reason: 'noModel' }] });
     expect(probe.loadMs).toBeGreaterThan(0);
     expect(probe.stageMs!.mean).toBeGreaterThan(0);
     expect(await sessionApi(session).physicsProbe({})).toStrictEqual({ ok: true, data: session.probePhysics() });
@@ -108,7 +109,7 @@ it('a failed load gives failed, and the frames show the props at their saved pla
     const clock = clockOf(session);
     expect(place(clock.next(), 'crate').position).toEqual([0, 3, 0]);
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(session.probePhysics()).toStrictEqual({ ...physicsProbeOff(), engine: 'failed', error: 'The module did not start' });
+    expect(session.probePhysics()).toStrictEqual({ ...physicsProbeOff(), engine: 'failed', error: 'The module did not start', skipped: [{ entityId: 'performer', reason: 'noModel' }] });
     for (let i = 0; i < 10; i++) expect(place(clock.next(), 'crate').position).toEqual([0, 3, 0]);
     expect(loads).toBe(1);
     expect(PhysicsProbeSchema.safeParse(session.probePhysics()).success).toBe(true);

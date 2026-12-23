@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { makeSmokeScene, PhysicsProbeSchema, physicsProbeOff, type AssetRecord, type AvatarPose, type MeshPhysics, type Quat, type SceneEntity, type SceneView, type Transform, type Vec3 } from '@opensekai/contracts';
+import { makeSmokeScene, PhysicsProbeSchema, physicsProbeOff, type AssetRecord, type AvatarPose, type AvatarRig, type MeshPhysics, type Quat, type SceneEntity, type SceneView, type Transform, type Vec3 } from '@opensekai/contracts';
+import { skeletonOf } from '../src/skeleton';
+import { TELEPORT_LIMITS } from '../src/spring-resets';
 import type { BodyState, PhysicsEngine, PhysicsWorld, WorldOptions } from '../src/physics/engine';
 import { bodyKey, type BodySpec } from '../src/physics/plan';
 import { createPhysicsStage, FLOOR_BOUNCE, FLOOR_FRICTION, PHYSICS_GRAVITY, PHYSICS_MAX_STEPS, PHYSICS_PROBE_WINDOW, PHYSICS_RANGE, PHYSICS_RESET_LIMIT, PHYSICS_STEP_SECONDS, type PhysicsStage } from '../src/physics/stage';
@@ -56,6 +60,8 @@ const prop = (id: string, position: Vec3, physics?: MeshPhysics, extra?: Partial
 const sceneOf = (...props: SceneEntity[]): SceneView => { const scene = makeSmokeScene(); scene.entities.push(...props); return scene; };
 const POSES: AvatarPose[] = [];
 const frame = (stage: PhysicsStage, scene: SceneView, tick: number, revision = 0) => stage.advance({ scene, poses: POSES, tick, revision });
+// The character of the smoke scene has a model without a record in this harness. With a body of a Dynamic prop in the plan, the plan skips it (slice 3 R2).
+const NO_MODEL = [{ entityId: 'performer', reason: 'noModel' }];
 const placeOf = (scene: SceneView, id: string) => scene.entities.find(entity => entity.id === id)!.transform;
 // A stage in the state `ready` after one frame at tick 0, with the given props.
 async function readyWith(...props: SceneEntity[]) {
@@ -84,7 +90,7 @@ it('starts the load one time when the plan gets a body, and passes the frames un
     }
     expect(state.loads).toBe(1);
     expect(worlds.length).toBe(0);
-    expect(stage.probe()).toStrictEqual({ ...physicsProbeOff(), engine: 'loading' });
+    expect(stage.probe()).toStrictEqual({ ...physicsProbeOff(), engine: 'loading', skipped: NO_MODEL });
 });
 // R18, R14, R15, R16, R27.
 it('builds the world in the next frame after the load, makes one step, and moves only the Dynamic prop in the output', async () => {
@@ -104,7 +110,7 @@ it('builds the world in the next frame after the load, makes one step, and moves
     expect(out.poses).toBe(POSES);
     for (const entity of scene.entities) if (entity.id !== 'crate') expect(out.scene.entities.find(item => item.id === entity.id)).toBe(entity);
     expect({ ...out.scene, entities: [] }).toEqual({ ...scene, entities: [] });
-    expect(stage.probe()).toStrictEqual({ engine: 'ready', error: null, loadMs: 120, props: 2, characterBodies: 0, reacting: [], steps: 1, stageMs: { mean: 0.5, max: 0.5 }, resets: 0, skipped: [] });
+    expect(stage.probe()).toStrictEqual({ engine: 'ready', error: null, loadMs: 120, props: 2, characterBodies: 0, reacting: [], steps: 1, stageMs: { mean: 0.5, max: 0.5 }, resets: 0, skipped: NO_MODEL });
     expect(state.loads).toBe(1);
 });
 it('goes to off when the load ends and the plan has no body', async () => {
@@ -120,7 +126,7 @@ it('goes to failed with the error text when the load fails, and stays there', as
     const h = harness(), { stage, state } = h, scene = sceneOf(prop('crate', [0, 5, 0], group()));
     frame(stage, scene, 0);
     await h.fail(new Error('no wasm'));
-    expect(stage.probe()).toStrictEqual({ ...physicsProbeOff(), engine: 'failed', error: 'no wasm' });
+    expect(stage.probe()).toStrictEqual({ ...physicsProbeOff(), engine: 'failed', error: 'no wasm', skipped: NO_MODEL });
     expect(frame(stage, scene, 1).scene).toBe(scene);
     stage.clear();
     expect(frame(stage, scene, 2).scene).toBe(scene);
@@ -355,4 +361,139 @@ it('gives a probe that passes the schema in each state', async () => {
     frame(ready.stage, ready.scene, 1);
     expect(ready.stage.probe().props).toBe(16);
     expect(PhysicsProbeSchema.safeParse(ready.stage.probe()).success).toBe(true);
+});
+
+// Physics slice 3 R7 to R9, R11, R12: the bodies of a character in the stage. The character is `performer` of the smoke scene, with the
+// VRM 1 rig of the skeleton vectors. The ball is far away, so the stub world moves only what the stage moves.
+const vectors = JSON.parse(readFileSync(fileURLToPath(new URL('../../../fixtures/pose/skeleton-vectors.json', import.meta.url)), 'utf8')) as { models: Record<string, { rig: AvatarRig }> };
+const RIG = vectors.models.vrm1!.rig;
+const heroRecord = (rig: AvatarRig = RIG): AssetRecord => ({ id: 'fixture_vrm_1', format: 'vrm', sha256: 'a'.repeat(64), bytes: 1, sourceUrl: null, licenseLabel: 'fixture', importerVersion: 1, name: 'hero', expressions: [], rig, bounds: { min: [-0.7, 0, -0.2], max: [0.7, 1.63, 0.15] } });
+const farBall = prop('ball', [50, 1000, 0], group({ shape: 'sphere' }));
+const poseOf = (bones: AvatarPose['bones'] = {}, root?: AvatarPose['root']): AvatarPose => ({ avatarId: 'performer', bones, expressions: {}, ...(root ? { root } : {}) });
+const HALF = Math.SQRT1_2;
+const ARM_TURNED = poseOf({ leftUpperArm: { rotation: [0, HALF, 0, HALF], space: 'normalized' } });
+const withPerformer = (scene: SceneView, change: (entity: SceneEntity) => SceneEntity): SceneView => ({ ...scene, entities: scene.entities.map(entity => entity.id === 'performer' ? change(entity) : entity) });
+const movedBy = (scene: SceneView, x: number) => withPerformer(scene, entity => ({ ...entity, transform: { ...entity.transform, position: [x, 0, 0] } }));
+async function readyWithCharacter(rig: AvatarRig = RIG, ...props: SceneEntity[]) {
+    const h = harness(), scene = sceneOf(...(props.length ? props : [farBall]));
+    h.state.records = [heroRecord(rig)];
+    h.stage.advance({ scene, poses: [poseOf()], tick: 0, revision: 0 });
+    await h.ready();
+    const calls = (kind: 'place' | 'target') => h.world().calls.filter(call => call.startsWith(`${kind} performer:`));
+    const characterIds = () => [...h.world().bodies.keys()].filter(id => id.startsWith('performer:'));
+    const run = (poses: AvatarPose[], tick: number, next: SceneView = scene) => h.stage.advance({ scene: next, poses, tick, revision: 0 });
+    return { ...h, scene, calls, characterIds, run };
+}
+const near = (actual: readonly number[], expected: readonly number[]) => actual.forEach((value, i) => expect(value).toBeCloseTo(expected[i]!, 9));
+
+it('makes the bodies of a character at the frames of its bones, counts them, and changes no pose (slice 3 R7, R11, R12)', async () => {
+    const h = await readyWithCharacter();
+    const poses = [poseOf()];
+    const out = h.run(poses, 1);
+    expect(out.poses).toBe(poses);
+    expect(out.scene.entities.find(entity => entity.id === 'performer')).toBe(h.scene.entities.find(entity => entity.id === 'performer'));
+    expect(h.stage.probe()).toMatchObject({ engine: 'ready', props: 1, characterBodies: 17, skipped: [] });
+    expect(PhysicsProbeSchema.safeParse(h.stage.probe()).success).toBe(true);
+    expect(h.characterIds().length).toBe(17);
+    near(h.world().bodies.get('performer:head')!.state.position, RIG.modelPositions!.head!);
+    // A new body starts at its place. The same pose in the next frames moves nothing.
+    h.run([poseOf()], 2);
+    h.run([poseOf()], 6);
+    expect([...h.calls('place'), ...h.calls('target')]).toEqual([]);
+    expect(h.world().calls.filter(call => call.startsWith('setBodies')).length).toBe(1);
+});
+it('moves the target of a character body to the frame of its bone, in equal parts over the steps (slice 3 R7)', async () => {
+    const h = await readyWithCharacter();
+    h.run([poseOf()], 1);
+    const out = h.run([ARM_TURNED], 3);
+    const result = skeletonOf(ARM_TURNED, RIG, { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] });
+    if (!result.ok) throw new Error(result.reason);
+    // 2 ticks: 2 steps, and 2 targets for each body that the pose moved. The last target is the frame of the bone.
+    for (const bone of ['leftUpperArm', 'leftLowerArm', 'leftHand']) {
+        expect(h.calls('target').filter(call => call.startsWith(`target performer:${bone} `)).length).toBe(2);
+        near(h.world().bodies.get(`performer:${bone}`)!.state.position, result.skeleton.bones[bone]!.position);
+        near(h.world().bodies.get(`performer:${bone}`)!.state.rotation, result.skeleton.bones[bone]!.rotation);
+    }
+    // The first target of the hand is halfway.
+    const hand = h.calls('target').filter(call => call.startsWith('target performer:leftHand '))[0]!.split(' ')[2]!.split(',').map(Number);
+    near(hand, RIG.modelPositions!.leftHand!.map((value, i) => (value + result.skeleton.bones.leftHand!.position[i]!) / 2));
+    expect(h.calls('target').length).toBe(6);
+    expect(h.calls('place')).toEqual([]);
+    expect(out.poses[0]).toBe(ARM_TURNED);
+});
+it('puts each body of a character at its place, with no sweep, when the root of the character makes a teleport (slice 3 R8)', async () => {
+    const h = await readyWithCharacter();
+    h.run([poseOf()], 1);
+    // The entity goes 2 m in one frame.
+    h.run([poseOf()], 2, movedBy(h.scene, 2));
+    expect(h.calls('place').length).toBe(17);
+    expect(h.calls('target')).toEqual([]);
+    near(h.world().bodies.get('performer:head')!.state.position, [RIG.modelPositions!.head![0] + 2, RIG.modelPositions!.head![1], RIG.modelPositions!.head![2]]);
+    // A move below the limit is a sweep: targets, and no new place.
+    h.run([poseOf()], 3, movedBy(h.scene, 2 + TELEPORT_LIMITS.metres / 2));
+    expect(h.calls('place').length).toBe(17);
+    expect(h.calls('target').length).toBe(17);
+    // The root of the pose is a part of the root of the character: a half turn is a teleport.
+    h.run([poseOf({}, { position: [0, 0, 0], rotation: [0, 1, 0, 0] })], 4, movedBy(h.scene, 2 + TELEPORT_LIMITS.metres / 2));
+    expect(h.calls('target').length).toBe(17);
+    expect(h.calls('place').length).toBe(2 * 17);
+    // A teleport in a frame that makes no step also puts the bodies at their place.
+    h.run([poseOf()], 4, movedBy(h.scene, 9));
+    expect(h.calls('place').length).toBe(3 * 17);
+    expect(h.calls('target').length).toBe(17);
+});
+it('moves a limb that goes far in one frame as a sweep, when the root does not make a teleport (slice 3 R8)', async () => {
+    const h = await readyWithCharacter();
+    h.run([poseOf()], 1);
+    h.run([ARM_TURNED], 2);
+    expect(h.calls('place')).toEqual([]);
+    expect(h.calls('target').length).toBe(3);
+});
+it('removes the bodies of a character while its pose has raw bones on a rotated rig, and makes them again after that (slice 3 R9)', async () => {
+    const h = await readyWithCharacter({ ...RIG, identityRest: false });
+    h.run([poseOf()], 1);
+    expect(h.stage.probe()).toMatchObject({ characterBodies: 17, skipped: [] });
+    h.run([poseOf({ head: { rotation: [0, 0, 0, 1], space: 'raw' } })], 2);
+    expect(h.characterIds()).toEqual([]);
+    expect(h.stage.probe()).toMatchObject({ engine: 'ready', props: 1, characterBodies: 0, skipped: [{ entityId: 'performer', reason: 'rawBones' }] });
+    // The bodies come back as new bodies, also at a place that is far from the last one: no sweep.
+    h.run([poseOf()], 3, movedBy(h.scene, 5));
+    expect(h.characterIds().length).toBe(17);
+    expect(h.stage.probe()).toMatchObject({ characterBodies: 17, skipped: [] });
+    expect([...h.calls('place'), ...h.calls('target')]).toEqual([]);
+    near(h.world().bodies.get('performer:hips')!.state.position, [RIG.modelPositions!.hips![0] + 5, RIG.modelPositions!.hips![1], RIG.modelPositions!.hips![2]]);
+});
+it('removes the bodies when collide goes off or the character is hidden, and makes them again at a model or scale change (slice 3 R3, R6)', async () => {
+    const h = await readyWithCharacter();
+    h.run([poseOf()], 1);
+    h.run([poseOf()], 2, withPerformer(h.scene, entity => ({ ...entity, physics: { collide: false, reaction: 1 } } as SceneEntity)));
+    expect(h.characterIds()).toEqual([]);
+    expect(h.stage.probe()).toMatchObject({ characterBodies: 0, skipped: [] });
+    h.run([poseOf()], 3);
+    expect(h.characterIds().length).toBe(17);
+    h.run([poseOf()], 4, withPerformer(h.scene, entity => ({ ...entity, visible: false })));
+    expect(h.characterIds()).toEqual([]);
+    h.run([poseOf()], 5);
+    const before = h.world().bodies.get('performer:head')!.spec.shape;
+    // A scale change makes each body again with the new size, at its place.
+    h.run([poseOf()], 6, withPerformer(h.scene, entity => ({ ...entity, transform: { ...entity.transform, scale: [1.1, 1.1, 1.1] } })));
+    const after = h.world().bodies.get('performer:head')!.spec.shape;
+    expect((after as { radius: number }).radius).toBeCloseTo((before as { radius: number }).radius * 1.1, 9);
+    expect([...h.calls('place'), ...h.calls('target')]).toEqual([]);
+});
+it('makes no character body for a scene whose only physical prop is Fixed (slice 3 V6)', async () => {
+    const h = await readyWithCharacter(RIG, prop('shelf', [0, 1, 0], group({ body: 'fixed' })));
+    h.run([poseOf()], 1);
+    expect(h.characterIds()).toEqual([]);
+    expect(h.stage.probe()).toMatchObject({ engine: 'ready', props: 1, characterBodies: 0, skipped: [] });
+});
+it('keeps the last root of a character for one world only (slice 3 R8)', async () => {
+    const h = await readyWithCharacter();
+    h.run([poseOf()], 1);
+    h.stage.clear();
+    // After a scene replace, the character is at another place. Its bodies are new, and nothing is put or swept.
+    h.run([poseOf()], 2, movedBy(h.scene, 7));
+    expect(h.worlds.length).toBe(2);
+    expect([...h.calls('place'), ...h.calls('target')]).toEqual([]);
+    expect(h.characterIds().length).toBe(17);
 });
