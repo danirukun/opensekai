@@ -598,3 +598,62 @@ Raw output: [windows-pass-7-obs.txt](windows-pass-7-obs.txt) (each step, the log
 ### State of the VM after the seventh pass
 
 The app, OBS, and each helper process are stopped, and no process listens on port 4455. The configuration folder of OBS is equal to its state of before the pass. The VM is suspended again. The helper files of this pass (prefix `p7-`) stay in the `physics` folder of the VM Agent folder; the pictures of the 3 series were removed from it, and the 5 pictures of this folder with the prefix `windows-pass-7-obs-` are the ones that were kept.
+
+## Eighth pass: OBS in the VM, with a local recording
+
+On 2026-12-23 the owner said that OBS in the VM was unblocked. This pass (20:15 to 20:26 UTC) ran OBS there again, on the new code of this branch, with a local recording. It also ran Reaction 0.25 and 2. The configuration of OBS was copied to a backup before the start and restored after the checks.
+
+This is a related result. It is not a part of the gate of the contract (R23): the gate names OBS on macOS, and no gate statement changes with this pass. Each time and each rate of this section is VM timing. It is not OBS timing of the gate. No stream was started.
+
+Raw output: [windows-pass-8-obs.txt](windows-pass-8-obs.txt) (each step, the log lines of OBS, the run output, the picture series, and the frame analysis of the recordings).
+
+### Facts of the eighth pass
+
+| Item | Value |
+| --- | --- |
+| Date | 2026-12-23 |
+| Commit | `4375169e`, extracted into the source tree of the earlier passes and built at 20:18:40 UTC (debug build; the SHA-256 of the executable is in the raw output) |
+| App | `opensekai-desktop.exe`, WebView2, `OPENSEKAI_EVALUATION=1`, app identifier `com.oshi-connect.opensekai.physicsqa` |
+| OBS | OBS Studio 32.0.1 (x64 emulation on Windows ARM64), obs-websocket 5.6.3 |
+| OBS renderer | **OpenGL** (4.1, "Mesa virgl"). Direct3D 11 failed again with the error of the seventh pass. The display adapter and its driver were the same as in the seventh pass |
+| OBS video | Canvas 1920 × 1080, output 1280 × 720, 30 frames in a second (the values that OBS had) |
+| OBS source | One browser source of 1280 × 720 at the output page, in an own scene collection. In the recording it fills the top left 853 × 480 |
+| Recording | 2 local recordings, MP4, H.264 1280 × 720 at 30 frames in a second, with no alpha (the background is black). They stay outside the repository. 3 clips of 2.6 s each are in this folder |
+| Scene | Catboy at the origin in its rest pose, one Dynamic prop of 1 kg (a box mesh with the shape Sphere, scale 0.2) at `[0, 0.1, 2.5]`, one graph: Manual Trigger to Launch Prop at Head with 8 m/s |
+| WebSocket | Port 4455 with authentication and a random password. The firewall of the VM lets OBS accept inbound connections, so the password was necessary |
+
+### Results of the eighth pass
+
+1. **OBS still does not start with Direct3D 11 in this VM.** The log has the same errors as in the seventh pass (`8007000E`, "Failed to initialize video"). Thus the unblock was not a change of the Direct3D 11 path. Each result below is from the OpenGL renderer.
+2. **The source is transparent where the page draws nothing.** The picture of the source after the load of the avatar has the counts of the seventh pass: 790,958 pixels with alpha 0, 126,629 with alpha 255, and 4,013 between them, with each corner at `0, 0, 0, 0`. A picture taken during the load of the avatar (the warning `BUSY`, "Asset loading") was transparent in each pixel. That picture and the series of that time are not used.
+3. **The recordings show each reaction frame by frame, at 30 frames in a second.** Measure: the top edge of the hair in the recording, with a sub-pixel part. 1 px of the recording is 1.5 px of the source. A positive value is a head that turned back.
+
+   | Case | Launches in a recording | Largest value of the top edge | Frames that are equal to the frame before, in a motion span |
+   | --- | --- | --- | --- |
+   | Reaction 1, editor visible | 5 | +0.14 px to +2.55 px | 8 to 10 of 16 to 19 |
+   | Reaction 1, editor minimized | 3 | +1.03 px to +2.14 px | 10 to 13 of 18 to 20 |
+   | Reaction 0.25 | 2 | +0.09 px and +0.16 px | 6 and 7 of 13 and 15 |
+   | Reaction 2 | 2 | +3.12 px and +4.02 px | 10 and 11 of 21 and 22 |
+
+   The order of the 3 values of Reaction agrees with the frame values of the earlier passes. In each case the top edge came back to its value at rest in the same motion span. The first launch of a series gave the smallest value of its series 4 times in 4 series (for example +0.14 px against +2.46 px and +2.24 px). The cause was not examined.
+
+   Clips for the look decision of the owner, cut from the recordings: [Reaction 1, editor visible](windows-pass-8-obs-recording-r1.mp4), [Reaction 1, editor minimized](windows-pass-8-obs-recording-r1-minimized.mp4), [Reaction 2](windows-pass-8-obs-recording-r2.mp4).
+4. **A reaction shows with the editor window minimized.** `IsIconic` was true for the window "OpenSekai" of the class "Tauri Window" at the minimize call, 0.5 s before the series, and after the series. In the series each of the 3 launches gave one span of `reacting` in the probe, and the recording has a turn of the head after each launch.
+5. **The pictures of `GetSourceScreenshot` agree with the recording.** The top row of the hair at rest was row 74. With Reaction 1 the largest top row in a series was 75 to 77, with Reaction 0.25 it stayed 74, and with Reaction 2 it was 78 and 80.
+6. **The output continued while the window was minimized, a little slower.** The frame sequence of `output_main` went up by 957 in the 16.1 s of the visible series (59 in a second) and by 905 in the 16.0 s of the minimized series (57 in a second). What the sequence counts was not examined. The recordings have no gap in their frame times. OBS skipped 15 of 2,212 output frames in the first recording, during the load of the avatar and the minimized series, and 0 of 696 in the second recording. `physicsProbe` had `ready`, 17 character bodies, and 0 resets after each series.
+
+### Findings of the eighth pass
+
+1. **OBS got about 15 new pictures in a second from the page.** In each motion span, about half of the frames of the recording are equal to the frame before, although the source is set to 60 frames in a second and the page drew about 60 frames in a second. Thus the step from one new picture to the next is about 2 frames of the recording: the largest change of the top edge between 2 frames was 2.1 px to 3.0 px with Reaction 1 and Reaction 2. This is a limit of OBS with the OpenGL renderer under x64 emulation in this VM, or of the browser source there. The cause was not examined. It is not a rate of OBS on macOS, and a statement about a jump in OBS on macOS needs a check there.
+2. **The call of a launch came late one time.** In the minimized series the second launch call came 2.2 s after its planned time, in the Node client in the VM. The reaction of that launch was normal.
+3. **The app did not exit after a close request**, as in the seventh pass. It was stopped with force after 12 s.
+
+### Not run in the eighth pass
+
+- OBS with the Direct3D 11 renderer, and OBS on macOS, which the gate names.
+- A tracked character, a character that moves, 2 characters, and the stage time of gate item 4 in OBS.
+- The frame values next to the pictures. The app accepts one renderer client for `output_main`, and the browser source of OBS was that client.
+
+### State of the VM after the eighth pass
+
+The app, OBS, and each helper process are stopped, and no process listens on port 4455. The configuration folder of OBS is equal to its state of before the pass (20 entries, each file with the hash of the backup), and the WebSocket configuration with the password is gone with it. The 147 files that this pass made in the shader cache folder of OBS were removed. The 2 recordings were copied out of the VM and removed from it. The VM stays on, as the owner left it.
