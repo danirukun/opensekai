@@ -849,6 +849,10 @@ The gate of the contract (R23). Each result is from the frame tap and the probe.
 
 This part of the slice changed no product code and no test, so the suites did not run again. The integrator recorded these results at `ef80ae47`: `pnpm test:unit` 3750 passed, `pnpm check` 0 errors, `pnpm test:integration` 198 passed.
 
+The suites ran again at the end of the branch, at `812d98bc`, which has the code of `ef80ae47`: `pnpm test:unit` 3750 passed and 1 skipped, `pnpm check` 0 errors and 0 warnings, `pnpm test:integration` 198 passed and 10 skipped. `cargo test --workspace` ran at `670c0d20` (no Rust file changed after it): 725 passed, 0 failed, 3 ignored.
+
+`cargo clippy --workspace --all-targets -- -D warnings` fails, and it also fails without this branch. It stops at 3 findings. Two are in `crates/transport-spike` (`src/signal.rs:87` and `src/lib.rs:60`), which this branch does not change. The third is `large_enum_variant` for `PatchOp` at `crates/contracts/src/lib.rs:1121`; the same command for `opensekai-contracts` at the branch point `d4b71a66` gives the same error. Without `-D warnings`, the workspace has 5 findings: these 3, `apps/desktop/src-tauri/tests/import_integration.rs:303`, and `apps/desktop/src-tauri/src/link/inbox.rs:75`. This branch does not change those 2 files. No finding is in a line that this branch added. This branch does not correct the findings.
+
 ### Method
 
 - All scene changes went through the MCP server of the app (`scene_patch`). The app started with an empty scene (`scene_smoke`, revision 0). The run made `catboy` at the origin and `qa_ball`, a Dynamic sphere (radius 0.1 m, 1 kg, bounce 0.3, friction 0.5). The engine was `ready` with `loadMs` 133, and `characterBodies` was 17 for one Catboy and 34 for two.

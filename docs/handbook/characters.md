@@ -53,7 +53,7 @@ The **Physics** section has two settings.
 
 **Collide** is on by default. When it is on, the Dynamic props of the scene collide with the character: a ball bounces off the head, and an arm that moves pushes a ball. Clear the check box to let props pass through the character. See [Stage](stage.md#physics) for the physics settings of a prop.
 
-**Reaction** sets how much the character moves when a prop hits it. The setting shows when Collide is on. Its range is 0 to 2, and the default is 1. With 1, a ball of 1 kg that hits the head at 8 m/s turns the head back about 20°, and the pose is back in less than 1 second. With 0, the character does not react. The tracking and the animation of the character continue during a reaction: the reaction is added to the pose. A VMC sender and a guest room also get the pose with the reaction.
+**Reaction** sets how much the character moves when a prop hits it. The setting shows when Collide is on. Its range is 0 to 2, and the default is 1. With 1, a ball of 1 kg that hits the head at 8 m/s turns the head back about 20°, and the pose is back in less than 1 second. With 0, the character does not react. The tracking and the animation of the character continue during a reaction: the reaction is added to the pose. A VMC sender sends the pose with the reaction. When you join a room, the pose that you send also has the reaction.
 
 These limits apply:
 
@@ -63,7 +63,7 @@ These limits apply:
 - The reaction has a maximum. A part of the body turns 30° at most (spine, chest, and neck) or 45° at most (head, arms, and hands). For a hit on the head, a ball of 1 kg at 8 m/s is near the maximum: a heavier or a faster prop gives about the same reaction, and a lighter prop gives less.
 - A hit on a hand or on an arm turns the hand far, because the hand is small: about 30° for a ball of 1 kg.
 - A ball that bounces on the character can hit it two times.
-- While the character reacts, a prop of some hundred kilograms that lies on an arm pushes the arm down.
+- While the character reacts, a very heavy prop that lies on an arm pushes the arm down. In a test, a box of 1000 kg did this, and a box of 3 kg did not.
 - A Blueprint that reads the pose of the character gets the pose without the reaction.
 - A character collides only with Dynamic props. It does not collide with a Fixed prop or with the floor.
 - A hidden character does not collide.
