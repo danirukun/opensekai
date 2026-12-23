@@ -1,0 +1,9 @@
+{"attempt":1,"loadAverage":[6.66,7.29,7.69],"savedPlace":[0,0.1,2.5],"savedPlaceBetweenTheRuns":[0,0.1,2.5],"runs":[{"ok":true,"data":{"revision":828}},{"ok":true,"data":{"revision":828}}],"errors":[],"maxTickGap":3}
+{"launch":1,"placeInTheFrameBefore":[0,0.0999,2.5],"ticksInTheFirstFrame":1,"placeInTheFirstFrame":[0,0.1679,2.3863],"ticksToTheFirstFrameInWhichTheBallComesBack":22,"placeThere":[0,0.9283,0.2541]}
+{"attempt":2,"loadAverage":[6.6,7.25,7.66],"savedPlace":[0,0.1,2.5],"savedPlaceBetweenTheRuns":[0,0.1,2.5],"runs":[{"ok":true,"data":{"revision":833}},{"ok":true,"data":{"revision":833}}],"errors":[],"maxTickGap":5}
+{"launch":1,"placeInTheFrameBefore":[0,0.0999,2.5],"ticksInTheFirstFrame":1,"placeInTheFirstFrame":[0,0.1679,2.3863],"ticksToTheFirstFrameInWhichTheBallComesBack":22,"placeThere":[0,0.9283,0.2541]}
+{"attempt":3,"loadAverage":[6.95,7.29,7.67],"savedPlace":[0,0.1,2.5],"savedPlaceBetweenTheRuns":[0,0.1,2.5],"runs":[{"ok":true,"data":{"revision":838}},{"ok":true,"data":{"revision":838}}],"errors":[],"maxTickGap":3}
+{"launch":1,"placeInTheFrameBefore":[0,0.0999,2.5],"ticksInTheFirstFrame":1,"placeInTheFirstFrame":[0,0.1679,2.3863],"ticksToTheFirstFrameInWhichTheBallComesBack":22,"placeThere":[0,0.9283,0.2541]}
+"# attempt 3, from its tap: each frame in which the ball moved more than 0.1 m after a frame in which it moved less than 0.05 m"
+{"launch": 1, "tick": 154666, "placeInTheFrameBefore": [0, 0.0999, 2.5], "moveInTheFrameBefore": 0.0, "ticksInTheFirstFrame": 1, "placeInTheFirstFrame": [0, 0.1679, 2.3863], "ticksToTheFirstFrameInWhichTheBallComesBack": 22, "placeThere": [0, 0.9283, 0.2541]}
+{"launch": 2, "tick": 154949, "placeInTheFrameBefore": [0, 0.0998, 4.7461], "moveInTheFrameBefore": 0.0085, "ticksInTheFirstFrame": 1, "placeInTheFirstFrame": [0, 0.1679, 2.3863], "ticksToTheFirstFrameInWhichTheBallComesBack": 22, "placeThere": [0, 0.9283, 0.2541]}

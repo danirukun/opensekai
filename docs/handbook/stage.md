@@ -37,7 +37,7 @@ These rules apply:
 
 - A scene can have 16 physical props. If you set **Body** on one more prop, the message "Too many physical props" shows.
 - The floor is at height 0.
-- The **Position** and **Rotation** fields of a Dynamic prop show its saved place, not the place where it is now. When you change the saved place or a physics setting, the prop goes to its saved place and falls again. **Body** **Off** also puts the prop at its saved place.
+- The **Position** and **Rotation** fields of a Dynamic prop show its saved place, not the place where it is now. When you change the saved place, the prop goes there and falls again. **Body** **Off** also puts the prop at its saved place.
 - A Fixed prop that moves a small distance at a time pushes Dynamic props. A Fixed prop that jumps (more than 0.1 m or 30° at one time) does not push: it is at its new place immediately, and a Dynamic prop in that place moves out of it.
 - A Dynamic prop collides with a character that has **Collide** on. See [Characters](characters.md#physics).
 

@@ -432,7 +432,7 @@ The review of slices 1 to 3 changed the stage in commit `e6d4962d`. The contract
 - V11: a Fixed prop that moves more than 0.1 m or 30 degrees in one frame goes to its place with no sweep, so it gives no velocity to a prop. The same rule applies to each Fixed prop and each character body in a frame in which more than 4 ticks passed.
 - V12: before a step, the engine wakes each Dynamic prop when a body was made, a body was put at a place, or a Fixed prop or a character body got a new target.
 
-Checks 1 and 2 ran again with the code of `0e310abf`, and they passed. The crate rested at 0.1999 m, the ball bounced 9 times with the same peaks, and the box rested on the shelf at 0.7997 m. The second part of check 2 has a new result: a Fixed prop pushes when each move in one frame is small (110 patches of 0.01 m pushed the crate 0.48 m). One patch of 0.3 m gives no sweep: the crate moved out of the overlap and stopped. The numbers and the raw output are in [the regression of slice 4](#regression-after-the-stage-changes-of-the-review).
+Checks 1 and 2 ran again with the code of `0e310abf`, and they passed. The crate rested at 0.1999 m, the ball bounced 9 times with the same peaks, and the box rested on the shelf at 0.7997 m. The second part of check 2 has a new result: a Fixed prop pushes when each move in one frame is small (110 patches of 0.01 m pushed the crate 0.48 m). One patch that raised a shelf 0.3 m gave no velocity to the box on it, and one patch of 0.09 m threw the box at 5.4 m/s. A move of 0.1 m, as in the first run of check 2, is at the limit, and its result depends on the positions. The numbers and the raw output are in [the regression of slice 4](#regression-after-the-stage-changes-of-the-review).
 
 ## Slice 3: bodies of characters
 
@@ -668,7 +668,7 @@ Assets, in the library of the separate identity only:
 | 1 | Inspector, prop: Body, Shape, Mass, Bounce, Friction, Body Off | In [the UI check on Windows](rigid-body-physics/slice-4/ui-check-windows.md). Not run on macOS: the screen was locked |
 | 2 | Inspector, character: with Collide off, a prop passes through the character | In [the UI check on Windows](rigid-body-physics/slice-4/ui-check-windows.md). Not run on macOS |
 | 3 | A show that is saved and opened again has the same settings. A scene with default values has no `physics` group in the file | In [the UI check on Windows](rigid-body-physics/slice-4/ui-check-windows.md). Not run on macOS |
-| 4 | A graph with a key event and Launch Prop: the prop goes in an arc to the head and hits it, in the preview and in OBS. The same for Chest and Hips | Passed for the session, from the frame values, and for the output page, with a Manual Trigger that MCP ran. The key event: not run, because no key press was possible. The preview: no picture. OBS: not run: OBS, lid closed |
+| 4 | A graph with a key event and Launch Prop: the prop goes in an arc to the head and hits it, in the preview and in OBS. The same for Chest and Hips | Passed for the session, from the frame values, with a Manual Trigger that MCP ran. The output page has pictures of the launch at the head only. The key event: not run, because no key press was possible. The preview: no picture. OBS: not run: OBS, lid closed |
 | 5 | A speed that is too low for the distance gives a straight throw | Passed, from the frame values |
 | 6 | A launch at 30 m/s does not pass through the head | Passed, from the frame values |
 | 7 | A launch of a prop that is not Dynamic shows the error on the graph, and the other effects of that run do not apply | Passed for the session: the error is in the error list of the graph, with the node ID, and the other effect did not apply. The look of the error in the panel: not run on macOS |
@@ -682,7 +682,7 @@ This part of the slice changed no code and no test, so the suites did not run ag
 ### Method
 
 - All scene changes went through the MCP server of the app (`scene_patch`). The app started with an empty scene (`scene_smoke`, revision 0).
-- The graph: MCP `blueprint_edit` made each graph with one `createGraph` operation: a Manual Trigger (`event.manual`) with a wire from its `flow` output to the `flow` input of a Launch Prop node (`prop.launch`). MCP `blueprint_run` with `{graphId, triggerNodeId}` ran it. This is the session command that the Run button of the Blueprints panel sends. Each launch run had a new graph, so an error of an earlier run could not show for it.
+- The graph: MCP `blueprint_edit` made each graph with one `createGraph` operation: a Manual Trigger (`event.manual`) with a wire from its `flow` output to the `flow` input of a Launch Prop node (`prop.launch`). MCP `blueprint_run` with `{graphId, triggerNodeId}` ran it. This is the command that the Run button of the Blueprints panel sends (`blueprintRun` in `BlueprintPanel.svelte`). Each launch run had a new graph, so an error of an earlier run could not show for it. The run at 3 m/s is the exception (see check 5); its graph had no error before the run.
 - The errors of a graph: MCP `blueprint_inspect` gives the list `errors`. The Blueprints panel shows the text of this list next to its title; the UI check on Windows has a picture of such a text for this node.
 - Two calls in one frame: one MCP session sent the calls one after the other with no new process between them (about 1 ms to 10 ms apart).
 - The scene of the launches: Catboy at the origin in its rest pose (a T-pose). The ball (radius 0.1 m, mass 1 kg, bounce 0.3) was at rest on the floor at `[0, 0.1, 2.5]`, 2.5 m in front of the character.
@@ -705,6 +705,7 @@ Raw output: [check-launch.txt](rigid-body-physics/slice-4/check-launch.txt) (eac
 - The ball went up in an arc above the straight line to the target, touched the body that the node names, and bounced back. In each run the nearest body at the hit was the target, and the next 2 bodies were 2 cm to 14 cm away.
 - The ball did not go behind the body: the lowest z of its centre in the flight was 0.18 m to 0.22 m, and the centre of each body is at z −0.03 m to 0.01 m.
 - No frame of these 3 runs had more than 2 ticks.
+- A launch starts at the saved place of the prop ([check-launch-again.txt](rigid-body-physics/slice-4/check-launch-again.txt)). One graph (Hips, 8 m/s) ran two times, 4 s apart. Before the second run the ball rolled at z = 4.75 m. In the first frame after each run the ball was at `[0, 0.1679, 2.3863]`, and it came back from the hips 22 ticks later at the same place in the two flights. The saved place `[0, 0.1, 2.5]` and the revision did not change.
 
 ![Four rows of 6 pictures. Rows 1 and 2: the ball leaves the floor, goes in an arc to the head of Catboy, touches it, and comes back. Rows 3 and 4: at 3 m/s the ball goes up a little in the direction of the head and comes down on the floor](rigid-body-physics/slice-4/launch-sheet.jpg)
 
@@ -754,7 +755,7 @@ Raw output: [check-not-ready.txt](rigid-body-physics/slice-4/check-not-ready.txt
 
 The checks below ran again with the code of `0e310abf`, after V11 and V12 (`e6d4962d`).
 
-Raw output: [regression-slice-2.txt](rigid-body-physics/slice-4/regression-slice-2.txt), [regression-v11-shelf.txt](rigid-body-physics/slice-4/regression-v11-shelf.txt), [regression-slice-3-check-1.txt](rigid-body-physics/slice-4/regression-slice-3-check-1.txt), [regression-slice-3-check-2.txt](rigid-body-physics/slice-4/regression-slice-3-check-2.txt), [regression-slice-3-check-3.txt](rigid-body-physics/slice-4/regression-slice-3-check-3.txt), [regression-v12-rest.txt](rigid-body-physics/slice-4/regression-v12-rest.txt).
+Raw output: [regression-slice-2.txt](rigid-body-physics/slice-4/regression-slice-2.txt), [regression-v11-shelf.txt](rigid-body-physics/slice-4/regression-v11-shelf.txt), [regression-v11-limit.txt](rigid-body-physics/slice-4/regression-v11-limit.txt), [regression-slice-3-check-1.txt](rigid-body-physics/slice-4/regression-slice-3-check-1.txt), [regression-slice-3-check-2.txt](rigid-body-physics/slice-4/regression-slice-3-check-2.txt), [regression-slice-3-check-3.txt](rigid-body-physics/slice-4/regression-slice-3-check-3.txt), [regression-v12-rest.txt](rigid-body-physics/slice-4/regression-v12-rest.txt).
 
 | Check | Result with the code of `0e310abf` | Result of the first evidence |
 | --- | --- | --- |
@@ -765,13 +766,13 @@ Raw output: [regression-slice-2.txt](rigid-body-physics/slice-4/regression-slice
 | Slice 3, check 2 | Passed. The arm moved the ball 35 ticks after the pose change, and the ball went 1.94 m. With `collide` off the ball moved 0.0 m | 39 ticks, 1.73 m; 0.0 m |
 | Slice 3, check 3 | Passed. One patch moved the character 2 m: the 2 balls moved 0.0 m in 221 frames. Then 120 patches of 0.01 m moved the character back at 0.61 m/s: the leg pushed the ball on the floor 1.40 m (peak 0.62 m/s), and the arm pushed the ball on the plate off the plate | 0.0 m; patches of 0.05 m, each one a hit |
 
-The push of a Fixed prop (V11). The pusher is a Fixed box of 0.3 m × 0.5 m × 0.6 m, and the crate is a Dynamic box of 0.4 m at rest:
+A Fixed prop that moves (V11). The shelf is a Fixed box with a Dynamic box of 0.2 m at rest on it. The pusher is a Fixed box of 0.3 m × 0.5 m × 0.6 m, and the crate is a Dynamic box of 0.4 m at rest on the floor:
 
+- **A move above the limit gives no velocity.** One patch raised the shelf 0.3 m: the box on it did not go up. The shelf was then around the box, the box moved out of it, and it fell to the floor.
+- **A move below the limit is a sweep.** One patch raised the shelf 0.09 m: the box got 5.38 m/s, went 1.52 m above its rest height on the raised shelf, and came down on the floor.
+- **A move of 0.1 m is on one side of the limit or on the other.** The rule is "more than 0.1 m", and the stage compares the difference of the two positions as the computer rounds it. One patch raised the shelf from 0.6 m to 0.7 m (the difference is 0.09999999999999998): the box got 5.99 m/s, went 1.87 m above its rest height on the raised shelf, and came down on the floor. One patch raised the shelf from 1.0 m to 1.1 m (the difference is 0.10000000000000009): the box got 0.78 m/s at most, did not go above its rest height on the raised shelf, and stayed on the shelf. The 11 patches of 0.1 m of the first evidence gave both results in one run: 6 of the moves were above the limit and 5 were below it. Move 9 (x = −1.2 to −1.1, below the limit, with the pusher against the crate) gave the crate 6.27 m/s, and the crate went 3.5 m. Moves 7 and 8 moved the crate 0.05 m and 0.10 m at 0.40 m/s and 0.79 m/s.
 - **Small moves push.** 110 patches of 0.01 m, one after the other in one MCP session, moved the pusher 1.1 m in 1.75 s (0.62 m/s; 0.02 m in one frame at most). The pusher got to the crate and pushed it 0.48 m, from x = −1 to x = −0.52. The peak speed of the crate was 1.21 m/s, and the crate stayed flat.
-- **One move of 0.3 m does not sweep.** The pusher was 1 mm from the crate. One patch moved it 0.3 m, which put it 0.3 m into the crate. The crate moved 0.2988 m, out of the overlap, with a peak speed of 2.36 m/s, and stopped there. A sweep of 0.3 m in one tick is 18 m/s.
-- **A prop on a shelf shows the difference.** A box was at rest on the Fixed shelf. One patch raised the shelf 0.09 m (below the limit): the box got 5.38 m/s, went 1.52 m above its rest height on the raised shelf, and came down on the floor. One patch raised the shelf 0.3 m (above the limit): the box did not go up. The shelf was then around the box, the box moved out of it, and it fell to the floor.
-- **One move of 0.09 m with no contact before it.** The pusher was 1 mm from the crate, and one patch moved it 0.09 m. The crate moved 0.0887 m with a peak speed of 0.71 m/s.
-- The 0.1 m patches of the first evidence are at the limit: the rule is "more than 0.1 m", and the difference of two positions that are 0.1 m apart is not always more than 0.1 m after rounding. This run did not use that step size.
+- **A prop that is not in contact before the move only moves out of the overlap.** The pusher was 1 mm from the crate. One patch of 0.3 m put it 0.3 m into the crate: the crate moved 0.2988 m, with a peak speed of 2.36 m/s, and stopped. One patch of 0.09 m from the same start moved the crate 0.0887 m, with a peak speed of 0.71 m/s. This pair does not show the limit: only a prop that touches the Fixed prop before a sweep gets the speed of the sweep.
 
 A prop at rest and a body that arrives (V12): the ball was at rest on the floor at x = 1, and one patch moved the character from x = 1.25 to x = 1.2, which puts a foot body into the ball. The ball moved in the first tick after the patch, 0.042 m, with a peak speed of 0.35 m/s. In the slice 3 evidence the ball did not move in 274 frames.
 
@@ -792,8 +793,8 @@ V12 keeps the props awake while a Fixed prop or a character body moves. The scen
 
 ### Observed limits
 
-- **One move below the limit is a sweep in one frame.** A Fixed prop that one patch moves 0.09 m gives 5.4 m/s to a prop that rests on it (the shelf above). V11 stops this only above 0.1 m or 30 degrees. A smooth move needs many small moves.
-- **A prop on a Fixed prop that jumps does not stay on it.** After a jump of 0.3 m up, the shelf was around the box, and the box fell to the floor.
+- **One move below the limit is a sweep in one frame.** A Fixed prop that one patch moves 0.09 m gives 5.4 m/s to a prop that rests on it. V11 stops this only above 0.1 m or 30 degrees. A move of 0.1 m, which is the example of the review for V11, is below the limit for some positions and above it for others: a shelf that one patch raised from 0.6 m to 0.7 m threw its box at 6.0 m/s. A smooth move needs many small moves. The owner has not reviewed this rule (design call C23).
+- **A prop on a Fixed prop that jumps far does not stay on it.** After a jump of 0.3 m up, the shelf was around the box, and the box fell to the floor. After a jump of 0.1 m up (1.0 m to 1.1 m), the box moved up and stayed on the shelf.
 - **The node aims one time.** The target is the place of the body in the frame of the launch. The checks used a character that did not move.
 - **The first launch can come too early.** A run in the first frames after the first physical prop gets its Body fails with "Physics is not ready" (the engine loads in about 0.19 s). The error stays on the graph until the next run that applies.
 - **A fast ball goes far after the hit.** After the launch at 30 m/s the ball came back and rolled to z = 17.5 m. The engine has no rolling resistance (a limit of slice 2).
