@@ -1,6 +1,6 @@
 # Physical props and hit reactions (rigid body physics, spec 1)
 
-Date: 2026-12-22. Status: approved by the owner on 2026-12-23. The design calls C11 to C22 came with the slice contracts, the reaction spike, and the build of slice 2 on the same date; the owner has not reviewed them. Plan: [dependency plan](../plans/2026-12-23-physical-props-dependency-plan.md), with one contract for each slice. Issues: [#15](https://github.com/danirukun/opensekai/issues/15) (CHR-09), [#90](https://github.com/danirukun/opensekai/issues/90) (BP-10). Parity: CHR-09 (first subset), BP-08 (prop interactions, first subset), BP-10 (physics, first subset). Decision record: [ADR 0003](../../adr/0003-rigid-body-physics-in-the-session.md) (Proposed). Research evidence: [rigid body physics research](../../evaluation/rigid-body-physics/research/README.md).
+Date: 2026-12-22. Status: approved by the owner on 2026-12-23. The design calls C11 to C23 came with the slice contracts, the reaction spike, and the build and the review of slice 2 on the same date; the owner has not reviewed them. Plan: [dependency plan](../plans/2026-12-23-physical-props-dependency-plan.md), with one contract for each slice. Issues: [#15](https://github.com/danirukun/opensekai/issues/15) (CHR-09), [#90](https://github.com/danirukun/opensekai/issues/90) (BP-10). Parity: CHR-09 (first subset), BP-08 (prop interactions, first subset), BP-10 (physics, first subset). Decision record: [ADR 0003](../../adr/0003-rigid-body-physics-in-the-session.md) (Proposed). Research evidence: [rigid body physics research](../../evaluation/rigid-body-physics/research/README.md).
 
 ## Intent
 
@@ -361,8 +361,9 @@ The owner approved the design sections. These details were not discussed one by 
 | C20 | The stage applies the impulse of a hit after the pose spring, in 4 equal parts over 4 steps. The gain start value is 2 | Spike: the spring removed 67% of an impulse that came before it, and one part gave 27.4° of a 28° offset in one tick |
 | C21 | One prop gives one hit on a character in 0.2 s. The shown offset of a bone changes by 8° at most in one tick | Spike: 13 to 33 of 140 launches hit more than one time, and the largest change in one tick was 21.7° on a character that moves fast |
 | C22 | A prop body loses a part of its spin in each second (start value 1 in each second). The loss also acts in the air | Build of slice 2: the engine has no rolling resistance. In the app, a ball that rolled did not stop and went 85 m from the scene origin |
+| C23 | A Fixed prop that moves more than the teleport limits (0.1 m or 30°) in one frame moves without velocity, as a character does. In a frame that drops ticks, each kinematic body moves without velocity | Review of slice 2: a shelf that one patch raised by 0.1 m threw the crate on it at 6 m/s. A frame that was 30 ticks late made a moving shelf throw its crate |
 
-C11 to C18 came with the slice contracts on 2026-12-23, after the owner approved the design sections. C19 to C21 came from the reaction spike on the same date. C22 came from the build of slice 2 on the same date. The owner has not reviewed C11 to C22.
+C11 to C18 came with the slice contracts on 2026-12-23, after the owner approved the design sections. C19 to C21 came from the reaction spike on the same date. C22 and C23 came from the build and the review of slice 2 on the same date. The owner has not reviewed C11 to C23.
 
 ## Left to the builder
 
