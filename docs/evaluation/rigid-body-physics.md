@@ -831,7 +831,7 @@ Assets, in the library of the separate identity only:
 | Platform | Result |
 | --- | --- |
 | macOS | Checked: the gate items of the table below, without OBS, and the regression checks, in a debug build. A release bundle: the engine load, a launch at the head, and the stage time ("Release bundle on macOS") |
-| Windows | Checked in the QA VM (debug build, WebView2, `webgl2`): the Reaction field, and a launch at the head with Reaction 0.25, 1, and 2, which gave the numbers of macOS. See [the check on Windows](rigid-body-physics/slice-5/ui-check-windows.md#third-pass-the-reaction) |
+| Windows | Checked in the QA VM (debug build, WebView2, `webgl2`): the Reaction field, and a launch at the head with Reaction 0.25, 1, and 2, which gave the numbers of macOS. See [the check on Windows](rigid-body-physics/slice-5/ui-check-windows.md#third-pass-the-reaction). With the app window minimized, 300 of 300 reactions ran with the same values and the session kept 60 ticks in a second; no renderer drew the frames. See [the fourth pass](rigid-body-physics/slice-5/ui-check-windows.md#fourth-pass-the-editor-minimized) |
 | Linux cloud | Not checked |
 
 The gate of the contract (R23). Each result is from the frame tap and the probe. No row has an OBS result.
@@ -840,10 +840,10 @@ The gate of the contract (R23). Each result is from the frame tap and the probe.
 | --- | --- | --- | --- |
 | 1 | A calm character has no physics offsets in the frame | No frame had a bone offset, in 7 cases with 1620 frames. See [gate item 1](#gate-item-1-a-calm-character) | Open (the lid of the Mac was closed) |
 | 2 | A launched prop (a sphere, 1 kg, 8 m/s, at Head) turns the head visibly. The pose is back on tracking within 1 s. No jump shows at the start or at the end | Numbers only. Character at rest: the neck turned 21.0° to 21.2° and the head 18.9° to 19.2°, each offset was below 1° after 20 ticks (0.33 s), and the pose had no offset 0.68 s after the hit. The largest change was 6.4° in one tick. Character that moves: 18.6° to 21.2°, no offset 0.70 s after the hit at most, 6.5° in one tick at most. "Visibly" and "no jump": the owner decides (R24). That decision is open. The videos for it are from the output page. See [gate item 2](#gate-item-2-a-launch-at-the-head) | Open (the lid of the Mac was closed). There is no OBS recording |
-| 3 | A run of 5 minutes with one launch each 2 s stays finite and stable. The motion continues with the editor minimized | 150 launches, 150 reactions started, 150 ended. No value was not finite. The probe showed `ready` and 0 resets at the end. Stage time: 0.718 ms mean in the first minute and 0.712 ms in the last minute. The editor minimized: not run. See [gate item 3](#gate-item-3-a-run-of-5-minutes) | Open (the lid of the Mac was closed) |
+| 3 | A run of 5 minutes with one launch each 2 s stays finite and stable. The motion continues with the editor minimized | 150 launches, 150 reactions started, 150 ended. No value was not finite. The probe showed `ready` and 0 resets at the end. Stage time: 0.718 ms mean in the first minute and 0.712 ms in the last minute. The editor minimized: not run on macOS, because the screen was locked. Related results: with the app hidden on macOS, 90 of 90 reactions ran; with the window minimized on Windows, 300 of 300 reactions ran, at the level of the session, with no renderer. See [gate item 3](#gate-item-3-a-run-of-5-minutes) | Open (the lid of the Mac was closed) |
 | 4 | The stage time with 2 characters that react, next to the budget proposal of 2 ms | Measured, as app timing in a debug build with the Mac under load. The mean for a frame in which the 2 characters react is about 1.4 ms with 2 props and 1.8 ms with 16 props (an estimate from probe windows that also have calm frames; the means of those windows are 1.06 ms and 1.44 ms). The largest frame of a second with a hit is 3 ms or 4 ms for most launches. See [gate item 4](#gate-item-4-the-stage-time-with-2-characters-that-react) | Open (the lid of the Mac was closed). OBS timing: not measured |
 
-**The gate is not complete: it has not passed and it has not failed** (R23). The OBS part of each item is open, the owner has not made the look decision of item 2 (R24), and "the editor minimized" of item 3 did not run. No number of these runs contradicts a requirement of the contract. The budgets stay proposals.
+**The gate is not complete: it has not passed and it has not failed** (R23). The OBS part of each item is open, the owner has not made the look decision of item 2 (R24), and "the editor minimized" of item 3 did not run on macOS (it ran on Windows at the level of the session, and macOS has a run with the app hidden). No number of these runs contradicts a requirement of the contract. The budgets stay proposals.
 
 ### Tests
 
@@ -1023,7 +1023,7 @@ Catboy with the idle animation, one ball, and one launch at the head each 2 s (1
 
 Raw output: [gate-3-hidden.txt](rigid-body-physics/slice-5/gate-3-hidden.txt). This is a related result for "the editor minimized". It is not that check: a hidden app is not a minimized window.
 
-The app was the release bundle of "Release bundle on macOS" (`670c0d20`, the separate identity). The lid was closed, the display was asleep, and the screen was locked, so System Events counted 0 windows of the app in each part. The scene was Catboy with the idle animation and one ball of 1 kg, with one launch at the head at 8 m/s each 2 s. The run had three parts. In the second part, System Events hid the app (`visible` false at the start and at the end of the part). The 1-minute load average went from 5.4 at the start of the run to 9.1 at the end of the second part.
+The app was the release bundle of "Release bundle on macOS" (`670c0d20`, the separate identity). The lid was closed, the display was asleep, and the screen was locked. System Events counted 0 windows of the app before part 1; the count was not read again. The scene was Catboy with the idle animation and one ball of 1 kg, with one launch at the head at 8 m/s each 2 s. The run had three parts. In the second part, System Events hid the app (`visible` false at the start and at the end of the part). The 1-minute load average went from 5.4 at the start of the run to 9.1 at the end of the second part.
 
 | Part | Time of the tap | Launches | Reactions started and ended | Neck | Head | Below 1° after | Largest change in one tick | Ticks in a second | Frames with more than 4 ticks | Mean of `stageMs.mean` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1107,7 +1107,7 @@ The head bone is in front of the neck bone, so the chain is not the same in the 
 - **Arms that move fast follow late in a reaction**, and then only the time limit ends the reaction (gate item 2).
 - **Reaction 2 is at the limits** for the default prop: the neck at 30°, and 8° in one tick, which is 16° in a frame with 2 ticks.
 - **Reaction 0.25 is not a quarter** of Reaction 1 on Catboy (6.05° against 21.11°).
-- **A frame of the session has 0, 1, or 2 ticks.** In the tap of the 5-minute run, 1514 of the 18657 frames (8%) had the tick of the frame before them, and the next frame had 2 ticks in 1443 of these cases. The output then shows one picture with no change and one picture with the change of 2 ticks: 12° at most with Reaction 1 and 16° with Reaction 2. This is the frame timing of the session with the Mac under load, not a part of the reaction. The frame timing with no load was not measured.
+- **A frame of the session has 0, 1, or 2 ticks.** In the tap of the 5-minute run, 1514 of the 18657 frames (8%) had the tick of the frame before them, and the next frame had 2 ticks in 1443 of these cases. The output then shows one picture with no change and one picture with the change of 2 ticks: 12° at most with Reaction 1 and 16° with Reaction 2. This is the frame timing of the session with the Mac under load, not a part of the reaction. The frame timing with no load was not measured. In the Windows VM, 16% of the frames repeated a tick in the third pass and 21% to 29% in the records of the fourth pass, and one frame with 3 ticks showed the neck go from 0° to 17.09° with Reaction 1.
 - **Slow single frames** of 9 ms to 85 ms in the stage time, with an unknown cause, and frames that drop ticks: one reaction of the 5-minute run had a frame with 8 ticks.
 - **The first launch after the app start** has a slow stage frame (10 ms to 12 ms in the probe).
 - **The ball is in the face at the contact** in the pictures (simple shapes, a limit of slice 3).
@@ -1118,7 +1118,7 @@ The head bone is in front of the neck bone, so the chain is not the same in the 
 
 - OBS output: each number is from the frame tap or the probe, and each video and picture is from the output page in headless Chrome. There is no OBS recording.
 - The look decision of gate item 2 ("visibly", "no jump"). It is the decision of the owner.
-- "The motion continues with the editor minimized" of gate item 3.
+- "The motion continues with the editor minimized" of gate item 3, on macOS and in OBS. On macOS the related result is the run with the app hidden. On Windows the session continued with the window minimized ([the fourth pass](rigid-body-physics/slice-5/ui-check-windows.md#fourth-pass-the-editor-minimized)), and no renderer drew the frames.
 - The key event: the trigger of each launch was a Manual Trigger through MCP.
 - The preview on macOS, as a picture (the third pass on Windows has 3 pictures of the preview). The Reaction field of the Inspector on macOS: [the check on Windows](rigid-body-physics/slice-5/ui-check-windows.md) has the field.
 - A character with live tracking. The motion of these runs was the idle animation, a pose preset, and transform patches.

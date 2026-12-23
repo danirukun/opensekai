@@ -199,7 +199,7 @@ What the pictures show, as the agent that made them sees it. This is not the dec
 - OBS, and the output page. The pictures are from the editor preview, and there is no video.
 - A character that moves: the idle animation, a pose preset, a character that goes to the ball, and live tracking.
 - A launch at Chest. Two characters, 16 props, and the stage time of gate item 4.
-- A run of 5 minutes (this run had 3 minutes). The editor minimized.
+- A run of 5 minutes (this run had 3 minutes). The editor minimized: the fourth pass below has it.
 - A second launch from the same side as the first (the macOS case), and a second launch with Reaction 0.25 or 2.
 - Collide off, a hidden character, or `reaction` 0 during a reaction (R17).
 - The key event: each launch came from a Manual Trigger through the operator call.
