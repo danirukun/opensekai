@@ -25,17 +25,18 @@ export interface BlueprintImportReport {
 }
 export interface BlueprintImport { graph: BlueprintGraph; report: BlueprintImportReport }
 
-type FieldKind = 'entity' | 'avatar' | 'camera' | 'output' | 'trackingSource';
+type FieldKind = 'entity' | 'avatar' | 'camera' | 'output' | 'trackingSource' | 'dynamicProp';
 interface Use { nodeId: Id; key: string; kind: FieldKind; value: Id }
-const isFieldKind = (kind: string): kind is FieldKind => kind === 'entity' || kind === 'avatar' || kind === 'camera' || kind === 'output' || kind === 'trackingSource';
-// Each value of an entity, avatar, camera, output, or tracking source field, in node order and then catalog field order.
+const isFieldKind = (kind: string): kind is FieldKind => kind === 'entity' || kind === 'avatar' || kind === 'camera' || kind === 'output' || kind === 'trackingSource' || kind === 'dynamicProp';
+// Each value of an entity, avatar, camera, output, tracking source, or Dynamic prop field, in node order and then catalog field order.
 const uses = (graph: BlueprintGraph): Use[] => graph.nodes.flatMap(node => nodeDefinition(node.type).fields.flatMap(field => {
  const value = (node.settings as Record<string, unknown>)[field.key];
  return isFieldKind(field.kind) && typeof value === 'string' ? [{ nodeId: node.id, key: field.key, kind: field.kind, value }] : [];
 }));
 // A VMC sender is not a Blueprint reference kind (B21 R2). A tracking source is one only for a trackingSource field.
 const referable = (entity: SceneEntity): entity is Exclude<SceneEntity, { kind: 'tracking' | 'vmcSender' }> => entity.kind !== 'tracking' && entity.kind !== 'vmcSender';
-const accepts = (kind: Exclude<FieldKind, 'output'>, entity: SceneEntity) => kind === 'camera' || kind === 'avatar' ? entity.kind === kind : kind === 'trackingSource' ? entity.kind === 'tracking' : referable(entity);
+// A Dynamic prop field takes each prop: the Body of a prop is a setting of the scene, and the launch checks it (physics slice 4 R10).
+const accepts = (kind: Exclude<FieldKind, 'output'>, entity: SceneEntity) => kind === 'camera' || kind === 'avatar' ? entity.kind === kind : kind === 'trackingSource' ? entity.kind === 'tracking' : kind === 'dynamicProp' ? entity.kind === 'mesh' : referable(entity);
 
 export function exportBlueprint(graph: BlueprintGraph, scene: SceneView): BlueprintFile {
  const references = new Map<Id, BlueprintReference>();

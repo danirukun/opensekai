@@ -63,7 +63,7 @@ R7. The transform fields of a Dynamic prop show the saved transform (design call
 
 R8. The node type is `prop.launch`, with the label "Launch Prop" and the category Scene. Its settings are a strict object `{ entityId, avatarId, bone, speed }`: two IDs, `bone` one of `LAUNCH_BONES`, and `speed` a finite number in the speed range. Its fields are Prop (kind `dynamicProp`), Character (kind `avatar`), Bone (a choice), and Speed (m/s). It has one flow input and the usual flow output. Its keywords include launch, throw, ball, hit, and physics.
 
-R9. `DefaultRefs` gets `dynamicPropId`: the first prop of the scene whose Body is Dynamic. The defaults of the node are that prop, `avatarId`, Head, and the default speed; they are not available without both IDs. The field kind `dynamicProp` lists each `mesh` entity whose `physics.body` is `dynamic` (D5). The two entity references follow the rules that `character.lookAt` has for its two references.
+R9. `DefaultRefs` gets `dynamicPropId`: the first prop of the scene whose Body is Dynamic. The defaults of the node are that prop, `avatarId`, Head, and the default speed; they are not available without both IDs. The field kind `dynamicProp` lists each `mesh` entity whose `physics.body` is `dynamic` (D5). The two entity references follow the rules that `character.lookAt` has for its two references: a Blueprint file has each one as a reference, and an import maps it by ID and then by name. The Prop reference takes each `mesh` entity, because the Body of a prop is a setting of the scene and the launch checks it (R10). The Character reference takes an `avatar` entity. A saved prop that is not in the list (it is gone, or its Body is not Dynamic) shows as "Missing", as each other reference does.
 
 R10. The evaluator emits one effect `{ kind: 'launchProp', entityId, avatarId, bone, speed, nodeId }`. It counts as one effect in the effect budget. When the run applies, the session checks the effect against the state and the body plan of the last frame of the stage (D2). The run fails, with the node ID in the error, with one of these messages:
 - "Prop not found" or "Character not found", for an ID that is not that kind of entity;
@@ -71,7 +71,7 @@ R10. The evaluator emits one effect `{ kind: 'launchProp', entityId, avatarId, b
 - "Physics is not ready", when the state of the stage is not `ready` (V5);
 - "Prop has no physics body", when the plan skipped the prop;
 - "Character has no physics bodies", when the character has no bodies in the plan, or no body for the bone.
-A failed run applies no effect and no launch, as each failed run does.
+A failed run applies no effect and no launch, as each failed run does. The check is the pure function `launchProblem` in `physics/launch.ts`. It gets the evaluated scene, the effect, the state of the stage, and the plan of the last frame, and gives the first message that applies in the order of the list above, or nothing. The body of a bone has the ID of the slice 3 contract (R4): the entity ID, a colon, and the bone name (`launchTargetId`).
 
 R11. The session keeps the accepted launches, one for each prop at most (V4), with the graph ID and the node ID. The next frame of the stage takes them. A scene replace drops them.
 
@@ -84,7 +84,7 @@ R13. The start point is the centre of the shape of the prop at its input transfo
 R14. `launchVelocity(from, to, speed, gravity)` is a pure function in `physics/launch.ts`. With the horizontal distance `d`, the height difference `h` (the target height minus the start height), the speed `v`, and the gravity `g`:
 - the root term is `v⁴ − g · (g · d² + 2 · h · v²)`;
 - when `d` is `LAUNCH_MIN_DISTANCE` or more and the root term is 0 or more, the throw is the low arc: its angle above the horizontal has the tangent `(v² − √(root term)) / (g · d)`, toward the target;
-- in each other case the throw is straight: the direction from the start point to the target, times `v`;
+- in each other case the throw is straight: the direction from the start point to the target, times `v`. A gravity that is not more than 0 is such a case;
 - when the start point is the target, the velocity is zero.
 The length of the result is `v`, except in the last case.
 
@@ -94,7 +94,7 @@ R16. A launch changes no saved value, no override, and no revision. The input tr
 
 ### Catalog, documents, and evidence
 
-R17. `docs/evaluation/blueprint-node-audit.json` gets a row for `prop.launch` (`tools/evaluation/test/node-audit.test.ts` needs it). The Warudo name candidate is the Warudo node that throws a prop at a character; the builder confirms its name in the Warudo node list, or writes `null`. The builder confirms that the host has no list of node types; if it has one, the node goes into it in the same change.
+R17. `docs/evaluation/blueprint-node-audit.json` gets a row for `prop.launch` (`tools/evaluation/test/node-audit.test.ts` needs it). The Warudo name candidate is the Warudo node that throws a prop at a character; the builder confirms its name in the Warudo node list, or writes `null`. The builder confirms that the host has no list of node types; if it has one, the node goes into it in the same change. Result of 2026-12-23: the repository has no list of the Warudo node names for a throw, so the candidate is `null` and the category "Interactions" is a candidate. The host has no list of node types: `node_type_ok` (`crates/contracts/src/lib.rs`) checks only the form of a type.
 
 R18. The handbook gets: the Physics section of a prop (in the page that describes props), the Collide control (`docs/handbook/characters.md`), and Launch Prop (`docs/handbook/blueprints.md`). The text states the limits: the node aims at the place of the body at the launch, and a prop passes through hair and skirts.
 
@@ -112,8 +112,8 @@ R20. The parity checklist gets partial entries for BP-08 (prop interactions: Lau
 
 ## E — Entities
 
-- Contracts: the node `prop.launch` (`LAUNCH_BONES`, the speed constants, its settings schema), the field kind `dynamicProp`, `DefaultRefs.dynamicPropId`.
-- Session: `LaunchPropEffect` in the `BlueprintEffect` union with its type guard; `physics/launch.ts` (`launchVelocity`, the launch check); the launch list of the session; the launch input and the dropped-launch output of the stage.
+- Contracts: the node `prop.launch` (`LAUNCH_BONES`, `LaunchBone`, the speed constants, its settings schema), the field kind `dynamicProp`, `DefaultRefs.dynamicPropId`, and `dynamicProp` as a reference kind of a Blueprint file (`blueprint-file.ts`).
+- Session: `LaunchPropEffect` in the `BlueprintEffect` union with its type guard `isLaunchEffect`; `physics/launch.ts` (`launchVelocity`, `LAUNCH_MIN_DISTANCE`, the launch check `launchProblem` with `LAUNCH_PROBLEMS`, `launchTargetId`, `characterBodyId`); the launch list of the session; the launch input and the dropped-launch output of the stage.
 - Desktop: `MeshPhysicsFields.svelte`, `AvatarPhysicsFields.svelte`; the `physics` sections in `sectionsFor`; `EditorModel.setMeshPhysics`, `EditorModel.setAvatarPhysics`; the value rules in `apps/desktop/src/editor/physics-fields.ts` (`BODY_OPTIONS`, `SHAPE_OPTIONS`, `PHYSICS_NUMBER_FIELDS`, `DEFAULT_AVATAR_PHYSICS`, `bodyOf`, `meshPhysicsValues`, `withBody`, `withMeshValue`, `shownMeshFields`, `avatarPhysicsOf`, `withCollide`); the physics fields in `property-defaults.ts`; `dynamicPropOptions` and the `dynamicProp` branch of `BlueprintNodeFields.svelte`; `dynamicPropId` in `BlueprintPanel.svelte`.
 - No new contract field of the scene, patch operation, session method, MCP tool, frame field, engine member, or dependency.
 
@@ -127,7 +127,7 @@ The two parts can be two pull requests. The Inspector part owns files in `apps/d
 
 - `spdd/analysis/2026-12-23-physics-4-launch-prop-and-inspector.md`, this file; the design when a behavior changes.
 - Inspector part: `apps/desktop/src/editor/inspector-sections.ts`, `apps/desktop/src/editor/model.ts`, `apps/desktop/src/editor/physics-fields.ts` (new), `apps/desktop/src/editor/property-defaults.ts`, `apps/desktop/src/components/Inspector.svelte`, `MeshPhysicsFields.svelte` (new), `AvatarPhysicsFields.svelte` (new), and `apps/desktop/test/physics-inspector.test.ts` (new).
-- Node part: `packages/contracts/src/blueprint-nodes/prop.ts`, `define.ts`, `index.ts`; `packages/session/src/blueprint.ts`, `blueprint-eval/` (the evaluator of the node), `session.ts`, `physics/launch.ts` (new), `physics/stage.ts`; `packages/session/test/physics-launch.test.ts` (new), `physics-launch.integration.test.ts` (new); `apps/desktop/src/blueprints/fields.ts`, `apps/desktop/src/components/BlueprintNodeFields.svelte`, `BlueprintPanel.svelte`; `docs/evaluation/blueprint-node-audit.json`.
+- Node part: `packages/contracts/src/blueprint-nodes/prop.ts`, `define.ts`, `index.ts`, `packages/contracts/src/blueprint-file.ts`; `packages/session/src/blueprint.ts`, `blueprint-eval/scene.ts` (the evaluator of the node), `session.ts`, `physics/launch.ts` (new), `physics/stage.ts`; `packages/contracts/test/launch-node.test.ts` (new), `packages/session/test/physics-launch.test.ts` (new), `physics-launch.integration.test.ts` (new); `apps/desktop/src/blueprints/fields.ts`, `apps/desktop/src/components/BlueprintNodeFields.svelte`, `BlueprintPanel.svelte`, `apps/desktop/test/launch-node-fields.test.ts` (new); `docs/evaluation/blueprint-node-audit.json`.
 - `docs/handbook/` (the page for props, `characters.md`, `blueprints.md`); `docs/evaluation/rigid-body-physics.md`; `docs/warudo-parity.md`; `ARCHITECTURE.md` (the launch in the physics path).
 
 ## O — Operations
@@ -136,7 +136,7 @@ The two parts can be two pull requests. The Inspector part owns files in `apps/d
 2. UI check of the Inspector part in the running app (R19, checks 1 to 3 and 8).
 3. The arc function and its unit tests (R14).
 4. The node, the evaluator, the effect, and the check when the run applies (R8 to R11).
-5. The launch in the stage, with the stub engine and with the real engine (R12, R13, R15, R16).
+5. The launch in the stage, with the stub engine and with the real engine (R12, R13, R15, R16). Operations 3, 4, and 6 were built before slice 3 was done. Until this operation is done, the session does not call `launchProblem`: each run with a launch fails with "Physics is not ready" and the node ID. This operation replaces those lines in `session.ts` with the check of R10 and the launch list of R11.
 6. The field kind, the default reference, and the audit row (R9, R17).
 7. Live checks, the handbook, the evidence, and the parity entries (R18 to R20).
 

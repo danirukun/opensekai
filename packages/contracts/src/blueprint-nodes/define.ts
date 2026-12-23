@@ -9,7 +9,8 @@ export type NodeCategory = 'Events' | 'Input' | 'Flow' | 'Switches' | 'Timer' | 
 // Palette order.
 export const NODE_CATEGORIES: readonly NodeCategory[] = ['Events', 'Input', 'Flow', 'Switches', 'Timer', 'Values', 'Text', 'Lists', 'Math', 'Logic', 'Variables', 'Scene', 'Camera', 'Character', 'Tracking', 'YouTube', 'Blueprints', 'Debug'];
 // `material` is a record material of `avatarId`; `propMaterial` is one of `propId`, a prop with an asset model.
-export interface DefaultRefs { entityId?: string; avatarId?: string; expression?: string; mesh?: string; material?: string; propId?: string; propMaterial?: string; cameraId?: string; outputId?: string; trackingSourceId?: string; keystroke: KeystrokeSettings; variables?: readonly { id: string; type: DataType }[]; graphId?: string }
+// `dynamicPropId` is the first prop whose Body is Dynamic (physics slice 4 R9).
+export interface DefaultRefs { entityId?: string; avatarId?: string; expression?: string; mesh?: string; material?: string; propId?: string; propMaterial?: string; dynamicPropId?: string; cameraId?: string; outputId?: string; trackingSourceId?: string; keystroke: KeystrokeSettings; variables?: readonly { id: string; type: DataType }[]; graphId?: string }
 export type BlueprintField =
  | { key: string; label: string; kind: 'number'; min?: number; max?: number }
  | { key: string; label: string; kind: 'boolean' }
@@ -17,6 +18,8 @@ export type BlueprintField =
  | { key: string; label: string; kind: 'entity' | 'camera' | 'output' | 'avatar' | 'expression' | 'trackingSource' }
  // A prop with an asset model, a record material of the entity, and a material parameter that applies to it (B38 R23).
  | { key: string; label: string; kind: 'prop' | 'material' | 'materialParameter' }
+ // A prop whose Body is Dynamic (physics slice 4 R9).
+ | { key: string; label: string; kind: 'dynamicProp' }
  | { key: string; label: string; kind: 'integer'; min?: number; max?: number }
  | { key: string; label: string; kind: 'string'; maxLength?: number }
  | { key: string; label: string; kind: 'vector3' }

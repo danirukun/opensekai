@@ -9,7 +9,8 @@ import { createDeviceInput } from './devices';
 import { applyEffects, applyOperations } from './scene-ops';
 import { captureCalibration } from './tracking-calibration';
 import { fitRanges, mergeFit } from './blend-shape-fit';
-import { isBoneOffsetEffect, isCharacterLayerEffect, isDebugEffect, isExpressionEffect, isOneShotEffect, isOrbitEffect, isOverrideEffect, isSceneEffect } from './blueprint';
+import { isBoneOffsetEffect, isCharacterLayerEffect, isDebugEffect, isExpressionEffect, isLaunchEffect, isOneShotEffect, isOrbitEffect, isOverrideEffect, isSceneEffect } from './blueprint';
+import { LAUNCH_PROBLEMS } from './physics/launch';
 import { createDebugLog } from './debug-log';
 import { composeBoneOffsets, EMPTY_BONE_OFFSETS, writeBoneOffset, writeBoneScale, writeBoneTranslation, type BoneOffsets } from './bone-offsets';
 import { advanceExpressions, composeExpressions, dropExpressionFades, EMPTY_EXPRESSIONS, expressionOwners, expressionView, reconcileExpressions, setExpression, type ExpressionStates } from './expressions';
@@ -175,6 +176,9 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
         const startMs = transitionStart(nowMs, elapsed);
         const runs = runtime.step(events, nowMs, run => {
             if (run.effects.length === 0) return null;
+            // Physics slice 4 R10, interim: the stage has no launch step before part B of the node, so each launch fails its run.
+            const launch = run.effects.find(isLaunchEffect);
+            if (launch) return { code: 'INVALID_INPUT', message: LAUNCH_PROBLEMS.notReady, ids: [launch.nodeId] };
             const sceneEffects = run.effects.filter(isSceneEffect);
             let scene = working ?? persistent;
             if (sceneEffects.length) { const next = applyEffects(scene, sceneEffects); if (!next.ok) return next.error; scene = next.data; }
