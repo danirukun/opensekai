@@ -68,7 +68,7 @@ it('a graph run with Launch Prop puts the prop at its input transform and throws
             last = now;
         }
         // The ball touches the body: the smallest distance of the two centres is the sum of the radii. Measured for Head, Chest, and
-        // Hips: 0.185 m, 0.216 m, and 0.215 m, with the sums 0.185 m, 0.216 m, and 0.212 m, 17 or 18 ticks after the run.
+        // Hips: 0.185 m, 0.216 m, and 0.215 m, with the sums 0.185 m, 0.216 m, and 0.212 m, 18 or 19 ticks after the run.
         expect(nearest, bone).toBeLessThan(reach + 0.02);
         expect(nearest, bone).toBeGreaterThan(reach - 0.03);
         expect(hit, bone).toBeLessThan(30);
