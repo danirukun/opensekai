@@ -2,9 +2,9 @@
 
 Date: 2026-12-23. Scope: slice 5 of the physical props design (#15 CHR-09). Analysis: [hit reaction](../analysis/2026-12-23-physics-5-hit-reaction.md). Design: [physical props design](../../docs/superpowers/specs/2026-12-22-physical-props-design.md). Dependency plan: [physical props](../../docs/superpowers/plans/2026-12-23-physical-props-dependency-plan.md). Needs: [slice 3](2026-12-23-physics-3-character-bodies.md) and [slice 4](2026-12-23-physics-4-launch-prop-and-inspector.md). Operation 1 needs no other slice.
 
-Revise when: the spike of operation 1 has a result, and again when slice 4 merges. R1 to R4 are firm. R5 to R30 are provisional until the spike result is in this contract.
+Revise when: slice 4 merges. The spike of operation 1 ran on 2026-12-23, and its result is in this contract ("Spike result"). R5 to R30 follow that result. The constants stay start values until the checks on Catboy.
 
-The owner approved the design on 2026-12-23. D1 to D9 are integrator decisions of the analysis. V1 to V7 are reversible choices of this contract.
+The owner approved the design on 2026-12-23. D1 to D12 are integrator decisions of the analysis. V1 to V7 are reversible choices of this contract.
 
 ## Decisions
 
@@ -18,7 +18,10 @@ The owner approved the design on 2026-12-23. D1 to D9 are integrator decisions o
 | D6 | `REACTION_GAIN` multiplies the impulse, and the `reaction` setting multiplies it again | The physical impulse only, which a light prop does not show |
 | D7 | The Reaction field of the Inspector comes with this slice | A field in slice 4 with no effect |
 | D8 | The slice does not merge while the gate fails, unless the owner accepts the result | A merge with a known gate failure |
-| D9 | A hit needs a speed of the prop toward the body, and the applied impulse has a maximum (R6, R9) | The impulse threshold only, which a heavy prop at rest passes in each step |
+| D9 | A hit needs a speed of the prop toward the body, and the velocity change of the hit body has a maximum (R6, R9) | The impulse threshold only, which a heavy prop at rest passes in each step |
+| D10 | The stage applies the impulse after the pose spring, in 4 equal parts, one for each step (R9). Spike: in the first order of this contract, the spring removed 67% of the impulse before the body moved; and one part gave 27.4° of a 28° offset in one tick | The whole impulse before the spring |
+| D11 | The time limit is 0.5 s (R14). Spike: the effect of one hit is below 1° after 0.07 s to 0.38 s; with 3 s, a character that moves fast stays on the spring and does not become calm between launches | 3 s, the value of the design |
+| D12 | One prop gives one hit on a character in 0.2 s, and the shown offset of a bone changes by 8° at most in one tick (R6, R13). Spike: 13 to 33 of 140 launches hit more than one time, and the largest change in one tick was 21.7° on a character that moves fast | Each contact step that passes the rule adds its impulse; no limit of the change |
 
 ### Interpretations (reversible)
 
@@ -41,13 +44,29 @@ Start values. The spike and the checks on Catboy tune them. Each changed value g
 | `REACTION_SPRING` | 20 rad/s | `wn` of the pose spring (research value) |
 | `REACTION_IMPULSE_MIN` | 0.5 N·s | A smaller contact impulse starts no reaction |
 | `REACTION_SPEED_MIN` | 1 m/s | A prop that moves toward the body more slowly starts no reaction. Gravity adds 0.16 m/s in one step, so a prop at rest stays below this value |
-| `REACTION_IMPULSE_MAX` | 40 N·s | The largest impulse that the stage applies to a body, after the gain. An estimate of the impulse of the research hit that turned the head 45° (5 kg at 12 m/s). Not measured |
-| `REACTION_GAIN` | 4 | The impulse on the body is the contact impulse times this value times `reaction`. Estimate by linear scaling from the research hits: the default prop (1 kg at 8 m/s) then turns the head between 15° and 35°. Not measured |
+| `REACTION_SPEED_MAX` | 2 m/s | The largest velocity change of the hit body from one hit, times `reaction`. Spike: 2 m/s in 4 parts gives a neck offset of 20.6° and a head motion of 3.5 cm on a character at rest. The first value of this contract (40 N·s) gave 8.3 m/s on the head and moved a hand 34.6 cm in one tick |
+| `REACTION_IMPULSE_STEPS` | 4 | The number of steps over which the stage applies one hit, in equal parts |
+| `REACTION_REHIT_SECONDS` | 0.2 | One prop gives one hit on one character in this time |
+| `REACTION_MAX_STEP` | 8° | The largest change of the shown offset of a bone in one tick. Spike: 6.3° for a character at rest, 8.2° at 0.5 Hz, up to 21.7° in long runs at 2 Hz |
+| `REACTION_GAIN` | 2 | The impulse on the body is the contact impulse times this value. Spike: with gain 1, the default prop (1 kg at 8 m/s) already gives the maximum velocity change on a 4.8 kg head, and a 0.3 kg prop at 6 m/s gives a quarter of it |
 | `REACTION_MAX_ANGLE` | 30° for spine, chest, neck; 45° for head and the arm bones | The largest angle of a physics offset |
 | `REACTION_END_ANGLE`, `REACTION_END_DISTANCE`, `REACTION_END_TICKS` | 1°, 0.01 m, 10 | The end rule |
-| `REACTION_MAX_SECONDS` | 3 | The time limit after the last hit |
+| `REACTION_MAX_SECONDS` | 0.5 | The time limit after the last hit (D11) |
 | `REACTION_FADE_SECONDS` | 0.2 | The time of the weight from 1 to 0, and from 0 to 1 |
 | Reacting bodies | spine, chest, neck, head, upper arms, lower arms, hands (10 at most) | The bodies that become dynamic, and the bones that get an offset |
+
+## Spike result (2026-12-23)
+
+`switch.mjs` ran on 2026-12-23 with load averages near 8. The raw output is in `results.txt`, and the research `README.md` has the summary. This is the R4 record.
+
+- **Impulse source:** the contact manifold (the sum of `contactImpulse`). Against a kinematic body it agrees within 0.1% with the momentum change of the prop and with the force event times the step time, in 18 cases.
+- **Contact data:** `world.contactPair` after the step gives a world point (`solverContactPoint(0)`) and a normal. The direction of the normal does not follow the argument order in a way that the spike could trust, so the engine turns it with geometry: from the centre of the character body to the centre of the prop. One prop can touch 2 bodies of one character in a step (a lower arm and a hand).
+- **Trigger rule:** R6 works. A prop of 1 kg, 10 kg, or 1000 kg at rest on a hand passes in 0 of 600 steps. A hand that moves at 2 m/s into a prop at rest does not pass. One launch gives 2 or 3 contact steps, and 1 passes.
+- **Start at the contact:** usable. The change to dynamic bodies with no impulse changes an offset by 0.1° or less in one tick (1° at 2 Hz). Each run stays finite, with 9 runs of 18000 ticks.
+- **End rule:** it passes 0.27 s to 0.5 s after a hit on a character at rest, and 0.55 s to 1.35 s at 0.5 Hz. At 2 Hz it does not pass, and the time limit ends the reaction. The fade then changes an offset by 0.8° or less in one tick.
+- **Changes from the first text of this contract:** D10 (order and 4 parts), D11 (0.5 s), D12 (one hit in 0.2 s, 8° in one tick), `REACTION_SPEED_MAX` in place of an impulse maximum, and `REACTION_GAIN` 2.
+- **Step time,** 2 characters that react: 0.073 ms mean in V8 and 0.118 ms in the JavaScriptCore shell. 2 calm characters: 0.022 ms and 0.036 ms. The cost in the WebView worker is unknown.
+- **Unknown:** why the change in one tick is larger on a character that moves (8.2° at 0.5 Hz; 11.1° and 21.7° in long runs). The look on an avatar. The humanoid of the spike has no shoulder bones.
 
 ## R — Requirements
 
@@ -75,28 +94,29 @@ R5. `rapier-engine.ts` implements the 4 members that slice 2 declared: change th
 
 ### Trigger and start
 
-R6. After each step, the stage reads the contacts between a Dynamic prop and the reacting bodies of each character whose `reaction` is above 0 (V1). A contact is a hit when both are true (D9):
-- its impulse is `REACTION_IMPULSE_MIN` or more;
-- before the step, the velocity of the prop had a part toward the body, along the contact normal, of `REACTION_SPEED_MIN` or more (V7).
+R6. After each step, the stage reads the contacts between a Dynamic prop and the reacting bodies of each character whose `reaction` is above 0 (V1). For one prop and one character, the stage takes the contacts of the step together: the impulse is the sum, and the body and the point are those of the contact with the largest impulse. This is a hit when each of these is true (D9, D12):
+- the impulse is `REACTION_IMPULSE_MIN` or more;
+- before the step, the velocity of the prop had a part toward the body, along the contact normal, of `REACTION_SPEED_MIN` or more (V7). The stage keeps the velocity of each Dynamic prop from before each step;
+- the same prop gave no hit on this character in the last `REACTION_REHIT_SECONDS`.
 A prop that rests on a body has a contact impulse of `mass · g / 60` in each step, which is above the impulse threshold for a prop of 3 kg or more. The speed rule stops that case.
 
 R7. A hit on a calm character starts a reaction: each reacting body of that character becomes dynamic with gravity scale 0. Each body gets the linear and angular velocity of its tracked motion, from the last two target skeletons. After a teleport or on the first frame, that velocity is zero.
 
 R8. The stage joins each reacting body to the nearest ancestor body with a spherical joint. The anchor is the origin of the bone of the child body in the target skeleton at the start (V4). The hips body stays kinematic and holds the chain.
 
-R9. The stage applies the impulse `−normal × min(impulse × REACTION_GAIN × reaction, REACTION_IMPULSE_MAX)` to the body of the contact, at the contact point. The normal points from the body to the prop.
+R9. The impulse of a hit on the body of the contact is `−normal × min(impulse × REACTION_GAIN × reaction, mass of the body × REACTION_SPEED_MAX × reaction)`, at the contact point. The normal points from the body to the prop. The stage applies it in `REACTION_IMPULSE_STEPS` equal parts, one in each of the next steps, each part after the pose spring of that step (D10). The point of a later part moves with the body.
 
 R10. A hit on a character that reacts or fades applies its impulse (R9), sets the target of the weight to 1, and starts the time limit again (design call C8).
 
 ### While it reacts
 
-R11. Before each step, for each reacting body, the stage sets the velocities with the pose spring: `dw = (wn² · e_r + 2 · wn · (w_t − w)) · dt` and `dv = (wn² · e_p + 2 · wn · (v_t − v)) · dt`. `e_r` is the rotation from the body to its target as an axis times an angle in radians. `e_p` is the position difference. `w_t` and `v_t` are the tracked velocities. The targets of a frame with more than 1 step move in equal parts, as kinematic targets do.
+R11. Before each step, for each reacting body, the stage sets the velocities with the pose spring, and then applies the impulse parts that are due (R9): `dw = (wn² · e_r + 2 · wn · (w_t − w)) · dt` and `dv = (wn² · e_p + 2 · wn · (v_t − v)) · dt`. `e_r` is the rotation from the body to its target as an axis times an angle in radians. `e_p` is the position difference. `w_t` and `v_t` are the tracked velocities. The targets of a frame with more than 1 step move in equal parts, as kinematic targets do.
 
 R12. The hips, legs, and feet bodies stay kinematic. A reacting body collides with Dynamic props only, as before.
 
 ### Output
 
-R13. For each reacting bone `b`, the physics offset is `O_b = conj(T_p) · conj(D_a) · D_b · T_p`, with `D_b = S_b · conj(T_b)`, as the design defines `T`, `S`, `a`, and `p`. The stage keeps the axis of `O_b`, limits its angle to `REACTION_MAX_ANGLE`, and multiplies the angle by the weight. The stage writes `O_b · B_b` to `boneOffsets[b]` of the pose that leaves the stage, where `B_b` is the offset that came in. Only rotations go out.
+R13. For each reacting bone `b`, the physics offset is `O_b = conj(T_p) · conj(D_a) · D_b · T_p`, with `D_b = S_b · conj(T_b)`, as the design defines `T`, `S`, `a`, and `p`. The stage keeps the axis of `O_b`, limits its angle to `REACTION_MAX_ANGLE`, and multiplies the angle by the weight. The shown offset of a bone then moves toward this value by `REACTION_MAX_STEP` at most in one tick (D12). The stage writes `O_b · B_b`, with the shown offset as `O_b`, to `boneOffsets[b]` of the pose that leaves the stage, where `B_b` is the offset that came in. Only rotations go out.
 
 ### End
 
@@ -138,7 +158,7 @@ R26. The design gets the gate result in its "Unknown" and "Limits" sections. The
 
 R27. A second launch during a reaction adds to the reaction with no jump (R10, R15).
 
-R28. A prop that rests on a body starts no reaction, for each mass up to 1000 kg. A prop that a tracked limb strikes starts no reaction; the limb pushes the prop as in slice 3 (V7). A prop of 1000 kg at 30 m/s gives a reaction that stays finite (R9).
+R28. A prop that rests on a body starts no reaction, for each mass up to 1000 kg. A prop that a tracked limb strikes starts no reaction; the limb pushes the prop as in slice 3 (V7). A prop of 1000 kg at 30 m/s gives a reaction that stays finite, and the velocity change of the hit body is `REACTION_SPEED_MAX × reaction` at most (R9).
 
 R29. The VMC output and the guest pose have the reaction: an integration test through the session API reads `guestPoseOf` and `vmcSendPose` for a frame of a reaction.
 
@@ -165,8 +185,8 @@ The spike first, and the contract revision from its result. Then the pure reacti
 
 ## O — Operations
 
-1. The spike (R1 to R3). It can run while slice 1 is in work.
-2. The contract revision from the spike result (R4). Stop here if the start at the contact is not usable, and change the contract first.
+1. The spike (R1 to R3). Done on 2026-12-23.
+2. The contract revision from the spike result (R4). Done on 2026-12-23: the start at the contact is usable.
 3. The reaction module and its unit tests (R7, R11, R13 to R17).
 4. The engine members and their integration tests: a body changes its kind; a joint holds two bodies; an impulse at a point gives the expected velocity; a prop that hits a kinematic body gives one contact with a point, a normal, and an impulse (R5).
 5. The stage step, with the stub engine and with the real engine: a hit makes bone offsets and they return to zero; a calm character has no offset; a second hit adds; a prop of 1000 kg at rest on a hand starts nothing for 600 ticks; a hand that strikes a prop at rest starts nothing; a prop of 1000 kg at 30 m/s gives no reset; a run of 18000 ticks with a launch each 120 ticks stays finite with 0 resets (R6 to R19, R27, R28).
@@ -176,7 +196,7 @@ The spike first, and the contract revision from its result. Then the pure reacti
 
 ## N — Norms
 
-- Unit tests for the spring (it reaches a target at rest without overshoot above a stated tolerance; it follows a target with constant velocity with no steady error), the offset formula (fixed poses, with bones that have no body in the chain; error below 0.001°), the angle limit (the axis stays), the weight, the trigger rule (each side of each threshold), the impulse maximum, and each state change of R7, R10, and R14 to R17.
+- Unit tests for the spring (it reaches a target at rest without overshoot above a stated tolerance; it follows a target with constant velocity with no steady error), the offset formula (fixed poses, with bones that have no body in the chain; error below 0.001°), the angle limit (the axis stays), the weight, the limit of the change in one tick, the trigger rule (each side of each threshold, and the 0.2 s rule), the maximum and the parts of the impulse, and each state change of R7, R10, and R14 to R17.
 - Integration tests at the WASM boundary and at the session API boundary. Each test states its boundary. Fixed inputs and injected time.
 - OBS evidence for the gate. A person decides the look (R24).
 - Functional TypeScript and plain data. No new dependency. Long prose is Simplified Technical English.

@@ -17,3 +17,10 @@ echo "## fidelity.mjs, V8 (Node)"
 node fidelity.mjs "$RAPIER"
 echo "## reaction.mjs, V8 (Node)"
 node reaction.mjs "$RAPIER"
+echo "## switch.mjs, V8 (Node)"
+echo "# load averages: $(sysctl -n vm.loadavg)"
+node switch.mjs "$RAPIER"
+echo "## switch.mjs step time, JavaScriptCore (jsc shell)"
+echo "# load averages: $(sysctl -n vm.loadavg)"
+esbuild jsc-switch.mjs --bundle --format=esm --outfile=jsc-bundle.mjs --log-level=warning
+"$JSC" -m jsc-bundle.mjs

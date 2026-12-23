@@ -1,6 +1,6 @@
 # Physical props and hit reactions (rigid body physics, spec 1)
 
-Date: 2026-12-22. Status: approved by the owner on 2026-12-23. The design calls C11 to C18 came with the slice contracts on the same date; the owner has not reviewed them. Plan: [dependency plan](../plans/2026-12-23-physical-props-dependency-plan.md), with one contract for each slice. Issues: [#15](https://github.com/danirukun/opensekai/issues/15) (CHR-09), [#90](https://github.com/danirukun/opensekai/issues/90) (BP-10). Parity: CHR-09 (first subset), BP-08 (prop interactions, first subset), BP-10 (physics, first subset). Decision record: [ADR 0003](../../adr/0003-rigid-body-physics-in-the-session.md) (Proposed). Research evidence: [rigid body physics research](../../evaluation/rigid-body-physics/research/README.md).
+Date: 2026-12-22. Status: approved by the owner on 2026-12-23. The design calls C11 to C21 came with the slice contracts and the reaction spike on the same date; the owner has not reviewed them. Plan: [dependency plan](../plans/2026-12-23-physical-props-dependency-plan.md), with one contract for each slice. Issues: [#15](https://github.com/danirukun/opensekai/issues/15) (CHR-09), [#90](https://github.com/danirukun/opensekai/issues/90) (BP-10). Parity: CHR-09 (first subset), BP-08 (prop interactions, first subset), BP-10 (physics, first subset). Decision record: [ADR 0003](../../adr/0003-rigid-body-physics-in-the-session.md) (Proposed). Research evidence: [rigid body physics research](../../evaluation/rigid-body-physics/research/README.md).
 
 ## Intent
 
@@ -261,11 +261,11 @@ Never saved: velocities, body states, and reaction state.
 | Start | The upper-body bodies of that character become dynamic, on spherical joints, with gravity scale 0. Each body keeps the velocity of its tracked motion. The stage applies the impulse of the hit to the body at the contact point, multiplied by `reaction` |
 | While it reacts | The pose spring of "Research facts" pulls each body to its tracked position and orientation. Hips and legs stay kinematic |
 | Output | The rotation difference of each bone goes into the bone offset layer, with a maximum angle for each bone |
-| End | All bodies are within 1° and 1 cm of the tracked pose for 10 ticks, or 3 s passed. The offsets fade out in 0.2 s. The bodies become kinematic again |
+| End | All bodies are within 1° and 1 cm of the tracked pose for 10 ticks, or the time limit passed. The time limit was 3 s in the approved design; the spike changed it to 0.5 s (C19). The offsets fade out in 0.2 s. The bodies become kinematic again |
 
 - `reaction` 0 means that the character collides and never reacts.
 - A calm character has no dynamic body and no joint, so it adds no solver work.
-- A new hit during a reaction adds its impulse and starts the 3 s again.
+- A new hit during a reaction adds its impulse and starts the time limit again.
 - The fade is one weight for each character, from 0 to 1, that scales the offset angles. A hit during the fade moves the weight back up at the same rate, so the offsets do not jump. The bodies stay dynamic until the weight is 0 (C13).
 - The impulse scale for `reaction` 1 is a gain constant (C11). The research cannot separate a light hit from the follow error, so the start value is an estimate.
 - A contact is a hit only when the prop moves toward the body faster than a threshold. A prop that rests on a body, and a limb that strikes a prop at rest, start no reaction. The impulse that the stage applies has a maximum (C12).
@@ -345,11 +345,11 @@ The owner approved the design sections. These details were not discussed one by 
 | C5 | A Dynamic prop more than 100 m away returns to its saved place | The floor has no edge, so a prop can roll away without end |
 | C6 | Launch Prop aims at the bone position at launch time | A prediction needs velocities of the pose, which spec 2 adds |
 | C7 | `physics_probe` is an MCP tool, as `tracking_probe` is | The live checks read the probe through MCP |
-| C8 | A new hit during a reaction starts the 3 s again | A second ball must not cut the first reaction |
+| C8 | A new hit during a reaction starts the time limit again | A second ball must not cut the first reaction |
 | C9 | The floor is always on while the world exists | A Dynamic prop without a floor falls without end |
 | C10 | The Inspector shows the saved transform of a Dynamic prop, not the simulated one. A gizmo drag sets a new saved transform | Blueprint overrides already work this way: the saved scene and the shown scene can differ |
-| C11 | The impulse scale for `reaction` 1 is a gain constant, with the start value 4 | In the research, a 0.3 kg prop gave the same peak at 6 m/s and at 12 m/s. A light or default prop must give a visible reaction |
-| C12 | A hit needs a speed of the prop toward the body (start value 1 m/s), and the applied impulse has a maximum (start value 40 N·s) | A prop at rest on a body has a contact impulse in each step, which passes an impulse threshold from about 3 kg. A prop can have 1000 kg |
+| C11 | The impulse scale for `reaction` 1 is a gain constant (start value 2 after the spike, C20) | In the research, a 0.3 kg prop gave the same peak at 6 m/s and at 12 m/s. A light or default prop must give a visible reaction |
+| C12 | A hit needs a speed of the prop toward the body (start value 1 m/s), and the velocity change of the hit body has a maximum (start value 2 m/s, times `reaction`) | A prop at rest on a body has a contact impulse in each step, which passes an impulse threshold from about 3 kg. A prop can have 1000 kg |
 | C13 | The fade is one weight that goes up and down at one rate. The bodies stay dynamic until the weight is 0 | A hit during a fade that only goes down makes the offsets jump |
 | C14 | The hips, the spine, and the chest have a capsule across the body. Each hand has a sphere | A capsule along the spine is too thin for a torso. The research humanoid used capsules across the body |
 | C15 | A body of a character does not collide with a Fixed prop or with the floor | A reacting arm must not hit a desk or the floor, which would hold it away from the tracked pose |
@@ -357,7 +357,11 @@ The owner approved the design sections. These details were not discussed one by 
 | C17 | Launch Prop aims at the centre of the body of the bone. A launch that fails makes the run of the graph fail | The head bone is at the bottom of the head. Each other effect that fails makes its run fail |
 | C18 | The Reaction field of the Inspector comes with slice 5, not with slice 4 | A control with no effect misleads the user |
 
-C11 to C18 came with the slice contracts on 2026-12-23, after the owner approved the design sections. The owner has not reviewed them.
+| C19 | The time limit of a reaction is 0.5 s, not 3 s | Spike: the effect of one hit is below 1° after 0.07 s to 0.38 s. With 3 s, a character that moves fast stays on the spring and is not calm between launches. The gate asks for a pose that is back within 1 s |
+| C20 | The stage applies the impulse of a hit after the pose spring, in 4 equal parts over 4 steps. The gain start value is 2 | Spike: the spring removed 67% of an impulse that came before it, and one part gave 27.4° of a 28° offset in one tick |
+| C21 | One prop gives one hit on a character in 0.2 s. The shown offset of a bone changes by 8° at most in one tick | Spike: 13 to 33 of 140 launches hit more than one time, and the largest change in one tick was 21.7° on a character that moves fast |
+
+C11 to C18 came with the slice contracts on 2026-12-23, after the owner approved the design sections. C19 to C21 came from the reaction spike on the same date. The owner has not reviewed C11 to C21.
 
 ## Left to the builder
 
@@ -421,8 +425,8 @@ The [dependency plan](../plans/2026-12-23-physical-props-dependency-plan.md) lis
 
 - The cost of the stage in the WebView worker of the app, on macOS and on Windows.
 - The load time of the 4.1 MB Rapier module in the worker, and its effect on the first frame after a prop becomes physical.
-- The look of a reaction that starts from kinematic bodies at the contact. No script measures it.
-- Whether the end rule (1° and 1 cm for 10 ticks) passes on a character that moves, or the 3 s limit ends each reaction.
+- The look of a reaction that starts from kinematic bodies at the contact. The spike measured its numbers on a synthetic humanoid, not its look.
+- The spike of 2026-12-23 answered two items for a synthetic humanoid: a reaction that starts at the contact is stable, and the end rule passes at 0.5 Hz and does not pass at 2 Hz (the time limit then ends the reaction). The look on an avatar is still unknown.
 - Body proportions on real avatars. The research used a synthetic humanoid.
 - Whether an always-on active ragdoll with tuned gains for each joint can hold a tracked pose. The research used one gain for all joints.
 - The place of the session in a later architecture (a worker in the app, or an own runtime process). The engine interface keeps both possible.

@@ -2,7 +2,7 @@
 
 Date: 2026-12-23. Scope: slice 5 of the physical props design, issue #15 (CHR-09). Contract: [hit reaction](../prompt/2026-12-23-physics-5-hit-reaction.md). Design: [physical props design](../../docs/superpowers/specs/2026-12-22-physical-props-design.md). Dependency plan: [physical props](../../docs/superpowers/plans/2026-12-23-physical-props-dependency-plan.md).
 
-Revise when: the spike of operation 1 has a result, and again when slice 4 merges. The spike can change the source of the impulse, the end rule, and the start of the reaction. This analysis is provisional until then.
+Revise when: slice 4 merges. The spike of operation 1 ran on 2026-12-23. Its result is in "Spike result" below and in the contract. The text above that section is the analysis from before the spike; where they differ, the spike result applies.
 
 ## Request
 
@@ -55,9 +55,9 @@ The design applies: approach 1 (kinematic bodies, a reaction on a hit); only the
 | --- | --- | --- |
 | Which contacts start a reaction | A Dynamic prop on the spine, chest, neck, head, arm, or hand body | Each body, with the legs |
 | A world reset, a teleport, a model change, Collide off, or a hidden character during a reaction | The character is calm at once, with no fade | A fade without bodies |
-| Reaction set to 0 during a reaction | The reaction ends as the 3 s limit ends it | Calm at once |
+| Reaction set to 0 during a reaction | The reaction ends as the time limit ends it | Calm at once |
 | The joint anchors | Set one time at the start of a reaction, from the target skeleton | Moved in each tick |
-| The time limit | 3 s after the last hit that passed the threshold | 3 s after the first hit |
+| The time limit | It counts from the last hit that passed the trigger rule | It counts from the first hit |
 | `reacting` in the probe | The characters whose weight is above 0 | Only the characters before the fade |
 | A tracked limb that strikes a prop at rest | No reaction. Only the velocity of the prop counts. The limb pushes the prop, as in slice 3 | A reaction from the relative speed, so a hand recoils when it hits a heavy prop |
 
@@ -77,6 +77,18 @@ The design applies: approach 1 (kinematic bodies, a reaction on a hit); only the
 - **Shoulders.** The upper arm joins the chest body, and the shoulder bone between them has no body. A shoulder that moves during a reaction moves the tracked place of the arm away from the joint. The research humanoid has no shoulder bones. The check on Catboy records the error.
 - **The angle limit.** With a strong hit, the shown pose and the bodies differ. A prop can then seem to touch nothing.
 - **Blueprint reads.** A node that reads a pose gets the pose without the reaction.
+
+## Spike result (2026-12-23)
+
+`switch.mjs` in the research folder measured the start of a reaction at the contact. The raw output is in `results.txt` of that folder.
+
+- The start at the contact is usable and stable. The fallback of the design (dynamic bodies before the contact) is not necessary for the start.
+- The manifold impulse against a kinematic body is correct: it agrees with the momentum change of the prop within 0.1%.
+- The trigger rule with the speed of the prop rejects a prop at rest and a limb strike.
+- The first impulse rule was too strong and in the wrong order. The maximum is now a velocity change of the hit body (2 m/s), applied in 4 parts after the pose spring. On a character at rest this gives a neck offset of 20.6° with 6.3° as the largest change in one tick.
+- The effect of one hit is gone after 0.07 s to 0.38 s. The time limit of the design (3 s) keeps a character that moves on the spring for no reason, so the limit is now 0.5 s. The gate of the design asks for a pose that is back on tracking within 1 s, which a limit of 3 s cannot give on a character that moves.
+- On a character that moves, the largest change of an offset in one tick was higher (8.2° at 0.5 Hz, up to 21.7° in long runs at 2 Hz), and the cause is not isolated. Two rules limit this: one prop gives one hit on a character in 0.2 s, and the shown offset changes by 8° at most in one tick.
+- The cost with 2 characters that react is 0.07 ms to 0.12 ms for a step in the two shells. The cost in the WebView worker is unknown.
 
 ## Out of scope
 

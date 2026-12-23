@@ -60,6 +60,6 @@ On one branch, "slice N merges" means: slice N is committed and each test suite 
 
 | Slice | State |
 | --- | --- |
-| Reaction spike | In work (2026-12-23) |
+| Reaction spike | Done on 2026-12-23. The result is in the slice 5 contract |
 | Slice 1 | In work (2026-12-23) |
 | Slices 2 to 5 | Not started |
