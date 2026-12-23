@@ -63,12 +63,12 @@ The design decisions O1 to O8 apply. For this slice: the session computes the sk
 
 - Host: one walk of the node tree and one read of the accessor limits for each record that has no value. It happens at import and one time at library load. No vertex data is read.
 - Session: one forward pass over at most 55 bones for each character that needs a skeleton. No caller exists in this slice, so the frame cost does not change.
-- Time of `skeletonOf` for one character: not measured. The plan adds a micro-measurement in Node. Slice 2 measures the stage in the WebView worker.
+- Time of `skeletonOf` for one character: 0.053 ms in Node 26.15.1 (V8) on an Apple M3 Pro, for a rig with 54 bones and a pose with a base value, a tracked value, and an offset on each bone ([evidence](../../docs/evaluation/rigid-body-physics.md)). The time in the WebView (JavaScriptCore) is unknown. Slice 2 measures the stage in the WebView worker.
 
 ## Risks
 
 - **Library records and an older build.** After this slice, the library has records with `bounds` and `rig.modelPositions`. A build without this slice rejects such a record and does not list the model. The same was true when `rig`, `meshes`, and `materials` came. The files are not lost, and a build with this slice reads them again. The installed app of the owner uses the same library as a dev build.
-- **Skinned models with a rest pose that is not the bind pose.** The bounds are then approximate. The top of the bounds sets the head size in slice 3.
+- **Skinned models with a rest pose that is not the bind pose.** The bounds are then approximate. The top of the bounds sets the head size in slice 3. Measured on 2026-12-23: the 2 avatar fixtures agree with their rest shape within 0.00001 m, and the imported TV01 Stage (a skinned model) has a rest shape of 0.8403 times its bounds on each axis. A physical prop of that type gets a shape that is 19 % too large in slice 2.
 - **A model with wrong accessor limits.** The bounds are then wrong. The host cannot detect this without the vertex data.
 - **VRM 0 axes.** A sign error puts the bodies of slice 3 behind the character. The vectors have a VRM 0 case, and Catboy is a VRM 0 model.
 

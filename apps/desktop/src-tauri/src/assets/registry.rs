@@ -2179,6 +2179,36 @@ mod import_tests {
             old.to_string()
         );
     }
+    /// Evidence helper for physics slice 1 R17. It prints the bounds and some model positions that the host
+    /// gives for each model file of `OPENSEKAI_GEOMETRY_FILES` (paths with `:` between them). It proves nothing.
+    #[test]
+    #[ignore = "reads local model files for the evidence document"]
+    fn prints_the_geometry_of_local_model_files() {
+        let files = std::env::var("OPENSEKAI_GEOMETRY_FILES").unwrap_or_default();
+        for path in files.split(':').filter(|p| !p.is_empty()).map(Path::new) {
+            let bytes = std::fs::read(path).unwrap();
+            let json = if path.extension().is_some_and(|e| e == "vrm") {
+                stored_vrm(path).map(|(json, _)| json)
+            } else {
+                stored_glb(path)
+            }
+            .unwrap();
+            println!(
+                "{} sha256 {} bytes {}",
+                path.file_name().unwrap().to_string_lossy(),
+                hex(&Sha256::digest(&bytes)),
+                bytes.len()
+            );
+            println!("  bounds {:?}", super::super::bounds::model_bounds(&json));
+            let positions = super::super::vrm::vrm_rig(&json).and_then(|rig| rig.model_positions);
+            if let Some(positions) = positions {
+                for bone in ["hips", "head", "leftFoot", "rightFoot", "leftHand"] {
+                    println!("  {bone} {:?}", positions.get(bone));
+                }
+                println!("  model positions: {}", positions.len());
+            }
+        }
+    }
     #[test]
     fn a_model_without_mesh_limits_gets_no_bounds_and_is_not_written_again() {
         let dir = tempfile::tempdir().unwrap();

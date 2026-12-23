@@ -50,7 +50,7 @@ R4. Rust omits each field when it is missing. A record without the fields is the
 
 ### Host
 
-R5. `model_bounds(json)` gives the bounds of a glTF document at rest, or nothing when no mesh has a `POSITION` accessor with `min` and `max`. For each node of the default scene that has a mesh, it takes the 8 corners of the accessor limits of each primitive. For a node without a skin, it moves the corners with the rest world transform of the node. For a node with a skin, it does not move them. The result is the box around all corners. The default scene is the scene that the `scene` field names, or the first scene. The result is also nothing when the document has no scene, when a node transform of the scene cannot be read, or when the box is not a valid `AssetBounds` (added with the code on 2026-12-23).
+R5. `model_bounds(json)` gives the bounds of a glTF document at rest, or nothing when no mesh has a `POSITION` accessor with `min` and `max`. For each node of the default scene that has a mesh, it takes the 8 corners of the accessor limits of each primitive. For a node without a skin, it moves the corners with the rest world transform of the node. For a node with a skin, it does not move them. The result is the box around all corners. The default scene is the scene that the `scene` field names, or the first scene. The result is also nothing when the document has no scene, when a node transform of the scene cannot be read, or when the box is not a valid `AssetBounds` (added with the code on 2026-12-23). Limit, measured on 2026-12-23 ([evidence](../../docs/evaluation/rigid-body-physics.md)): a renderer moves each vertex of a skinned node with the joint transforms and the inverse bind matrices, and the host does not read these matrices (D2). Thus the bounds of a skinned node are the rest shape only when the bind pose is the rest pose in the frame of the file. The 2 avatar fixtures agree with their rest shape within 0.00001 m. The imported TV01 Stage is a skinned model, and its rest shape is 0.8403 times its bounds on each axis.
 
 R6. `vrm_rig` also gives `model_positions`: the translation part of the rest world transform of each humanoid bone node, with each ancestor transform (translation, rotation, scale, or matrix). The values are in the frame of the file. `rest_positions` and `identity_rest` do not change. When a transform between the root and a bone cannot be read, the rig has no `model_positions` and keeps its other fields.
 
@@ -125,7 +125,7 @@ Contract first, in TypeScript and Rust with shared vectors, because the host rej
 - `apps/desktop/src-tauri/src/assets/vrm.rs`, `registry.rs`, and a new `assets/bounds.rs`.
 - `fixtures/pose/skeleton-vectors.json` (new); `packages/renderer/test/skeleton-vectors.test.ts` (new, it also makes the file); `packages/renderer/test/humanoid-parents.test.ts` (new).
 - `packages/session/src/skeleton.ts` (new), `guest-pose.ts` (the shared function `blendBones`; R12 needs it), `index.ts`; `packages/session/test/skeleton.test.ts` (new); `guest-pose.test.ts` (no changed expectation).
-- `ARCHITECTURE.md`; `docs/evaluation/rigid-body-physics.md` (new).
+- `ARCHITECTURE.md`; `docs/evaluation/rigid-body-physics.md` (new) and its check script `docs/evaluation/rigid-body-physics/rest-shape.mjs` (new).
 
 ## O — Operations
 
