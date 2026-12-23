@@ -75,7 +75,7 @@ R6. The two patch operations change the saved scene and the revision as each oth
 
 ### Body plan
 
-R7. `planBodies(scene, record)` is a pure function. It gives the bodies of the evaluated scene and the entities that it skipped. In this slice it plans props only. For a prop with a `physics` group, the body has the kind (`dynamic`, or `kinematic` for a Fixed prop), the shape (R9), `mass`, `bounce`, `friction`, and the input transform.
+R7. `planBodies(scene, record)` is a pure function. It gives the bodies of the evaluated scene and the entities that it skipped. In this slice it plans props only. For a prop with a `physics` group, the body has the class `prop`, the kind (`dynamic`, or `kinematic` for a Fixed prop), the shape (R9), `mass`, `bounce`, `friction`, and the input transform. The second class is `character`; slice 3 makes the first body of that class.
 
 R8. A prop with a `physics` group and no bounds gets no body. The reason is `noModel` for an `asset` source without an asset or without a record, and `noBounds` for a record without `bounds`. A `box` source has the bounds −0.5 to 0.5 on each axis.
 
@@ -118,7 +118,7 @@ R22. No failure of the stage stops a frame. An exception inside the stage is cau
 
 ### Engine
 
-R23. `physics/engine.ts` declares the interface in plain data: make a world (gravity, floor), set the bodies of the world from a list, put a body at a transform with zero velocity, set the target of a kinematic body, set the velocity of a body, make one step, read the transform and the velocity of a body, and free the world. It declares, for slice 5 and without an implementation in this slice: change the kind of a body, set spherical joints, apply an impulse at a point, and read the contacts of the last step.
+R23. `physics/engine.ts` declares the interface in plain data: make a world (gravity, floor), set the bodies of the world from a list (each body has a class: a `character` body collides only with a dynamic `prop` body), put a body at a transform with zero velocity, set the target of a kinematic body, set the velocity of a body, make one step, read the transform and the velocity of a body, and free the world. It declares, for slice 5 and without an implementation in this slice: change the kind of a body, set spherical joints, apply an impulse at a point, and read the contacts of the last step.
 
 R24. `physics/rapier-engine.ts` is the only file that imports `@dimforge/rapier3d-compat`. It exports one asynchronous function that calls `init()` and returns an engine. The stage calls it through a dynamic import. The session entry and the worker entry have no static import path to this file.
 

@@ -246,11 +246,12 @@ Never saved: velocities, body states, and reaction state.
 ### Bodies of a character
 
 - Bodies: hips, spine, chest, neck, head, upper arms, lower arms, hands, upper legs, lower legs, feet. That is 17 at most. A rig without a chest has 16.
-- Shapes: a capsule from each bone to its child bone, and a sphere for the head.
+- Shapes: a capsule from each limb bone to its child bone; a capsule across the body for the hips, the spine, and the chest; a sphere for the head and for each hand.
 - Sizes: from the shoulder width, the hip width, the bone lengths, and the top of the bounds, multiplied by the entity scale. One table of ratio constants holds the proportions.
 - The bodies are kinematic. They follow the skeleton in each tick.
 - A teleport (a jump of the entity transform or of the root) moves the bodies without velocity, so a teleport does not hit a prop.
-- Bodies of characters do not collide with bodies of characters.
+- A body of a character collides with Dynamic props only. It does not collide with a body of a character, with a Fixed prop, or with the floor.
+- A hidden character, or a character with Collide off, has no bodies.
 
 ### Hit reaction
 
@@ -265,6 +266,8 @@ Never saved: velocities, body states, and reaction state.
 - `reaction` 0 means that the character collides and never reacts.
 - A calm character has no dynamic body and no joint, so it adds no solver work.
 - A new hit during a reaction adds its impulse and starts the 3 s again.
+- The fade is one weight for each character, from 0 to 1, that scales the offset angles. A hit during the fade moves the weight back up at the same rate, so the offsets do not jump. The bodies stay dynamic until the weight is 0.
+- The stage multiplies the impulse by a gain constant and by `reaction`. The research shows that a light prop turns the head only about 3° without a gain.
 
 ### The reaction offset
 
@@ -303,12 +306,13 @@ Fields: Prop, Character, Bone (Head, Chest, or Hips), Speed.
 - The node puts the prop at its saved place and gives it a velocity. The velocity makes an arc that reaches the bone. If the speed is too low for the distance, the node throws the prop straight at the bone.
 - The target is the position of the bone at the moment of the launch. The node does not predict the motion of the character.
 - A launch is one effect in the tick budget of the Blueprint runtime.
-- A prop that is not Dynamic, or a character without bodies, gives a runtime error on the graph.
+- The target point is the centre of the body of the bone. The origin of the head bone is at the bottom of the head.
+- A prop that is not Dynamic, a character without bodies, or an engine that is not ready gives a runtime error on the graph. The run of the graph fails, as for each other effect that fails.
 
 ### Editor and MCP surface
 
 - Inspector, prop: a Physics section with Body (Off, Dynamic, Fixed), Shape, Mass, Bounce, Friction. The other fields are hidden when Body is Off.
-- Inspector, character: a Physics section with Collide and Reaction.
+- Inspector, character: a Physics section with Collide and Reaction. The Reaction field comes with slice 5, because the setting has no effect before it.
 - No helper text. Controls come from `@oshi-connect/ui`. A boolean uses the `visibility-control` checkbox pattern.
 - MCP: `scene_patch` carries `setMeshPhysics` and `setAvatarPhysics`.
 - One new read-only session method, `physicsProbe`, which the router relays as it relays `trackingProbe`. An MCP tool `physics_probe` maps to it. The probe returns the engine state, the number of bodies, the characters that react, the time of the stage, and the reason for each entity that has no body.
@@ -351,7 +355,7 @@ The owner approved the design sections. These details were not discussed one by 
 - The ranges and defaults of `mass`, `bounce`, and `friction` (start values: mass 1 kg, bounce 0.3, friction 0.5).
 - How a sphere and a capsule get their size from the bounds, and how a scale that is not uniform applies.
 - How kinematic targets move when a frame has more than 1 step. The candidate is interpolation between the last pose and the new pose.
-- How the stage reads the impulse of a contact from Rapier (contact force events are the candidate).
+- How the stage reads the impulse of a contact from Rapier. The contact point and the normal come from the contact manifold, because a contact force event has no point. The spike of slice 5 selects the impulse source: the manifold value, or the momentum change of the prop in the step.
 - The names of the reasons in the probe.
 
 ## Verification
@@ -398,7 +402,7 @@ Each slice gets its own contract and plan, and each ends with OBS evidence.
 2. **Physics module, physical props, and the floor.** Settings through MCP, the probe, the failure rules. [ADR 0003](../../adr/0003-rigid-body-physics-in-the-session.md) needs its decision before this slice merges. This slice adds a "Physics path" section to `ARCHITECTURE.md` with a link to the ADR.
 3. **Bodies of characters.** Props collide with characters.
 4. **Launch Prop node and the Inspector sections.** With a handbook part for props.
-5. **Hit reaction, with its gate.**
+5. **Hit reaction, with its gate.** It starts with a spike of the switch from kinematic to dynamic bodies at the contact. The spike needs no product code and can run beside slice 1.
 
 The [dependency plan](../plans/2026-12-23-physical-props-dependency-plan.md) lists the contract of each slice (requirements in `spdd/analysis/`, the seven REASONS sections in `spdd/prompt/`). No code comes before the contract of its slice. The contracts decide the items of "Left to the builder"; where a contract and this section differ, the contract applies.
 

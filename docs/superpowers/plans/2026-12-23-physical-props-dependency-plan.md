@@ -11,8 +11,8 @@ The design has five slices. Each slice gets its own SPDD contract and its own im
 | 1 | Session skeleton | `spdd/{analysis,prompt}/2026-12-23-physics-1-session-skeleton.md` | — | `bounds` and `rig.modelPositions` on asset records, `HUMANOID_PARENTS`, `skeletonOf` and the `Skeleton` type, the shared vectors `fixtures/pose/skeleton-vectors.json` |
 | 2 | Physics stage, physical props, and the floor | `spdd/{analysis,prompt}/2026-12-23-physics-2-props-and-floor.md` | 1 (`bounds`) | The `physics` groups in the scene, `setMeshPhysics` and `setAvatarPhysics`, `LIMITS.physicalProps`, the engine interface, the Rapier engine, the stage with its states, `physicsProbe` and `physics_probe`, the first cost in the WebView worker |
 | 3 | Bodies of characters | `spdd/{analysis,prompt}/2026-12-23-physics-3-character-bodies.md` | 1, 2 | The character part of the body plan, `BODY_RATIOS`, kinematic character bodies, the teleport rule for bodies |
-| 4 | Launch Prop node and the Inspector sections | `spdd/{analysis,prompt}/2026-12-23-physics-4-launch-prop-and-inspector.md` | 2 (Inspector), 3 (Launch Prop) | The node `prop.launch`, the launch effect, the Physics sections, the handbook parts |
-| 5 | Hit reaction, with its gate | `spdd/{analysis,prompt}/2026-12-23-physics-5-hit-reaction.md` | 3, 4 | The reaction, the gate result, the decision for or against approach 2 |
+| 4 | Launch Prop node and the Inspector sections | `spdd/{analysis,prompt}/2026-12-23-physics-4-launch-prop-and-inspector.md` | 2 (Inspector), 3 (Launch Prop) | The node `prop.launch`, the launch effect, the field kind `dynamicProp`, the Physics sections (Body, Shape, Mass, Bounce, Friction for a prop; Collide for a character), the handbook parts |
+| 5 | Hit reaction, with its gate | `spdd/{analysis,prompt}/2026-12-23-physics-5-hit-reaction.md` | 3, 4 | The reaction spike, the reaction, the Reaction field of the Inspector, the gate result, the decision for or against approach 2 |
 
 The contracts of slices 1 and 2 are firm. The contracts of slices 3 to 5 name a "revise when" condition. The integrator reads them again when that condition is true, and changes them before the plan of the slice is written.
 
@@ -30,7 +30,7 @@ spike (slice 5, operation 1) runs beside slice 1
 - Slice 2 starts after slice 1 merges, because an asset prop takes its shape from `bounds`.
 - Slice 3 starts after slice 2 merges.
 - The Inspector part of slice 4 needs only the scene contract of slice 2. It can run in a parallel worktree with slice 3: it owns files in `apps/desktop/src` only. The Launch Prop part of slice 4 starts after slice 3 merges.
-- Slice 5 starts after slice 4 merges, because the gate uses Launch Prop.
+- Slice 5 starts after slice 4 merges, because the gate uses Launch Prop. Its contract is revised with the spike result before its plan is written. The Reaction field of the Inspector is in slice 5, because the setting has no effect before it.
 
 ## Shared contracts and owners
 
@@ -39,7 +39,7 @@ The integrator owns these, and changes them one at a time:
 - `AssetRecord` (`bounds`, `rig.modelPositions`) in `packages/contracts` and `crates/contracts`. Slice 1.
 - The scene contract (`physics` on `mesh` and `avatar`), the patch operations, `LIMITS.physicalProps`, and the `physicsProbe` method with its result schema, in `packages/contracts` and `crates/contracts`. Slice 2. The probe schema has its final shape in slice 2, with the fields that slices 3 and 5 fill, so later slices do not change the contract.
 - The dependency `@dimforge/rapier3d-compat` 0.21.0, `pnpm-lock.yaml`, and `docs/dependencies.md`. Slice 2.
-- The engine interface (`packages/session/src/physics/engine.ts`). Slice 2 defines it. Slice 5 adds members to it. No other slice changes it.
+- The engine interface (`packages/session/src/physics/engine.ts`). Slice 2 defines it, with the body classes `prop` and `character` and with the declarations of the 4 members that slice 5 implements. No other slice changes it.
 - The Blueprint node `prop.launch` and its effect. Slice 4.
 
 ## Rules for every slice
