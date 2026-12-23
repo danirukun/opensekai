@@ -32,6 +32,8 @@ export const REACTION_END_TICKS = 10;
 export const REACTION_MAX_SECONDS = 0.5;
 /** The time of the weight from 1 to 0, and from 0 to 1. */
 export const REACTION_FADE_SECONDS = 0.2;
+/** R8: a joint gets a new anchor when the anchor of the targets is more than this distance (metres) from the anchor that it has. */
+export const REACTION_ANCHOR_STEP = 1e-6;
 const SIDES = ['left', 'right'] as const;
 const TORSO = ['spine', 'chest', 'neck'];
 /** The bones whose bodies become dynamic, and that get an offset: 10 at most. */
@@ -44,7 +46,7 @@ export interface Motion { linear: Vec3; angular: Vec3 }
 /** A body of a character: its ID in the world, its bone, and the centre of its shape in its frame (`offset` of the plan), which is its centre of mass. */
 export interface CharacterBody { id: string; bone: string; offset: Vec3 }
 /** A spherical joint, as the engine interface has it. */
-export interface ReactionJoint { parent: string; child: string; parentAnchor: Vec3; childAnchor: Vec3 }
+export interface ReactionJoint { parent: string; child: string; parentAnchor: Vec3; childAnchor: Vec3; parentBone: string; childBone: string }
 /** A contact of a step, as the engine interface has it. `normal` points from the character body toward the prop. */
 export interface ReactionContact { propId: string; bodyId: string; point: Vec3; normal: Vec3; impulse: number }
 /** The contacts of one prop on one character in one step that passed the trigger rule. */
@@ -148,6 +150,8 @@ export function springStep(body: Place & Motion, target: Place, tracked: Motion,
     };
 }
 
+/** R8: the origin of a child target in the frame of its parent target. */
+const anchorOf = (parent: Place, child: Place): Vec3 => rotateByQuaternion(subtract(child.position, parent.position), conjugate(parent.rotation));
 /**
  * R8: one joint from each reacting body to the body of its nearest ancestor bone that has a body. `bodies` are all bodies of the
  * character, and `targets` are their targets by bone. The anchor of the child is its origin.
@@ -158,8 +162,24 @@ export function reactionJoints(bodies: readonly Pick<CharacterBody, 'id' | 'bone
         const above = isReacting(bone) ? ancestor(bone, name => ids.has(name)) : undefined;
         const child = targets[bone], parent = above === undefined ? undefined : targets[above];
         if (above === undefined || !child || !parent) return [];
-        return [{ parent: ids.get(above)!, child: id, parentAnchor: rotateByQuaternion(subtract(child.position, parent.position), conjugate(parent.rotation)), childAnchor: [0, 0, 0] as Vec3 }];
+        return [{ parent: ids.get(above)!, child: id, parentAnchor: anchorOf(parent, child), childAnchor: [0, 0, 0] as Vec3, parentBone: above, childBone: bone }];
     });
+}
+/**
+ * R8 and V4: the joints with the anchors of new targets, so a bone without a body (a shoulder, an upper chest) can move its child.
+ * A joint whose anchor is within `REACTION_ANCHOR_STEP` stays the same object. When each joint stays, the result is the list that came in.
+ */
+export function followJoints(joints: readonly ReactionJoint[], targets: Readonly<Record<string, Place>>): readonly ReactionJoint[] {
+    let moved = false;
+    const next = joints.map(joint => {
+        const parent = targets[joint.parentBone], child = targets[joint.childBone];
+        if (!parent || !child) return joint;
+        const anchor = anchorOf(parent, child);
+        if (Math.hypot(...subtract(anchor, joint.parentAnchor)) <= REACTION_ANCHOR_STEP) return joint;
+        moved = true;
+        return { ...joint, parentAnchor: anchor };
+    });
+    return moved ? next : joints;
 }
 /** The joint list of the world: the joints of each character whose bodies are dynamic. */
 export const jointsOf = (states: Iterable<ReactionState | null | undefined>): ReactionJoint[] => [...states].flatMap(state => state?.dynamic ? state.joints : []);
@@ -242,15 +262,18 @@ export interface StepBody { state: Place & Motion; target: Place; next: Place }
 export interface StepInput {
     /** By body ID. */
     bodies: Readonly<Record<string, StepBody>>;
+    /** The target of each body of the character by bone at the end of this step, also of the bodies that do not react. */
+    targets: Readonly<Record<string, Place>>;
     reaction: number;
     stepSeconds: number;
 }
 /**
- * R9, R11, R14, R15, and V3: the work of one step, before the engine step. The end rule and the weight come first. When the weight is 0
+ * R8, R9, R11, R14, R15, and V3: the work of one step, before the engine step. The end rule and the weight come first. When the weight is 0
  * and its target is 0, the bodies become kinematic at their targets. If not, each body gets the velocities of the pose spring, and
- * then the impulse parts that are due.
+ * then the impulse parts that are due, and the joints get the anchors of the targets. `joints` of the result is true when the
+ * joint list of the world must change.
  */
-export function stepReaction(state: ReactionState, { bodies, reaction, stepSeconds }: StepInput): ReactionResult {
+export function stepReaction(state: ReactionState, { bodies, targets, reaction, stepSeconds }: StepInput): ReactionResult {
     if (!state.dynamic) return { state, commands: [], joints: false };
     const near = state.bodies.every(({ id }) => {
         const body = bodies[id];
@@ -277,7 +300,8 @@ export function stepReaction(state: ReactionState, { bodies, reaction, stepSecon
         const body = bodies[part.id];
         if (body) commands.push({ kind: 'applyImpulse', id: part.id, impulse: part.impulse, point: centreOf(body.state, part.local) });
     }
-    return { state: { ...next, parts: state.parts.flatMap(part => part.left > 1 ? [{ ...part, left: part.left - 1 }] : []) }, commands, joints: false };
+    const joints = followJoints(state.joints, targets);
+    return { state: { ...next, joints, parts: state.parts.flatMap(part => part.left > 1 ? [{ ...part, left: part.left - 1 }] : []) }, commands, joints: joints !== state.joints };
 }
 
 /**

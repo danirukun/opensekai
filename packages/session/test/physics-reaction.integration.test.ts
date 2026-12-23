@@ -4,7 +4,7 @@ import type { PhysicsEngine } from '../src/physics/engine';
 import { planBodies, type BodySpec } from '../src/physics/plan';
 import { loadRapierEngine } from '../src/physics/rapier-engine';
 import {
-    REACTING_BONES, REACTION_END_ANGLE, REACTION_END_DISTANCE, REACTION_END_TICKS, REACTION_FADE_SECONDS, REACTION_IMPULSE_STEPS, REACTION_MAX_SECONDS, REACTION_MAX_STEP, REACTION_SPEED_MAX,
+    REACTING_BONES, REACTION_END_ANGLE, REACTION_END_DISTANCE, REACTION_END_TICKS, REACTION_FADE_SECONDS, REACTION_IMPULSE_STEPS, REACTION_MAX_ANGLE, REACTION_MAX_SECONDS, REACTION_MAX_STEP, REACTION_SPEED_MAX,
     angleBetween, angleOf, findHits, hitReaction, jointsOf, reactionOffsets, rotationOf, runCommands, showReaction, stepReaction,
     type CharacterBody, type Place, type ReactionHit, type ReactionState,
 } from '../src/physics/reaction';
@@ -61,12 +61,16 @@ interface Options {
     hit: { each: number; bone: string; impulse: number; normal: Vec3; above: number } | null;
     /** Real launches of the ball. The hits then come from the contacts of the engine. */
     launches?: Launch[];
+    /** The target motion, when it is not the sway of `motion`. */
+    poseAt?: (tick: number) => AvatarPose;
+    /** False: the joints get no targets, so each anchor stays at its place of the hit. */
+    follow?: boolean;
 }
 const character = (specs: readonly BodySpec[]) => specs.filter(spec => spec.class === 'character');
 const places = (specs: readonly BodySpec[]): Record<string, Place> => Object.fromEntries(character(specs).map(spec => [spec.bone!, { position: spec.position, rotation: spec.rotation }]));
 
-function simulate({ hertz, ticks, hit, launches = [] }: Options) {
-    const poseAt = motion(hertz), planAt = (tick: number) => planBodies(SCENE, record, [poseAt(tick)]).bodies;
+function simulate({ hertz, ticks, hit, launches = [], poseAt = motion(hertz), follow = true }: Options) {
+    const planAt = (tick: number) => planBodies(SCENE, record, [poseAt(tick)]).bodies;
     const world = engine.createWorld({ gravity: 9.81, stepSeconds: STEP, floor: { friction: 0.8, bounce: 0 } });
     let specs = planAt(0);
     world.setBodies(specs);
@@ -80,8 +84,9 @@ function simulate({ hertz, ticks, hit, launches = [] }: Options) {
     let before = places(specs), state: ReactionState | null = null, shownBefore: ReactionState['shown'] = {}, rawBefore: Record<string, Quat> = {};
     const numbers = {
         finite: true, hits: 0, bodyAngle: 0, bodyDistance: 0, shownAngle: 0, shownChange: 0, rawChange: 0, gap: 0, returnTicks: 0, shownReturnTicks: 0,
-        endedByRule: 0, endedByTime: 0, calmAtEnd: false, partSpeed: 0, reactingTicks: 0, headShown: 0, neckShown: 0, poseError: 0, posesChecked: 0,
+        endedByRule: 0, endedByTime: 0, calmAtEnd: false, partSpeed: 0, reactingTicks: 0, headShown: 0, neckShown: 0, poseError: 0, posesChecked: 0, drift: 0,
     };
+    const shownBy: Record<string, number> = {};
     let hitTick = -1, lastAway = -1, lastShown = -1;
     const closeHit = () => {
         if (hitTick < 0) return;
@@ -95,7 +100,7 @@ function simulate({ hertz, ticks, hit, launches = [] }: Options) {
         // 1. Before the step: the end rule, the weight, the pose spring, and the impulse parts that are due.
         if (state) {
             const wasTarget: number = state.target;
-            const result = stepReaction(state, { bodies: Object.fromEntries(state.bodies.map(body => [body.id, { state: world.read(body.id)!, target: before[body.bone]!, next: targets[body.bone]! }])), reaction: 1, stepSeconds: STEP });
+            const result = stepReaction(state, { bodies: Object.fromEntries(state.bodies.map(body => [body.id, { state: world.read(body.id)!, target: before[body.bone]!, next: targets[body.bone]! }])), targets: follow ? targets : {}, reaction: 1, stepSeconds: STEP });
             runCommands(world, result.commands);
             if (result.joints) world.setJoints(jointsOf([result.state]));
             if (wasTarget === 1 && result.state.target === 0) { if (result.state.close >= REACTION_END_TICKS) numbers.endedByRule += 1; else numbers.endedByTime += 1; }
@@ -147,6 +152,9 @@ function simulate({ hertz, ticks, hit, launches = [] }: Options) {
                 for (const joint of state.joints) {
                     const parent = world.read(joint.parent)!, child = world.read(joint.child)!, anchor = rotateByQuaternion(joint.parentAnchor, parent.rotation);
                     numbers.gap = Math.max(numbers.gap, Math.hypot(...child.position.map((value, axis) => value - parent.position[axis]! - anchor[axis]!)));
+                    // The distance from the target of the child to the place that the joint gives it when the parent is on its target.
+                    const above = targets[bodies.find(body => body.id === joint.parent)!.bone]!, below = targets[bodies.find(body => body.id === joint.child)!.bone]!, held = rotateByQuaternion(joint.parentAnchor, above.rotation);
+                    numbers.drift = Math.max(numbers.drift, Math.hypot(...below.position.map((value, axis) => value - above.position[axis]! - held[axis]!)));
                 }
             }
             const rotations = Object.fromEntries(reads.map(({ bone: name, read }) => [name, read.rotation]));
@@ -159,6 +167,7 @@ function simulate({ hertz, ticks, hit, launches = [] }: Options) {
                 numbers.shownChange = Math.max(numbers.shownChange, angleBetween(now[name] ?? [0, 0, 0, 1], shownBefore[name] ?? [0, 0, 0, 1]));
                 const angle = now[name] ? angleOf(now[name]) : 0;
                 numbers.shownAngle = Math.max(numbers.shownAngle, angle);
+                shownBy[name] = Math.max(shownBy[name] ?? 0, angle);
                 if (name === 'head') numbers.headShown = Math.max(numbers.headShown, angle);
                 if (name === 'neck') numbers.neckShown = Math.max(numbers.neckShown, angle);
                 if (angle > 1) lastShown = tick;
@@ -180,7 +189,7 @@ function simulate({ hertz, ticks, hit, launches = [] }: Options) {
     numbers.calmAtEnd = state === null;
     for (const spec of specs) { const read = world.read(spec.id)!; if (![...read.position, ...read.rotation, ...read.linear, ...read.angular].every(Number.isFinite)) numbers.finite = false; }
     world.free();
-    return { numbers, masses, centres };
+    return { numbers, masses, centres, shownBy };
 }
 
 // The contact impulse of the test hit is far above the maximum of R9, so the impulse on the body is its mass times REACTION_SPEED_MAX.
@@ -286,4 +295,40 @@ it.each([
     expect(numbers.shownChange).toBeLessThan(REACTION_MAX_STEP);
     expect(numbers.gap).toBeLessThan(0.005);
     expect(numbers.calmAtEnd).toBe(true);
+});
+
+// V4: the two shoulders go up and down at 1 Hz, with the arms down. A shoulder has no body, so each upper arm joins the chest, and
+// the turn of the shoulder moves the origin of the upper arm in the frame of the chest by 8 cm.
+const shoulders = (degrees: number) => (tick: number): AvatarPose => {
+    const wave = Math.sin(2 * Math.PI * tick * STEP);
+    return {
+        avatarId: 'hero', expressions: {},
+        bones: { leftShoulder: bone(turn([0, 0, 1], degrees * wave)), rightShoulder: bone(turn([0, 0, 1], -degrees * wave)), leftUpperArm: bone(turn([0, 0, 1], -70)), rightUpperArm: bone(turn([0, 0, 1], 70)) },
+    };
+};
+// A launch each 126 ticks: the hits come at 10 different points of the shoulder motion.
+const SHOULDER_LAUNCHES: Launch[] = Array.from({ length: 10 }, (_, index) => ({ tick: 60 + 126 * index, position: [0, 1.61, 1.4], velocity: [0, 0.86, -8] }));
+const ARMS = ['left', 'right'].flatMap(side => [`${side}UpperArm`, `${side}LowerArm`, `${side}Hand`]);
+
+it('a ball at the head while the shoulders turn by 20° at 1 Hz: the joint anchors follow the targets, and the arms stay on their targets (Rapier WASM boundary)', () => {
+    // Measured: neck 21.2°, head 20.7°, 0.8° at most on an arm bone, 5.9° in one tick, joint gap 1.1 mm, each offset below 1° after 22 ticks.
+    // The end rule ends 8 reactions and the time limit ends 2.
+    const { numbers, shownBy } = simulate({ hertz: 0, ticks: 1400, hit: null, launches: SHOULDER_LAUNCHES, poseAt: shoulders(20) });
+    expect(numbers.finite).toBe(true);
+    expect(numbers.hits).toBe(SHOULDER_LAUNCHES.length);
+    expect(numbers.drift).toBeLessThan(1e-5);
+    for (const name of ARMS) expect(shownBy[name]).toBeLessThan(3);
+    expect(shownBy.neck).toBeGreaterThan(15);
+    expect(shownBy.neck).toBeLessThan(REACTION_MAX_ANGLE.neck!);
+    expect(numbers.shownChange).toBeLessThan(REACTION_MAX_STEP);
+    expect(numbers.gap).toBeLessThan(0.005);
+    expect(numbers.endedByRule + numbers.endedByTime).toBe(numbers.hits);
+    expect(numbers.calmAtEnd).toBe(true);
+    // With anchors that stay at their places of the hit, the same motion puts the lower arms and the hands at their limit, and the
+    // time limit ends each reaction. Measured: upper arms 29.8°, chest 11.7°, neck 24.6°. Thus the check above is not empty.
+    const stay = simulate({ hertz: 0, ticks: 1400, hit: null, launches: SHOULDER_LAUNCHES, poseAt: shoulders(20), follow: false });
+    expect(stay.numbers.drift).toBeGreaterThan(0.05);
+    expect(stay.shownBy.leftHand).toBeCloseTo(REACTION_MAX_ANGLE.leftHand!, 6);
+    expect(stay.shownBy.rightLowerArm).toBeCloseTo(REACTION_MAX_ANGLE.rightLowerArm!, 6);
+    expect(stay.numbers.endedByTime).toBe(stay.numbers.hits);
 });

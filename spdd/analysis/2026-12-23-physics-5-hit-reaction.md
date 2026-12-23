@@ -56,7 +56,7 @@ The design applies: approach 1 (kinematic bodies, a reaction on a hit); only the
 | Which contacts start a reaction | A Dynamic prop on the spine, chest, neck, head, arm, or hand body | Each body, with the legs |
 | A world reset, a teleport, a model change, Collide off, or a hidden character during a reaction | The character is calm at once, with no fade | A fade without bodies |
 | Reaction set to 0 during a reaction | The reaction ends as the time limit ends it | Calm at once |
-| The joint anchors | Set one time at the start of a reaction, from the target skeleton | Moved in each tick |
+| The joint anchors | They follow the target skeleton in each tick, so a shoulder or an upper chest that moves after the hit moves the arm or the neck with it | Set one time at the start of a reaction (the first code; it put the arms at their limit when the shoulders turned fast) |
 | The time limit | It counts from the last hit that passed the trigger rule | It counts from the first hit |
 | `reacting` in the probe | The characters whose weight is above 0 | Only the characters before the fade |
 | A tracked limb that strikes a prop at rest | No reaction. Only the velocity of the prop counts. The limb pushes the prop, as in slice 3 | A reaction from the relative speed, so a hand recoils when it hits a heavy prop |

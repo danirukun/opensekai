@@ -253,7 +253,7 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
                     if (!spec || !read || !finiteState(read)) throw new Error(`The body ${id} has a state that is not finite`);
                     stepBodies[id] = { state: read, target: targetAt(spec, step - 1), next: targetAt(spec, step) };
                 }
-                const result = stepReaction(reaction, { bodies: stepBodies, reaction: characters.get(entityId)?.reaction ?? 0, stepSeconds: PHYSICS_STEP_SECONDS });
+                const result = stepReaction(reaction, { bodies: stepBodies, targets: targetsAt(characters.get(entityId), step), reaction: characters.get(entityId)?.reaction ?? 0, stepSeconds: PHYSICS_STEP_SECONDS });
                 runCommands(current, result.commands);
                 reactions.set(entityId, result.state);
                 joints ||= result.joints;

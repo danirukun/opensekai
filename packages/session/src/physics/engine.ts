@@ -57,7 +57,7 @@ export interface PhysicsWorld {
      * it becomes kinematic. A prop body has no scale.
      */
     setKind(id: string, kind: BodyKind, gravityScale: number): void;
-    /** Makes the spherical joints of the world equal to the list. */
+    /** Makes the spherical joints of the world equal to the list. A pair of bodies has one joint; a new anchor moves the joint of the pair. */
     setJoints(joints: readonly JointSpec[]): void;
     /**
      * Applies an impulse (newton seconds) to a body at a point of the world. The velocity change is that of the mass that

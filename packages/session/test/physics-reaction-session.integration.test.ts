@@ -574,7 +574,7 @@ it('a shoulder that moves during a reaction: the pose shows the bodies, and the 
         const wave = 20 * Math.sin(2 * Math.PI * tick * PHYSICS_STEP_SECONDS);
         return { avatarId: 'hero', expressions: {}, bones: { leftShoulder: bone(turn([0, 0, 1], wave)), rightShoulder: bone(turn([0, 0, 1], -wave)), leftUpperArm: bone(turn([0, 0, 1], -40)), rightUpperArm: bone(turn([0, 0, 1], 40)) } };
     };
-    let hit = -1, end = -1, proofs = 0, largest = 0, most = '', change = 0, last: Record<string, Quat> = {};
+    let hit = -1, end = -1, proofs = 0, largest = 0, most = '', arms = 0, change = 0, last: Record<string, Quat> = {};
     for (let tick = 1; tick <= 240; tick++) {
         const poses = [poseAt(tick)];
         const out = stage.advance({ scene, poses, tick, revision: 0, ...(tick === 30 ? { launches: [launchAt('hero')] } : {}) });
@@ -583,6 +583,7 @@ it('a shoulder that moves during a reaction: the pose shows the bodies, and the 
         if (hit >= 0 && end < 0 && !reacting) end = tick;
         for (const name of new Set([...Object.keys(now), ...Object.keys(last)])) {
             if (now[name] && angleOf(now[name]) > largest) { largest = angleOf(now[name]); most = name; }
+            if (now[name] && /Arm|Hand/.test(name)) arms = Math.max(arms, angleOf(now[name]));
             change = Math.max(change, angleBetween(now[name] ?? IDENTITY, last[name] ?? IDENTITY));
         }
         last = now;
@@ -590,13 +591,15 @@ it('a shoulder that moves during a reaction: the pose shows the bodies, and the 
         expect(out.poses[0]).toEqual({ ...poses[0], boneOffsets: now });
         if (tick - hit < 8 && poseError({ avatarPoses: out.poses } as RuntimeFrame, spy.world!, HERO_RIG, UNIT, 'hero') < 0.01) proofs += 1;
     }
-    // Measured: the largest offset is 34.9° on the left lower arm, with 6.1° in one tick at most. With shoulders at rest it is 21.1° on
-    // the neck. The joint of an upper arm keeps the anchor of the hit (V4) while the shoulder moves its target, so the end rule does
-    // not pass, and the time limit ends the reaction 42 ticks after the hit.
+    // Measured: the largest offset is 21.0° on the neck, with 5.9° in one tick at most, and an arm bone has 0.87° at most. The reaction
+    // ends 41 ticks after the hit. These are the numbers of shoulders at rest (21.1° on the neck). The anchor of the joint of an upper
+    // arm follows the target of the arm (V4). With an anchor that stayed at its place of the hit, the left lower arm had 34.9°.
     expect(hit).toBeGreaterThan(30);
     expect(end - hit).toBeLessThanOrEqual(LIMIT_TICKS + FADE_TICKS + 1);
     expect(largest).toBeGreaterThan(10);
     expect(largest).toBeLessThanOrEqual(REACTION_MAX_ANGLE[most]! + 1e-6);
+    expect(most).toBe('neck');
+    expect(arms).toBeLessThan(3);
     expect(change).toBeLessThanOrEqual(REACTION_MAX_STEP + 1e-6);
     expect(proofs).toBeGreaterThanOrEqual(6);
     expect(stage.probe()).toMatchObject({ engine: 'ready', characterBodies: 17, reacting: [], resets: 0 });
@@ -604,12 +607,17 @@ it('a shoulder that moves during a reaction: the pose shows the bodies, and the 
 
 // The stage time in Node, for the contract. It is not a test of a limit, so it runs only by hand:
 // PHYSICS_STAGE_TIME=1 pnpm vitest run --silent=false --project integration packages/session/test/physics-reaction-session.integration.test.ts -t "stage time"
+// PHYSICS_STAGE_TIME=shoulders adds shoulders that turn by 20° at 1 Hz, so each joint of an upper arm gets a new anchor in each step (V4).
 it.skipIf(!process.env.PHYSICS_STAGE_TIME)('prints the stage time with 2 characters and 16 props, calm and in a reaction (stage and Rapier WASM boundary)', async () => {
     const { stage } = await readyStage();
     // 2 balls for the launches, and 14 boxes at rest on the floor.
     const props = [ball({}, [0, 1.2, 2.5], 'ball'), ball({}, [2, 1.2, 2.5], 'ball_2'), ...Array.from({ length: 14 }, (_, index) => ball({ shape: 'box' }, [-3 + 0.5 * index, 0.1, -2], `box_${index}`))];
     const scene = heroScene(['hero', 'hero_2'], props);
-    const poseAt = (avatarId: string, tick: number): AvatarPose => ({ avatarId, expressions: {}, bones: { spine: bone(turn([0, 0, 1], 8 * Math.sin(Math.PI * tick * PHYSICS_STEP_SECONDS))), leftUpperArm: bone(turn([0, 0, 1], -40)), rightUpperArm: bone(turn([0, 0, 1], 40)) } });
+    const shrug = (tick: number) => process.env.PHYSICS_STAGE_TIME === 'shoulders' ? 20 * Math.sin(2 * Math.PI * tick * PHYSICS_STEP_SECONDS) : 0;
+    const poseAt = (avatarId: string, tick: number): AvatarPose => ({ avatarId, expressions: {}, bones: {
+        spine: bone(turn([0, 0, 1], 8 * Math.sin(Math.PI * tick * PHYSICS_STEP_SECONDS))), leftUpperArm: bone(turn([0, 0, 1], -40)), rightUpperArm: bone(turn([0, 0, 1], 40)),
+        ...(shrug(tick) === 0 ? {} : { leftShoulder: bone(turn([0, 0, 1], shrug(tick))), rightShoulder: bone(turn([0, 0, 1], -shrug(tick))) }),
+    } });
     const times = { calm: [] as number[], reacting: [] as number[] };
     for (let tick = 1; tick <= 6000; tick++) {
         // The first 1200 ticks have no launch. After that, a launch at each character each 30 ticks keeps the 2 characters in a reaction.

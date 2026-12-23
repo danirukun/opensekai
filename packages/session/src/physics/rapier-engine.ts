@@ -1,6 +1,6 @@
 import { CoefficientCombineRule, ColliderDesc, JointData, RigidBodyDesc, RigidBodyType, World, init, type Collider, type ImpulseJoint, type RigidBody } from '@dimforge/rapier3d-compat';
 import type { Quat, Vec3 } from '@opensekai/contracts';
-import { REACTING_MASS_SCALE, type BodyState, type Contact, type PhysicsEngine, type PhysicsWorld, type WorldOptions } from './engine';
+import { REACTING_MASS_SCALE, type BodyState, type Contact, type JointSpec, type PhysicsEngine, type PhysicsWorld, type WorldOptions } from './engine';
 import { bodyKey, type BodySpec } from './plan';
 
 // Physics slice 2 R24: the only file that imports Rapier. The stage loads it with a dynamic import, so a scene
@@ -50,8 +50,8 @@ function createWorld(options: WorldOptions): PhysicsWorld {
             .setFriction(spec.friction).setRestitution(spec.bounce).setRestitutionCombineRule(CoefficientCombineRule.Max).setCollisionGroups(groupsOf(spec)), body);
         return body;
     };
-    // Slice 5 R5: the joints of the world by the text of their data, and the collider of each body that is a character body.
-    const joints = new Map<string, ImpulseJoint>();
+    // Slice 5 R5: the joint of each pair of bodies with the data that it has, and the collider of each body that is a character body.
+    const joints = new Map<string, { joint: ImpulseJoint; spec: JointSpec }>();
     const characters = new WeakMap<RigidBody, Collider | null>();
     const characterCollider = (body: RigidBody): Collider | null => {
         const known = characters.get(body);
@@ -138,19 +138,28 @@ function createWorld(options: WorldOptions): PhysicsWorld {
             body.setNextKinematicRotation(body.rotation());
         },
         setJoints(specs) {
-            const wanted = new Map(specs.map(spec => [JSON.stringify([spec.parent, spec.child, spec.parentAnchor, spec.childAnchor]), spec]));
+            const wanted = new Map(specs.map(spec => [JSON.stringify([spec.parent, spec.child]), spec]));
             // The engine removes the joints of a body with the body, so a joint of the list can be gone.
-            for (const [key, joint] of joints) {
+            for (const [key, { joint }] of joints) {
                 if (wanted.has(key) && joint.isValid()) continue;
                 if (joint.isValid()) world.removeImpulseJoint(joint, true);
                 joints.delete(key);
             }
+            const moved = (a: Vec3, b: Vec3) => a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2];
             for (const [key, spec] of wanted) {
+                const known = joints.get(key);
+                if (known) {
+                    // Slice 5 R8: a new anchor moves the joint. The joint stays, so the engine keeps its solver state.
+                    if (moved(known.spec.parentAnchor, spec.parentAnchor)) known.joint.setAnchor1(vector(spec.parentAnchor));
+                    if (moved(known.spec.childAnchor, spec.childAnchor)) known.joint.setAnchor2(vector(spec.childAnchor));
+                    known.spec = spec;
+                    continue;
+                }
                 const parent = find(spec.parent), child = find(spec.child);
-                if (joints.has(key) || !parent || !child) continue;
+                if (!parent || !child) continue;
                 const joint = world.createImpulseJoint(JointData.spherical(vector(spec.parentAnchor), vector(spec.childAnchor)), parent, child, true);
                 joint.setContactsEnabled(false);
-                joints.set(key, joint);
+                joints.set(key, { joint, spec });
             }
         },
         applyImpulse(id, [x, y, z], point) {

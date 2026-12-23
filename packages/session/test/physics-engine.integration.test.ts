@@ -349,6 +349,32 @@ it('a spherical joint holds two bodies at their anchors, and the two bodies do n
     world.free();
 });
 
+it('moves the anchors of a joint that exists when the list has new anchors for its pair of bodies (Rapier WASM boundary)', () => {
+    const upper = part('upper', ball(0.1), [0, 2, 0]), lower = body('lower', ball(0.1), [0, 1.7, 0]);
+    const joint = (parentAnchor: Vec3, childAnchor: Vec3 = [0, 0, 0]) => [{ parent: 'upper', child: 'lower', parentAnchor, childAnchor }];
+    const world = worldOf(upper, lower);
+    world.setJoints(joint([0, -0.3, 0]));
+    run(world, 60);
+    expect(world.read('lower')!.position[1]).toBeCloseTo(1.7, 3);
+    // Slice 5 R8: the anchor in the parent body moves, and the joint takes the child to the new place.
+    world.setJoints(joint([0.2, -0.3, 0]));
+    run(world, 60);
+    const moved = world.read('lower')!.position;
+    expect(moved[0]).toBeCloseTo(0.2, 3);
+    expect(moved[1]).toBeCloseTo(1.7, 3);
+    // The anchor in the child body moves: the origin of the child is then 0.1 m below the anchor of the parent.
+    world.setJoints(joint([0.2, -0.3, 0], [0, 0.1, 0]));
+    run(world, 60);
+    const lowered = world.read('lower')!.position;
+    expect(lowered[0]).toBeCloseTo(0.2, 3);
+    expect(lowered[1]).toBeCloseTo(1.6, 3);
+    // The pair has one joint: an empty list lets the body fall.
+    world.setJoints([]);
+    run(world, 30);
+    expect(world.read('lower')!.position[1]).toBeLessThan(1.5);
+    world.free();
+});
+
 it('makes a joint again after one of its bodies was made again, and ignores a joint of an unknown body (Rapier WASM boundary)', () => {
     const upper = part('upper', ball(0.1), [0, 2, 0]), lower = body('lower', ball(0.1), [0, 1.7, 0]);
     const joints = [{ parent: 'upper', child: 'lower', parentAnchor: [0, -0.3, 0] as Vec3, childAnchor: [0, 0, 0] as Vec3 }, { parent: 'upper', child: 'nothing', parentAnchor: [0, 0, 0] as Vec3, childAnchor: [0, 0, 0] as Vec3 }];

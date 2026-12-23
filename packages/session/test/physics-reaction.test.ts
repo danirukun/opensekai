@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { HUMANOID_PARENTS, type AvatarPose, type AvatarRig, type Quat, type Transform, type Vec3 } from '@opensekai/contracts';
 import { IDENTITY, multiplyQuat, normalize } from '../src/bone-offsets';
 import {
-    REACTING_BONES, REACTION_END_ANGLE, REACTION_END_DISTANCE, REACTION_END_TICKS, REACTION_FADE_SECONDS, REACTION_GAIN, REACTION_IMPULSE_MIN, REACTION_IMPULSE_STEPS,
+    REACTING_BONES, REACTION_ANCHOR_STEP, REACTION_END_ANGLE, REACTION_END_DISTANCE, REACTION_END_TICKS, REACTION_FADE_SECONDS, REACTION_GAIN, REACTION_IMPULSE_MIN, REACTION_IMPULSE_STEPS,
     REACTION_MAX_ANGLE, REACTION_MAX_SECONDS, REACTION_MAX_STEP, REACTION_REHIT_SECONDS, REACTION_SPEED_MAX, REACTION_SPEED_MIN, REACTION_SPRING,
-    angleBetween, angleOf, endReaction, findHits, hitImpulse, hitReaction, jointsOf, limitAngle, reactionJoints, reactionOffsets, rotationOf, rotationVector, runCommands,
+    angleBetween, angleOf, endReaction, findHits, followJoints, hitImpulse, hitReaction, jointsOf, limitAngle, reactionJoints, reactionOffsets, rotationOf, rotationVector, runCommands,
     scaleAngle, showReaction, springStep, stepReaction, trackedMotion, turnToward,
     type CharacterBody, type Motion, type Place, type ReactionCommand, type ReactionContact, type ReactionHit, type ReactionState, type StepInput,
 } from '../src/physics/reaction';
@@ -328,7 +328,7 @@ const hit = (state: ReactionState | null, extra: Partial<Parameters<typeof hitRe
     hitReaction(state, { hit: HIT, reaction: 1, body: { ...TARGETS.head!, mass: HEAD_MASS }, bodies: BODIES, before: TARGETS, targets: TARGETS, stepSeconds: STEP, ...extra });
 const inputOf = (state: ReactionState, moved: Record<string, Partial<Place & Motion>> = {}): StepInput['bodies'] =>
     Object.fromEntries(state.bodies.map(({ id, bone }) => [id, { state: { ...TARGETS[bone]!, ...REST, ...moved[bone] }, target: TARGETS[bone]!, next: TARGETS[bone]! }]));
-const step = (state: ReactionState, moved: Record<string, Partial<Place & Motion>> = {}, reaction = 1) => stepReaction(state, { bodies: inputOf(state, moved), reaction, stepSeconds: STEP });
+const step = (state: ReactionState, moved: Record<string, Partial<Place & Motion>> = {}, reaction = 1) => stepReaction(state, { bodies: inputOf(state, moved), targets: TARGETS, reaction, stepSeconds: STEP });
 const steps = (state: ReactionState, count: number, moved: Record<string, Partial<Place & Motion>> = {}) => { for (let index = 0; index < count; index++) state = step(state, moved).state; return state; };
 const AWAY = { head: { rotation: turn([1, 0, 0], 5) } };
 const kinds = (commands: readonly ReactionCommand[]) => commands.map(command => command.kind);
@@ -356,6 +356,40 @@ describe('reactionJoints', () => {
     it('gives the joints of each character whose bodies are dynamic', () => {
         const { state } = hit(null);
         expect(jointsOf([state, null, undefined, { ...state, dynamic: false }])).toEqual(state.joints);
+    });    // V4. The left shoulder has no body: when it goes up, the arm moves with it in the frame of the chest.
+    const shrug = (up: number): Record<string, Place> => ({
+        ...TARGETS, ...Object.fromEntries(['leftUpperArm', 'leftLowerArm', 'leftHand'].map(bone => [bone, { ...TARGETS[bone]!, position: TARGETS[bone]!.position.map((value, axis) => axis === 1 ? value + up : value) as Vec3 }])),
+    });
+    it('followJoints moves the anchor of a joint to the origin of its child target, and keeps each other joint', () => {
+        const joints = reactionJoints(BODIES, TARGETS), next = followJoints(joints, shrug(0.05));
+        closeTo(next[4]!.parentAnchor, [0.2, 0.2, 0]);
+        expect(next[4]).toMatchObject({ parent: 'hero:chest', child: 'hero:leftUpperArm', childAnchor: [0, 0, 0] });
+        next.forEach((joint, index) => { if (index !== 4) expect(joint).toBe(joints[index]); });
+        // The list that came in does not change.
+        closeTo(joints[4]!.parentAnchor, [0.2, 0.15, 0]);
+    });
+    it('followJoints gives the list that came in when no anchor is more than REACTION_ANCHOR_STEP from its place', () => {
+        const joints = reactionJoints(BODIES, TARGETS);
+        expect(followJoints(joints, TARGETS)).toBe(joints);
+        expect(followJoints(joints, shrug(REACTION_ANCHOR_STEP / 2))).toBe(joints);
+        expect(followJoints(joints, shrug(REACTION_ANCHOR_STEP * 2))).not.toBe(joints);
+        // A character that moves as one part keeps its anchors: an anchor is in the frame of the parent target.
+        const quarter = turn([0, 1, 0], 90);
+        const moved = Object.fromEntries(Object.entries(TARGETS).map(([bone, { position: [x, y, z] }]) => [bone, { position: [z + 3, y, -x] as Vec3, rotation: quarter }]));
+        expect(followJoints(joints, moved)).toBe(joints);
+        // A bone without a target keeps its joint.
+        expect(followJoints(joints, { hips: TARGETS.hips! })).toBe(joints);
+    });
+    it('stepReaction gives the joints the anchors of the targets at the end of the step, and asks for the joint list only then', () => {
+        const { state } = hit(null);
+        const stay = step(state);
+        expect(stay.joints).toBe(false);
+        expect(stay.state.joints).toBe(state.joints);
+        const result = stepReaction(stay.state, { bodies: inputOf(stay.state), targets: shrug(0.05), reaction: 1, stepSeconds: STEP });
+        expect(result.joints).toBe(true);
+        closeTo(jointsOf([result.state])[4]!.parentAnchor, [0.2, 0.2, 0]);
+        // The next step with the same targets has no new anchor.
+        expect(stepReaction(result.state, { bodies: inputOf(result.state), targets: shrug(0.05), reaction: 1, stepSeconds: STEP }).joints).toBe(false);
     });
 });
 
@@ -498,7 +532,7 @@ describe('the states of a reaction', () => {
         const state = hit(null).state;
         const next = { position: [0.01, 1.55, 0] as Vec3, rotation: turn([0, 0, 1], -3) };
         const bodies = { ...inputOf(state), 'hero:head': { state: { ...TARGETS.head!, ...REST }, target: TARGETS.head!, next } };
-        const head = stepReaction(state, { bodies, reaction: 1, stepSeconds: STEP }).commands.find(command => command.id === 'hero:head') as Extract<ReactionCommand, { kind: 'setVelocity' }>;
+        const head = stepReaction(state, { bodies, targets: TARGETS, reaction: 1, stepSeconds: STEP }).commands.find(command => command.id === 'hero:head') as Extract<ReactionCommand, { kind: 'setVelocity' }>;
         const centre = (place: Place): Place => ({ ...place, position: add(place.position, [-0.1 * Math.sin(angleOf(place.rotation) * -RADIANS), 0.1 * Math.cos(angleOf(place.rotation) * RADIANS), 0]) });
         const expected = springStep({ ...centre(TARGETS.head!), ...REST }, centre(TARGETS.head!), trackedMotion(centre(TARGETS.head!), centre(next), STEP), STEP);
         closeTo(head.linear, expected.linear);
