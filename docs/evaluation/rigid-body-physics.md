@@ -1146,6 +1146,22 @@ The mean with 2 characters in a reaction is below the budget proposal of 2 ms, a
 
 Not run with the release bundle: the 5-minute run, a character in motion other than the idle animation, the Inspector, OBS, and Windows.
 
+### A launch from the floor at the side
+
+Raw output: [side-launch.txt](rigid-body-physics/slice-5/side-launch.txt). The fifth pass of [the check on Windows](rigid-body-physics/slice-5/ui-check-windows.md#fifth-pass-a-gizmo-drag-a-key-event-and-obs-in-the-vm) found that a ball that starts on the floor 0.5 m to the side of the character does not get to its target and starts no reaction (its finding 7). That pass could not tell which body the ball touched. This run did the same launches on macOS (the release bundle of `670c0d20`, the separate identity, Catboy in its rest pose, the ball of 1 kg at `[-0.5, 0.1, 0]`, 8 m/s, Reaction 1, load average 5.1 to 6.5) and compared the place of the ball at the contact with the rest bodies of Catboy.
+
+| Target | Launches | Place of the ball at the first frame off its arc | Nearest body, and the distance from the ball to its surface | Reaction |
+| --- | --- | --- | --- | --- |
+| Head | 2 | `[-0.260, 0.912, -0.014]`, 7 ticks after the launch | The hips, 0.010 m. Then the upper leg (0.036 m) and the spine (0.053 m) | None |
+| Chest | 2 | `[-0.237, 0.781, -0.004]`, 6 ticks after the launch | The upper leg, 0.001 m inside. Then the hips (0.056 m) | None |
+| Hips | 2 | `[-0.308, 0.571, 0.012]` in one launch, and one tick later in the other. The frame before had `[-0.254, 0.550, 0.005]` | The upper leg (0.072 m in the frame after the contact). The frame before the contact is 0.02 m from its surface | None |
+| Head, from `[0, 0.1, 2.5]` in front (control) | 1 | `[0, 1.547, 0.184]`, 25 ticks after the launch | The head, 0.000 m | One reaction: neck 19.85° in a frame after the largest tick, 41 ticks, end rule |
+
+- **The ball touched the hips or an upper leg before it got to its target.** The hips body of Catboy is a capsule of radius 0.112 m across the body at a height of 0.97 m, and each upper leg is a capsule of radius 0.054 m. A ball of radius 0.1 m that goes up from the floor at the side meets them 0.24 m to 0.31 m from the centre line. The hips and the legs are not reacting bodies (V1), so no reaction is the result that the contract gives. No launch from the side touched a reacting body in this run.
+- **The Launch Prop node does not look for a body in the path** (slice 4: the target is the centre of the body of the bone, and the path is an arc from the saved place). The closest that the ball came to the centre of its target was 0.73 m (Head), 0.47 m (Chest), and 0.49 m (Hips). [The handbook](../handbook/blueprints.md) now has this limit.
+- The numbers agree with the fifth pass on Windows (a change of direction 0.26 m to 0.28 m to the side, at 0.82 m to 1.00 m for Head and 0.55 m to 0.59 m for Hips).
+- Not examined: a launch from the side that starts above the height of the hips, and a contact of the ball with an arm from the side.
+
 ### A hit from behind
 
 The third pass on Windows found that a launch at the head from behind gave a smaller offset than a launch from the front (neck 7.92° against 21.11° on Catboy). A trace of the bodies in Node, with the VRM 1 rig of the session tests and the code of `ef80ae47`, shows the cause for that rig. The ball hits the head body in both cases, and the impulse of the reaction is the same (4 parts of 0.5 m/s). The offsets are local rotations, and the offsets of the neck and of the head have opposite directions:

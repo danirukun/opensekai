@@ -1,0 +1,51 @@
+Windows pass 5, part C: OBS in the VM. Not run. Facts that were read without a start of OBS, 2026-12-23, 10:58 to 11:05 UTC.
+No file of OBS was changed, and OBS was not started.
+
+--- installed
+obs64.exe, product version 32.0.1, in C:\Program Files\obs-studio\bin\64bit
+obs-websocket.dll in obs-plugins\64bit: present
+obs-browser.dll in obs-plugins\64bit: present
+obs64 process before the pass, during the pass, and after it: none
+
+--- configuration folder %APPDATA%\obs-studio (names, sizes, times in UTC)
+global.ini                      0 bytes   2026-10-08T22:59:00
+user.ini                      934 bytes   2026-10-08T23:44:17   Profile=Untitled, SceneCollection=Untitled, SceneCollectionFile=Untitled, ConfirmOnExit=true; no section for the WebSocket server
+basic\profiles\Untitled\basic.ini  27 bytes   2026-10-08T23:44:17
+basic\scenes                    no file (no scene collection was saved)
+plugin_config                   empty: no obs-websocket folder, thus no config.json of the WebSocket server
+crashes, plugin_manager, updates, .sentinel   folders without a file in the first 3 levels
+logs                            4 files, all of 2026-10-08
+profiler_data                   2 files, of 2026-10-08
+
+--- the 4 logs of OBS (lines that give the result of each start; times are the local times of the log)
+2026-10-08 23-59-00.txt
+  23:59:00.864: Windows Version: 10.0 Build 26100 (release: 24H2; revision: 4349; ARM 64-bit)
+  23:59:00.864: Windows ARM64: Running with x64 emulation
+  23:59:02.427: OBS 32.0.1 (64-bit, windows)
+  23:59:02.494: Adapter 0: Red Hat VirtIO GPU 3D controller
+  23:59:02.571: HasBadNV12Output failed: Could not map surface
+  23:59:02.572: device_vertexbuffer_create (D3D11): Failed to create buffer (887A0005)
+  23:59:14.125: Failed to initialize video.  Your GPU may not be supported, or your graphics drivers may need to be updated.
+  23:59:19.292: Freeing OBS context data
+2026-10-08 23-59-29.txt (running as administrator: true)
+  23:59:29.372: Adapter 0: Red Hat VirtIO GPU 3D controller
+  23:59:29.424: device_vertexbuffer_create (D3D11): Failed to create buffer (887A0005)
+  23:59:40.897: Failed to initialize video.  Your GPU may not be supported, or your graphics drivers may need to be updated.
+2026-10-09 00-41-40.txt (50 bytes)
+  00:41:40.894: Crash or unclean shutdown detected
+2026-10-09 00-43-36.txt
+  00:43:36.320: Crash or unclean shutdown detected
+  00:44:16.895: [Safe Mode] Normal launch selected, loading third-party plugins is enabled
+  00:44:17.309: Adapter 0: Red Hat VirtIO GPU 3D controller
+  00:44:17.434: device_vertexbuffer_create (D3D11): Failed to create buffer (887A0005)
+  00:44:29.258: Failed to initialize video.  Your GPU may not be supported, or your graphics drivers may need to be updated.
+  00:44:43.013: Freeing OBS context data
+No log has a line of the WebSocket server, of the browser source, or of a scene collection.
+
+--- display adapter of the VM on 2026-12-23 (Win32_VideoController)
+VMPal VirtIO GPU 3D, driver 100.6.101.58119, driver date 2026-11-19, status OK
+The driver is newer than the 3 starts of OBS. If OBS can initialize video with this driver: not tested, unknown.
+
+--- after the pass, 11:05:33 UTC (read again)
+global.ini 0 bytes 2026-10-08T22:59:00; user.ini 934 bytes 2026-10-08T23:44:17; basic\scenes: 0 files; plugin_config: 0 entries; logs: 4 files, newest 2026-10-08T23:44:43; newest file of the folder: 2026-10-08T23:44:43.
+obs64 processes: 0.

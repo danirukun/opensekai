@@ -41,6 +41,7 @@ When the node runs, the prop starts at its saved place and goes in an arc to tha
 These limits apply:
 
 - The node aims at the place of the body part at the moment of the launch. If the character moves after the launch, the prop can miss.
+- The node does not look for a different body part in the path. A prop that starts on the floor near the feet of the character touches the hips or a leg before it gets to the head, and those parts give no reaction. Put the prop where its path to the target is free: for example 2 m or more in front of the character.
 - The target is a simple shape of the character. A prop passes through hair and skirts (see [Characters](characters.md#physics)).
 - The node fails if the prop or the character is not in the scene, if the Body of the prop is not **Dynamic**, or if the character has no shapes (for example, **Collide** is off or the character is hidden). The text next to the panel title shows the reason, for example "Prop is not Dynamic". The other actions of that run do not apply.
 - "Physics is not ready" shows when the node runs immediately after the first physical prop of the scene gets its Body. Run the graph again.

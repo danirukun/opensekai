@@ -1,0 +1,132 @@
+Windows pass 5, part B: a key event as the trigger of a launch.
+Graph p5_key: event.keystroke (On Keystroke Pressed, code F8, control true, alt true) -> prop.launch (Launch Prop: qa_ball at the head of qa_cat, 8 m/s).
+Each record: the frame tap of output_main and physicsProbe each 40 ms, 24 s. The key Control+Alt+F8 was pressed 3 times through the keyboard of the VM, about 5 s apart.
+The time from a key press to its launch: unknown (the time of the press is not in the record).
+
+--- blueprintEdit, graph with F8 without a modifier (first attempt, then the next call)
+{"error":{"code":"UNAVAILABLE","ids":[],"message":"Connection closed"},"ok":false}
+{"error":{"code":"UNAVAILABLE","ids":[],"message":"Publisher disconnected"},"ok":false}   <- the blueprintEdit of the graph with Control+Alt+F8, sent directly after it
+--- blueprintEdit, graph with Control+Alt+F8 (sent again)
+{"data":{"keystrokes":["Control+Alt+F8"],"revision":1},"ok":true}
+appStatus after it: blueprintRevision 1, warnings [], the same sessionId, preview_main connected, backend webgl2, qualityProfile preview_v1.
+
+--- blueprintEdit without a modifier, second attempt, with the clock of the VM (UTC)
+10:57:47.75 physicsProbe: ok, engine ready, 17 character bodies, 3 props, 0 resets
+10:57:47.92 blueprintEdit (F8 without a modifier): {"error":{"code":"UNAVAILABLE","ids":[],"message":"Connection closed"},"ok":false}
+10:57:48.07 physicsProbe: ok, engine ready     10:57:48.19 ok     10:57:48.38 ok     10:57:48.56 ok     10:57:48.72 ok
+10:57:48.86 appStatus: ok, blueprintRevision 1, warnings [], the same sessionId, scene revision 271
+The error file and the output file of the app: 0 bytes each.
+
+--- window state (Win32), the app window (class 'Tauri Window', title 'OpenSekai')
+10:53:41 UTC  IsIconic False  showCmd 1  rect [0,0,1395,757]  foreground True    (before p5-b-front and p5-b-front2)
+10:56:07 UTC  IsIconic False  showCmd 1  rect [0,0,1395,757]  foreground False   (console window in front; before p5-b-other)
+10:56:31 UTC  IsIconic False  showCmd 1  rect [0,0,1395,757]  foreground False   (after p5-b-other)
+10:56:46 UTC  IsIconic True   showCmd 2  rect [-16000,-16000,-15920,-15986]  foreground False   (before p5-b-min)
+10:57:13 UTC  IsIconic True   showCmd 2  rect [-16000,-16000,-15920,-15986]  foreground False   (after p5-b-min)
+
+=== p5-b-front: app window in front. Ball of part A: saved place [-0.5, 0.1, 0], Bounce 0.3
+record: {"file": "p5-b-front.jsonl", "frames": 1385, "distinctTicks": 1016, "firstTick": 41692, "lastTick": 43134, "tickDeltas": {"0": 369, "1": 588, "2": 427}, "framesWithOffsets": 0, "finite": true, "backend": "webgl2"}
+probe: {"samples": 516, "engines": ["ready"], "resetsMax": 0, "reactingSamples": 0, "reactingIds": [], "props": [3], "characterBodies": [17], "loadMs": 248.10000000149012, "errors": [null], "reactingSpansMs": []}
+stageMs: {"all": {"samples": 516, "meanOfMeans": 0.233, "largest": 6.4}}
+launch seen at tick 42075, 6499 ms of the record: ball from [-0.5, 0.09993, 0] to [-0.42741, 0.35044, -0.00366]
+launch seen at tick 42384, 11631 ms of the record: ball from [-7.69076, 0.09971, -1.32693] to [-0.46371, 0.22658, -0.00183]
+launch seen at tick 42693, 16791 ms of the record: ball from [-7.68071, 0.0997, -1.32514] to [-0.46371, 0.22658, -0.00183]
+flight after the first launch (tick, place of the ball):
+  42073 [-0.5, 0.09993, 0]
+  42075 [-0.42741, 0.35044, -0.00366]
+  42076 [-0.39112, 0.47157, -0.00549]
+  42078 [-0.31854, 0.70566, -0.00916]
+  42079 [-0.28224, 0.81862, -0.01099]
+  42080 [-0.26024, 0.9118, -0.01368]
+  42082 [-0.36876, 0.97593, -0.03245]
+  42084 [-0.47727, 1.02917, -0.05121]
+  42085 [-0.53153, 1.05171, -0.06059]
+  42086 [-0.58579, 1.07151, -0.06997]
+
+=== p5-b-front2: app window in front. Ball made again as in the third pass: saved place [0, 0.1, 2.5], Bounce 0.5
+record: {"file": "p5-b-front2.jsonl", "frames": 1390, "distinctTicks": 1085, "firstTick": 47394, "lastTick": 48834, "tickDeltas": {"0": 305, "1": 728, "2": 356}, "framesWithOffsets": 91, "finite": true, "backend": "webgl2"}
+reaction 1: {"startTick": 47793, "hitTick": 47792, "launchToHit": 25, "neck": 21.11, "head": 18.96, "largest": "neck 21.11", "arms": 1.14, "spineChest": 1.83, "below1After": 20, "perTick": 6, "length": 41, "exact": true}
+reaction 2: {"startTick": 48103, "hitTick": 48102, "launchToHit": null, "neck": 21.11, "head": 18.96, "largest": "neck 21.11", "arms": 1.14, "spineChest": 1.83, "below1After": 20, "perTick": 6, "length": 41, "exact": true}
+reaction 3: {"startTick": 48413, "hitTick": 48412, "launchToHit": null, "neck": 21.11, "head": 18.96, "largest": "neck 21.11", "arms": 1.14, "spineChest": 1.83, "below1After": 20, "perTick": 6.35, "length": 40, "exact": false}
+probe: {"samples": 506, "engines": ["ready"], "resetsMax": 0, "reactingSamples": 44, "reactingIds": ["qa_cat"], "props": [3], "characterBodies": [17], "loadMs": 248.10000000149012, "errors": [null], "reactingSpansMs": [640, 642, 645]}
+stageMs: {"all": {"samples": 506, "meanOfMeans": 0.254, "largest": 3.1}}
+reaction 1, first tick with an offset 47793. tick after it:neck/head in degrees: 0:5.09/4.93 2:17.09/15.91 3:21.11/18.96 5:17.22/14.44 6:14.40/11.98 8:9.52/7.99 9:7.65/6.46 10:6.15/5.21 11:4.95/4.21 12:4.00/3.40 14:2.61/2.23 15:2.11/1.80
+reaction 2, first tick with an offset 48103. tick after it:neck/head in degrees: 0:5.09/4.93 2:17.09/15.91 3:21.11/18.96 5:17.22/14.44 6:14.40/11.98 7:11.79/9.83 8:9.52/7.99 9:7.65/6.46 10:6.15/5.21 12:4.00/3.40 13:3.23/2.75 14:2.61/2.23
+reaction 3, first tick with an offset 48413. tick after it:neck/head in degrees: 0:5.09/4.93 1:11.44/10.91 3:21.11/18.96 5:17.22/14.44 6:14.40/11.98 7:11.79/9.83 8:9.52/7.99 10:6.15/5.21 11:4.95/4.21 13:3.23/2.75 14:2.61/2.23 15:2.11/1.80
+launch seen at tick 47768, 6305 ms of the record: ball from [0, 0.09993, 2.5] to [0, 0.19138, 2.40453]
+launch seen at tick 48078, 11473 ms of the record: ball from [0, 0.09967, 6.9531] to [0, 0.19138, 2.40453]
+launch seen at tick 48388, 16638 ms of the record: ball from [0, 0.09967, 6.9531] to [0, 0.19138, 2.40453]
+
+=== p5-b-other: a console window in front. Ball as in p5-b-front2
+record: {"file": "p5-b-other.jsonl", "frames": 1400, "distinctTicks": 1081, "firstTick": 50127, "lastTick": 51569, "tickDeltas": {"0": 319, "1": 718, "2": 362}, "framesWithOffsets": 86, "finite": true, "backend": "webgl2"}
+reaction 1: {"startTick": 50542, "hitTick": 50540, "launchToHit": null, "neck": 19.85, "head": 17.1, "largest": "neck 19.85", "arms": 1.19, "spineChest": 1.88, "below1After": 20, "perTick": 5.72, "length": 40, "exact": false}
+reaction 2: {"startTick": 50852, "hitTick": 50850, "launchToHit": null, "neck": 21.11, "head": 18.96, "largest": "neck 21.11", "arms": 1.19, "spineChest": 1.88, "below1After": 21, "perTick": 5.72, "length": 41, "exact": false}
+reaction 3: {"startTick": 51160, "hitTick": 51159, "launchToHit": null, "neck": 21.11, "head": 18.96, "largest": "neck 21.11", "arms": 1.14, "spineChest": 1.83, "below1After": 20, "perTick": 6.35, "length": 41, "exact": true}
+probe: {"samples": 511, "engines": ["ready"], "resetsMax": 0, "reactingSamples": 42, "reactingIds": ["qa_cat"], "props": [3], "characterBodies": [17], "loadMs": 248.10000000149012, "errors": [null], "reactingSpansMs": [628, 642, 630]}
+stageMs: {"all": {"samples": 511, "meanOfMeans": 0.248, "largest": 1.2}}
+reaction 1, first tick with an offset 50542. tick after it:neck/head in degrees: 0:11.44/10.91 1:17.09/15.91 3:19.85/17.10 4:17.22/14.44 5:14.40/11.98 6:11.79/9.83 7:9.52/7.99 9:6.15/5.21 10:4.95/4.21 12:3.23/2.75 13:2.61/2.23 15:1.71/1.46
+reaction 2, first tick with an offset 50852. tick after it:neck/head in degrees: 0:11.44/10.91 1:17.09/15.91 2:21.11/18.96 3:19.85/17.10 4:17.22/14.44 6:11.79/9.83 7:9.52/7.99 9:6.15/5.21 10:4.95/4.21 11:4.00/3.40 12:3.23/2.75 14:2.11/1.80
+reaction 3, first tick with an offset 51160. tick after it:neck/head in degrees: 0:5.09/4.93 1:11.44/10.91 2:17.09/15.91 3:21.11/18.96 5:17.22/14.44 7:11.79/9.83 8:9.52/7.99 10:6.15/5.21 12:4.00/3.40 13:3.23/2.75 15:2.11/1.80 17:1.38/1.18
+launch seen at tick 50516, 6552 ms of the record: ball from [0, 0.09993, 9.09302] to [0, 0.19138, 2.40453]
+launch seen at tick 50827, 11736 ms of the record: ball from [0, 0.09967, 6.9531] to [0, 0.28003, 2.30906]
+launch seen at tick 51135, 16881 ms of the record: ball from [0, 0.09967, 6.9423] to [0, 0.19138, 2.40453]
+
+=== p5-b-min: app window minimized. Ball as in p5-b-front2
+record: {"file": "p5-b-min.jsonl", "frames": 1365, "distinctTicks": 1046, "firstTick": 52666, "lastTick": 54106, "tickDeltas": {"0": 319, "1": 650, "2": 395}, "framesWithOffsets": 94, "finite": true, "backend": "webgl2"}
+reaction 1: {"startTick": 53074, "hitTick": 53073, "launchToHit": null, "neck": 21.11, "head": 18.96, "largest": "neck 21.11", "arms": 1.19, "spineChest": 1.88, "below1After": 20, "perTick": 6.35, "length": 41, "exact": true}
+reaction 2: {"startTick": 53383, "hitTick": 53382, "launchToHit": null, "neck": 21.11, "head": 18.96, "largest": "neck 21.11", "arms": 1.19, "spineChest": 1.88, "below1After": 20, "perTick": 6, "length": 41, "exact": false}
+reaction 3: {"startTick": 53696, "hitTick": 53694, "launchToHit": null, "neck": 21.11, "head": 18.96, "largest": "neck 21.11", "arms": 1.19, "spineChest": 1.88, "below1After": 20, "perTick": 5.72, "length": 41, "exact": false}
+probe: {"samples": 499, "engines": ["ready"], "resetsMax": 0, "reactingSamples": 44, "reactingIds": ["qa_cat"], "props": [3], "characterBodies": [17], "loadMs": 248.10000000149012, "errors": [null], "reactingSpansMs": [625, 648, 642]}
+stageMs: {"all": {"samples": 499, "meanOfMeans": 0.238, "largest": 1.4}}
+reaction 1, first tick with an offset 53074. tick after it:neck/head in degrees: 0:5.09/4.93 1:11.44/10.91 2:17.09/15.91 3:21.11/18.96 4:19.85/17.10 5:17.22/14.44 7:11.79/9.83 8:9.52/7.99 9:7.65/6.46 10:6.15/5.21 11:4.95/4.21 12:4.00/3.40
+reaction 2, first tick with an offset 53383. tick after it:neck/head in degrees: 0:5.09/4.93 2:17.09/15.91 3:21.11/18.96 4:19.85/17.10 5:17.22/14.44 7:11.79/9.83 8:9.52/7.99 10:6.15/5.21 12:4.00/3.40 13:3.23/2.75 14:2.61/2.23 16:1.71/1.46
+reaction 3, first tick with an offset 53696. tick after it:neck/head in degrees: 0:11.44/10.91 2:21.11/18.96 3:19.85/17.10 4:17.22/14.44 6:11.79/9.83 8:7.65/6.46 9:6.15/5.21 10:4.95/4.21 12:3.23/2.75 13:2.61/2.23 14:2.11/1.80 15:1.71/1.46
+launch seen at tick 53049, 6458 ms of the record: ball from [0, 0.09993, 9.09302] to [0, 0.19138, 2.40453]
+launch seen at tick 53359, 11626 ms of the record: ball from [0, 0.09967, 6.9423] to [0, 0.28003, 2.30906]
+launch seen at tick 53670, 16817 ms of the record: ball from [0, 0.09968, 6.97455] to [0, 0.19138, 2.40453]
+
+=== p5-b-after: 2 presses after the second blueprintEdit without a modifier, app window in front (11:05:02 UTC: IsIconic False, foreground True). Ball with Bounce 0.5 at the saved place [-0.5, 0.1, 0]. 16 s
+record: {"file": "p5-b-after.jsonl", "frames": 940, "distinctTicks": 733, "firstTick": 81086, "lastTick": 82047, "tickDeltas": {"0": 207, "1": 503, "2": 229}, "framesWithOffsets": 0, "finite": true, "backend": "webgl2"}
+probe: {"samples": 337, "engines": ["ready"], "resetsMax": 0, "reactingSamples": 0, "reactingIds": [], "props": [3], "characterBodies": [17], "loadMs": 248.10000000149012, "errors": [null], "reactingSpansMs": []}
+stageMs: {"all": {"samples": 337, "meanOfMeans": 0.216, "largest": 1}}
+launch seen at tick 81458, 6272 ms of the record: ball from [-0.5, 0.09993, 0] to [-0.42741, 0.35044, -0.00366]
+launch seen at tick 81767, 11429 ms of the record: ball from [-9.29507, 0.09959, -1.43896] to [-0.46371, 0.22658, -0.00183]
+flight after the first launch (tick, place of the ball):
+  81456 [-0.5, 0.09993, 0]
+  81458 [-0.42741, 0.35044, -0.00366]
+  81459 [-0.39112, 0.47157, -0.00549]
+  81461 [-0.31854, 0.70566, -0.00916]
+  81462 [-0.28224, 0.81862, -0.01099]
+  81464 [-0.3297, 0.93543, -0.02449]
+  81465 [-0.39916, 0.95633, -0.0353]
+  81466 [-0.46863, 0.97451, -0.04611]
+  81467 [-0.53809, 0.98997, -0.05692]
+  81468 [-0.60755, 1.0027, -0.06773]
+
+--- state at 11:04:38 UTC, before the record p5-b-after and before the first stop of the app at 11:05:29
+physicsProbe: engine ready, 17 character bodies, 3 props, 0 resets, loadMs 248.1
+appStatus: ok, scene revision 275, blueprintRevision 1, 0 warnings, the same sessionId as at the start, preview_main backend webgl2
+error file and output file of the app: 0 bytes each. Working set of the app process: 48 MB.
+
+=== p5-b-side (second start of the app, 11:18 UTC): 6 launches with blueprintRun (Manual Trigger -> Launch Prop, 8 m/s) from the saved place [-0.5, 0.1, 0] on the floor, 0.5 m to the side of the character. Ball: bounce 0.3. One launch each 5 s: Head, Chest, Hips, Head, Chest, Hips. 34 s
+Velocity: the change of the place between 2 frames, divided by the ticks between them, in m/s.
+p5_side_head  call ok True  first frame in flight: tick 1691 [-0.46371, 0.22658, -0.00183]  velocity [2.18, 7.60, -0.11]
+    last frame before the turn: tick 1696 [-0.28224, 0.81862, -0.01099] velocity [2.18, 6.86, -0.11]; first frame with x velocity away from the character: tick 1698 [-0.3145, 0.94523, -0.02307] velocity [-0.97, 3.80, -0.36]
+    frames with a physics offset in the 120 frames after the call: 0
+p5_side_chest  call ok True  first frame in flight: tick 1992 [-0.40529, 0.34315, -0.0013]  velocity [2.84, 7.21, -0.04]
+    last frame before the turn: tick 1997 [-0.25096, 0.86681, -0.00383] velocity [0.37, 5.38, -0.02]; first frame with x velocity away from the character: tick 1998 [-0.30453, 0.89622, -0.00692] velocity [-3.21, 1.76, -0.19]
+    frames with a physics offset in the 120 frames after the call: 0
+p5_side_hips  call ok True  first frame in flight: tick 2292 [-0.31521, 0.44145, 0.00409]  velocity [3.70, 6.67, 0.08]
+    last frame before the turn: tick 2293 [-0.25361, 0.54981, 0.00545] velocity [3.70, 6.50, 0.08]; first frame with x velocity away from the character: tick 2295 [-0.36265, 0.58983, 0.01776] velocity [-3.27, 1.20, 0.37]
+    frames with a physics offset in the 120 frames after the call: 0
+p5_side_head  call ok True  first frame in flight: tick 2592 [-0.39112, 0.47157, -0.00549]  velocity [2.18, 7.27, -0.11]
+    last frame before the turn: tick 2596 [-0.26024, 0.9118, -0.01368] velocity [1.75, 6.18, -0.14]; first frame with x velocity away from the character: tick 2599 [-0.42301, 1.00392, -0.04183] velocity [-3.26, 1.84, -0.56]
+    frames with a physics offset in the 120 frames after the call: 0
+p5_side_chest  call ok True  first frame in flight: tick 2892 [-0.35794, 0.46063, -0.00194]  velocity [2.84, 7.13, -0.04]
+    last frame before the turn: tick 2895 [-0.23674, 0.78109, -0.00369] velocity [2.22, 6.17, -0.03]; first frame with x velocity away from the character: tick 2896 [-0.25096, 0.86681, -0.00383] velocity [-0.85, 5.14, -0.01]
+    frames with a physics offset in the 120 frames after the call: 0
+p5_side_hips  call ok True  first frame in flight: tick 3192 [-0.31521, 0.44145, 0.00409]  velocity [3.70, 6.75, 0.08]
+    last frame before the turn: tick 3193 [-0.25361, 0.54981, 0.00545] velocity [3.70, 6.50, 0.08]; first frame with x velocity away from the character: tick 3194 [-0.30813, 0.57118, 0.01161] velocity [-3.27, 1.28, 0.37]
+    frames with a physics offset in the 120 frames after the call: 0
+probe: calls 800, engines ['ready'], resets [0], reacting calls 0, stageMs mean of means 0.250, max 7.80
+frames with a physics offset in the record: 0
