@@ -209,3 +209,88 @@ What the pictures show, as the agent that made them sees it. This is not the dec
 ### State of the VM after the third pass
 
 The app is stopped, no WebView2 process of the app is left, and no helper process runs. The source tree with its `target`, the data folder of the app identifier, and the helper scripts and the records in the `physics` folder of the VM Agent folder stay. The tar file was deleted from the Agent folder.
+
+## Fourth pass: the editor minimized
+
+This section records the hit reaction while the app window is minimized on Windows. It is a fourth run in the same VM, on 2026-12-23, with the build of the third pass. Gate item 3 of the contract (R23) has the part "the motion continues with the editor minimized", and the third pass did not run it. This pass runs that part on Windows only.
+
+Each number is from the frames of the session or from `physicsProbe`. OBS was not used, and no renderer drew the frames of `output_main`. Thus this pass shows that the session continues and sends its frames. It does not show a picture in OBS.
+
+### Facts of the fourth pass
+
+| Item | Value |
+| --- | --- |
+| Date | 2026-12-23, 10:14 UTC to 10:31 UTC. Each time in this section is UTC, from the clock of the VM. |
+| Commit | `c5bf1c186750bb25ef78b84d039dd1bfb1e88d2b`. The binary of the third pass (written at 09:12 UTC) was used. It was not built again. |
+| Machine, app identifier | The same as above: VMPal VM "Windows VM 1 QA", Windows 11 24H2 ARM64, `com.oshi-connect.opensekai.physicsqa` |
+| App | `opensekai-desktop.exe`, dev profile (not optimized), WebView2, `OPENSEKAI_EVALUATION=1`, started with the script of the second pass. One start, at 10:15:10. `loadMs` of the engine was 385.2. The error output of the app was empty at the end. |
+| Renderer backend | `webgl2` (preview, from `appStatus`) |
+| Quality profile | `preview_v1` |
+| Scene | The scene of the run of 3 minutes of the third pass, made again with operator calls after the start: Catboy (`qa_cat`) at the origin in its rest pose, `qa_ball` at `[0, 0.1, 2.5]` and `qa_ball2` at `[0, 0.1, -2.5]`, each a Dynamic sphere of 1 kg with bounce 0.3 and friction 0.5. Reaction 1. Each launch is `qa_ball` at Head with 8 m/s. `physicsProbe` gave `ready`, 17 character bodies, 2 props, and 0 resets before the first record. |
+| Preview | The preview drew the scene after the start and after each restore of the window, and `appStatus` gave no warning. |
+| Load | The 1-minute load average of the Mac was 4.1 at 10:14, 7.4 at 10:16, 9.6 at 10:17, 9.2 at 10:20, and 6.5 at 10:26. The load in the VM was not read. |
+| Output | `output_main` had only the frame tap as a client. OBS was not used. OBS timing: not measured. |
+| Usual data folder | `%LOCALAPPDATA%\com.oshi-connect.opensekai\` had 371 files, its newest file had the time 2026-12-23T05:45:42.12 UTC, and its size was 569,004,815 bytes, before the start and after the stop of the app. |
+
+### How the fourth pass was driven
+
+- **O** and **T**: as in the third pass, with the same client. One Node process in the VM was a renderer client of `output_main` that draws nothing. It kept each frame, it sent a `blueprintRun` call for each launch at a set time, and it called `physicsProbe` at an interval (40 ms in the 2 short records, 500 ms in the others).
+- **The window**: a click with the pointer on the minimize button of the title bar minimized the app window. A click on the taskbar button of the app restored it.
+- **The state of the window**: a PowerShell script read Win32 values of the top-level window with the title "OpenSekai" and the class "Tauri Window": `IsIconic`, `IsWindowVisible`, the `showCmd` value of `GetWindowPlacement`, `GetWindowRect`, and if it is the foreground window. A first form of the script used the main window handle of the .NET process object. With the app window minimized, that handle was a different window of the process (class "Tao Thread Event Target", 13 × 13). The one value of that form that was read during a minimized time is not used. Each value below is from a list of all top-level windows of the process.
+- **Before the first record**, the window of the start script was in front of the app window. It was minimized, and the app window was the foreground window in each record with the window shown.
+- The counts use the method of the third pass. The numbers of each record and each value of the window state are in [windows-minimized-pass-4.txt](windows-minimized-pass-4.txt). The records (8.6 MB) and the scripts are not in the repository.
+- The screenshot after the minimize click showed the desktop of the VM and a File Explorer window, and no app window. It is not in the repository, because it shows files of the VM that are not a part of this check.
+
+### Results of the fourth pass
+
+| # | Check | Window shown | Window minimized | Result |
+| --- | --- | --- | --- | --- |
+| 1 | The state of the app window | `IsIconic` False, `showCmd` 1, rectangle `[0,0,1395,757]`, foreground window, in each of the 6 reads before and after the records with the window shown | `IsIconic` True, `showCmd` 2 (minimized), rectangle `[-16000,-16000,-15920,-15986]`, in each of the 6 reads: 2 during and 1 after the first minimized record, and 1 before, 1 during, and 1 after the second | The window was minimized during the 2 minimized records |
+| 2 | A launch at Head, 8 m/s, Reaction 1: the values of a reaction | 3 launches, one each 4 s: neck 21.11° in 2 of them, head 18.96°, chest 1.88°, arm bones 1.19°, each offset below 1° after 20 ticks, length 40 or 41 ticks. In the third launch the tick of the largest offset had no frame (19.85° and 17.10°). 15 more launches in the record of 34 s: neck 21.11° in 11 and 19.85° in 4, below 1° after 20 or 21 ticks, 6.35° in one tick at most. | 300 launches in the 2 records: neck 21.11° in 226 reactions, 19.85° in 71, and 17.22° in 3; head 18.96° at most; chest 1.88° and arm bones 1.19° at most; each offset below 1° after 20 to 22 ticks; 6.35° in one tick at most. A value below 21.11° is a reaction in which the tick of the largest offset had no frame. Each of the 51 reactions that had frames with 1 tick at the two ends had 41 ticks. | Passed. The values are equal to the values with the window shown and to the values of the third pass |
+| 3 | One launch each 2 s: each reaction starts and ends | 15 launches in 34 s. Each call returned `ok`. 15 reactions started and 15 ended, with 79 to 82 ticks without an offset between 2 reactions. | First record: 90 launches in 184 s, 90 reactions started and 90 ended, 78 to 83 ticks without an offset between 2 reactions. Second record: 210 launches in 424 s, 210 started and 210 ended, 75 to 85 ticks between 2 reactions. Each call returned `ok`. For each reaction a probe call listed `qa_cat` in `reacting`, and the last probe call of each record listed no character. | Passed |
+| 4 | The time of the session | 60.0 to 60.4 ticks in a second in the 4 records. 58.3, 59.0, 58.1, and 60.0 frames in a second. 25% to 29% of the frames had the tick of the frame before them. The largest time between 2 frames was 48 ms. | 60.0 ticks in a second in the 2 records, and 59.98 to 60.02 in each minute of them. 58.1 frames in a second in the first record (57.8 to 58.2 in each minute) and 56.3 in the second (55.8 to 57.0 in each minute). 21% and 24% of the frames had the tick of the frame before them. The largest time between 2 frames was 47 ms in the first record and 174 ms in the second (finding 2). | The session did not stop and did not slow down. See finding 1 for the frame rate |
+| 5 | The engine | `ready` and 0 resets in each of the 734 probe calls of the 4 records. No value was not finite in 3821 frames. | `ready`, 0 resets, no error, and no skipped body in each of the 1204 probe calls. No value was not finite in 34564 frames. | Passed |
+| 6 | Stage time (`stageMs`; app timing; 1 character with 17 bodies and 2 props) | Record of 34 s: 0.273 ms mean, 3.1 ms largest. In the first record after the app start, the first 2 launches had 7.9 ms and 6.9 ms largest (see the third pass, "Slow stage frames after an app start"). | First record: 0.260 ms mean and 1.3 ms largest in minute 1, 0.254 ms and 1.3 ms in minute 3. Second record: 0.240 ms and 1.6 ms in minute 1, 0.241 ms and 3.6 ms in minute 6, 0.290 ms and 15.6 ms in minute 7 (finding 2). | The mean stage time with the window minimized is not above the mean with the window shown. For the single slow frames, see finding 2 |
+| 7 | A launch after each restore | After the first minimized record: neck 21.11°, head 18.96°, below 1° after 20 ticks, 6.35° in one tick, 41 ticks (frames with 1 tick at the two ends). After the second: neck 21.11°, head 18.96°, below 1° after 20 ticks, 41 ticks. The preview drew the scene in the screenshot after each restore. | — | Passed |
+
+The first minimized record: the screenshot after the minimize click, which is from before the start of the record at 10:17:40, showed no app window, and the 3 values from 10:18:22 to 10:20:51 show a minimized window. The second minimized record: the values show a minimized window from 10:22:12, before the start of the record, to 10:29:17, after its end. That is 7 minutes and 5 seconds.
+
+### The 2 minimized records by the minute
+
+Each row is one minute of a record. The time counts from the start of the record. The first record started less than 20 s after the minimize click, and the second less than 35 s after it.
+
+| Record | Minute | Frames in a second | Ticks in a second | Mean of `stageMs.mean` | Largest `stageMs.max` |
+| --- | --- | --- | --- | --- | --- |
+| First (184 s) | 1 | 58.15 | 60.02 | 0.260 ms | 1.3 ms |
+| | 2 | 57.84 | 59.99 | 0.253 ms | 1.4 ms |
+| | 3 | 58.24 | 59.99 | 0.254 ms | 1.3 ms |
+| Second (424 s) | 1 | 57.01 | 60.01 | 0.240 ms | 1.6 ms |
+| | 2 | 56.49 | 59.99 | 0.240 ms | 7.9 ms |
+| | 3 | 55.97 | 60.00 | 0.238 ms | 1.4 ms |
+| | 4 | 56.10 | 59.99 | 0.239 ms | 2.5 ms |
+| | 5 | 55.93 | 59.98 | 0.244 ms | 1.3 ms |
+| | 6 | 55.79 | 60.01 | 0.241 ms | 3.6 ms |
+| | 7 | 56.94 | 59.99 | 0.290 ms | 15.6 ms |
+
+- The rate of the frames and of the ticks did not change after the window had been minimized for 5 minutes. That time was in minute 5 of the second record, and minutes 6 and 7 have the rates of minutes 1 to 5.
+- In the second record, 7204 frames had 2 ticks, 65 had 3 ticks, and 4 had 4 to 6 ticks. The largest change of an offset in one frame was 17.09°, in a frame with 3 ticks (the neck from 0° to 17.09°). In the first record no frame had more than 2 ticks, and the largest change in one frame was 12.0°.
+
+### Findings of the fourth pass
+
+1. **The session continued at its rate while the window was minimized, and the frame rate of the second minimized record was 2 to 4 frames in a second below the rate with the window shown.** The ticks stayed at 60.0 in a second, so the simulation did not slow down. The frames: 58.1 in a second in the first minimized record, which is in the range of the 4 records with the window shown (58.1 to 60.0), and 56.3 in the second. The cause of the lower rate in the second record was not examined. The load of the Mac changed during the pass, and this pass cannot separate that from an effect of the minimized window. A frame that does not come is not a lost step: the next frame has 2 ticks.
+2. **About 10 s with long frame times in the second minimized record.** From 378 s to 388 s of that record (about 10:28:30 to 10:28:40) and at 404 s, 9 times between 2 frames were above 50 ms (174 ms at most), 9 frames had 3 to 6 ticks (each of the 4 frames of the record with more than 3 ticks is one of them), `stageMs.max` was 9.7 ms, 6.9 ms, 15.6 ms, and 14.9 ms in the probe calls, and one operator call took 101 ms (each other call of the record: 22 ms at most). This check started no command in the VM in that time. The 7 reactions of that time started and ended with the values of the other reactions. The cause is unknown. The same record has 3 more single slow stage frames: 7.9 ms at 75 s, 2.5 ms at 229 s, and 3.6 ms at 352 s. The first minimized record has none above 1.4 ms. The macOS evidence also has single slow stage frames with an unknown cause.
+3. **The preview client reported frames while the window was minimized.** `appStatus` showed `preview_main` as connected, with a last frame at tick 10127 before the first minimized record and at tick 21229 after it, while the window was still minimized. This pass did not examine if the preview drew pictures in that time.
+
+### Not run in the fourth pass
+
+- macOS. The part "the editor minimized" of gate item 3 stays open there.
+- OBS, and the output page: no renderer drew the frames. A picture or a recording of a reaction with the editor minimized was not made.
+- A minimized time of more than 7 minutes.
+- A window that is not shown for a different cause: a window behind other windows, a locked screen, a display that is off.
+- A character that moves: the idle animation, a pose preset, and live tracking. Two characters and 16 props.
+- A release build, and a Windows machine that is not a VM. The load in the VM.
+- If the preview draws while the window is minimized.
+
+### State of the VM after the fourth pass
+
+The app is stopped, no WebView2 process of the app is left, and no helper process runs. The VM is suspended again, as it was before the pass. The plans, the records, and the 2 window scripts of this pass (files with the prefix `p4-`) stay in the `physics` folder of the VM Agent folder. No tar file was put in the Agent folder.
