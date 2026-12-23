@@ -20,7 +20,7 @@ The owner approved the design on 2026-12-23. D1 to D7 are integrator decisions o
 
 | # | Chosen | Alternative |
 | --- | --- | --- |
-| V1 | A skeleton rotation is the world rotation of the normalized bone (R9) | The raw node rotation |
+| V1 | A skeleton rotation is the rotation of the bone from its rest pose, in the world. Without `raw` bones it is the world rotation of the normalized bone, without the VRM 0 turn of the model (R9) | The world rotation of the raw node, which has the rest rotation of the node in it |
 | V2 | A bone that the rig does not have is not in the skeleton (R8) | An error |
 | V3 | The `scale` of a skeleton is the mean of the absolute axis scales of the entity (R10) | The largest axis scale |
 | V4 | A character with no pose has the rest pose (R11) | No skeleton |
@@ -50,13 +50,13 @@ R4. Rust omits each field when it is missing. A record without the fields is the
 
 ### Host
 
-R5. `model_bounds(json)` gives the bounds of a glTF document at rest, or nothing when no mesh has a `POSITION` accessor with `min` and `max`. For each node of the default scene that has a mesh, it takes the 8 corners of the accessor limits of each primitive. For a node without a skin, it moves the corners with the rest world transform of the node. For a node with a skin, it does not move them. The result is the box around all corners.
+R5. `model_bounds(json)` gives the bounds of a glTF document at rest, or nothing when no mesh has a `POSITION` accessor with `min` and `max`. For each node of the default scene that has a mesh, it takes the 8 corners of the accessor limits of each primitive. For a node without a skin, it moves the corners with the rest world transform of the node. For a node with a skin, it does not move them. The result is the box around all corners. The default scene is the scene that the `scene` field names, or the first scene. The result is also nothing when the document has no scene, when a node transform of the scene cannot be read, or when the box is not a valid `AssetBounds` (added with the code on 2026-12-23).
 
-R6. `vrm_rig` also gives `model_positions`: the translation part of the rest world transform of each humanoid bone node, with each ancestor transform (translation, rotation, scale, or matrix). The values are in the frame of the file. `rest_positions` and `identity_rest` do not change.
+R6. `vrm_rig` also gives `model_positions`: the translation part of the rest world transform of each humanoid bone node, with each ancestor transform (translation, rotation, scale, or matrix). The values are in the frame of the file. `rest_positions` and `identity_rest` do not change. When a transform between the root and a bone cannot be read, the rig has no `model_positions` and keeps its other fields.
 
 R7. Import and library load fill the two fields:
 - An import of a `glb` or `vrm` file writes `bounds`. An import of a `vrm` file writes `rig.modelPositions`.
-- At library load, a `glb` or `vrm` record without `bounds`, and a record with a `rig` without `modelPositions`, get the value from the stored file. The record is written back only when a value was added. A file that cannot be read changes nothing and gives one line on standard error.
+- At library load, a `glb` or `vrm` record without `bounds`, and a record with a `rig` without `modelPositions`, get the value from the stored file. The record is written back only when a value was added. A file that cannot be read changes nothing and gives one line on standard error (`OpenSekai cannot read the geometry of asset …`). A model that gives no value, for example a model without accessor limits, adds nothing and causes no write. The host reads the file of such a record again at each library load.
 - A fixture record gets the values in memory only, as it gets `rig` and `meshes`.
 
 ### Session
@@ -64,7 +64,8 @@ R7. Import and library load fill the two fields:
 R8. `HUMANOID_PARENTS` (contracts) gives the humanoid parent of each name in `HUMANOID_BONES`, and nothing for `hips`. A renderer test proves that it is equal to `VRMHumanBoneParentMap` of three-vrm 3.5.5. In a skeleton, the parent of a bone is its nearest ancestor in this table that has an entry in `rig.modelPositions`.
 
 R9. `skeletonOf(pose, rig, transform)` is a pure function. It returns `{ ok: true, skeleton }` or `{ ok: false, reason }`.
-- `skeleton.bones[name]` has the world position and the world rotation of each humanoid bone that the rig has. The rotation is the world rotation of the normalized bone (V1).
+- `skeleton.bones[name]` has the world position and the rotation of each humanoid bone that the rig has. The position is the world position of the bone node.
+- The rotation is the rotation of the bone from its rest pose, in the world (V1). It is the identity at rest for an entity without a rotation, on VRM 0 and on VRM 1. Without `raw` bones it is the world rotation of the normalized bone. In three, it is the product of the local rotations from the entity root down to the bone node, times the inverse of the same product at rest from the model scene down to the node. The scene has the VRM 0 turn. The product uses quaternions and no matrix, because 3 different axis scales of the entity shear a matrix. Slice 5 needs this definition: a reaction offset is a rotation in the pose frame. This item changed with the code on 2026-12-23: the first text gave the normalized bone only, which has the VRM 0 turn in its world rotation and does not show a `raw` bone.
 - `reason` is `noRig` (no rig), `noModelPositions` (a rig without the field or without `hips`), or `rawBones` (the pose has a `raw` bone and `rig.identityRest` is false).
 
 R10. The frame of the calculation is the pose frame: the normalized frame with the VRM 1 axes.
@@ -82,7 +83,7 @@ R13. `skeletonOf` ignores `boneScales` (design call C4).
 
 ### Vectors
 
-R14. `fixtures/pose/skeleton-vectors.json` holds cases. Each case has a rig, a pose, an entity transform, and the expected position and rotation of each bone. The cases are:
+R14. `fixtures/pose/skeleton-vectors.json` holds models and cases. `packages/renderer/test/skeleton-vectors.test.ts` holds the inputs and makes the expected values with three-vrm. With `OPENSEKAI_UPDATE_FIXTURES` set, the test writes the file. Without it, the test fails when the file is different. No value of the file comes from `skeletonOf`. Each model has its node tree, its humanoid bones, and its rig; the model positions of the rig are the world positions that three gives for the nodes. A host test (`the_host_rig_is_the_rig_of_the_skeleton_vectors` in `assets/vrm.rs`) proves that `vrm_rig` gives the rig of each model from the same node tree. Each case has a model, a pose or no pose, an entity transform, and the expected position and rotation of each bone, or the expected reason. The cases are:
 1. VRM 1, rest pose, identity transform.
 2. VRM 1, a pose with base bones, weighted tracking bones, bone offsets, bone translations, and a root; a transform with a rotation and 3 different axis scales.
 3. VRM 0 (the fixture calls `VRMUtils.rotateVRM0`, as the loader does), the same pose kinds.
@@ -91,8 +92,10 @@ R14. `fixtures/pose/skeleton-vectors.json` holds cases. Each case has a rig, a p
 6. A rig with a rotated rest and normalized bones.
 7. A rig with a node between two humanoid bones.
 8. `raw` bones on a rig with a rotated rest: the expected result is the reason `rawBones`.
+9. Values that must have no effect: a pose value on a bone that the rig does not have, a normalized position on a bone that is not the hips, and a `raw` chest on a rig without a chest.
+10. A `raw` position on a bone that is not the hips, `raw` bones without base bones, and no pose under an entity transform (R11).
 
-R15. `packages/renderer/test/skeleton-vectors.test.ts` builds a three-vrm humanoid for each case, applies the pose with `createAvatarBinding(...).apply` and the entity transform, and proves that the world position of each raw bone node and the world rotation of each normalized bone node are equal to the expected values within the tolerance. `packages/session/test/skeleton.test.ts` proves the same for `skeletonOf`. The two tests read the same file.
+R15. `packages/renderer/test/skeleton-vectors.test.ts` builds a three-vrm humanoid for each case in the order of the loader: the humanoid, its normalized rig under the scene, then `VRMUtils.rotateVRM0`. It applies the pose with `createAvatarBinding(...).apply` and the entity transform. It takes the world position of each bone node, and the rotation of each bone by the rule of R9. For each case without `raw` bones it also proves that this rotation is the rotation of the normalized bone node. `packages/session/test/skeleton.test.ts` proves that `skeletonOf` gives the values of the file within the tolerance. The two tests read the same file.
 
 ### Documents and evidence
 
@@ -118,8 +121,8 @@ Contract first, in TypeScript and Rust with shared vectors, because the host rej
 - `spdd/analysis/2026-12-23-physics-1-session-skeleton.md`, this file.
 - `fixtures/protocol/asset-geometry.json` (new); `packages/contracts/src/schema.ts`, `vmc-sender.ts`, `tracking.ts`, `types.ts`; `crates/contracts/src/lib.rs`, `vmc_sender.rs`; `packages/contracts/test/asset-geometry.test.ts` (new); `crates/contracts/tests/asset_geometry.rs` (new).
 - `apps/desktop/src-tauri/src/assets/vrm.rs`, `registry.rs`, and a new `assets/bounds.rs`.
-- `fixtures/pose/skeleton-vectors.json` (new); `packages/renderer/test/skeleton-vectors.test.ts` (new); `packages/renderer/test/humanoid-parents.test.ts` (new).
 - `packages/session/src/skeleton.ts` (new), `guest-pose.ts` (only if R12 needs the shared function), `index.ts`; `packages/session/test/skeleton.test.ts` (new); `guest-pose.test.ts` (no changed expectation).
+- `fixtures/pose/skeleton-vectors.json` (new); `packages/renderer/test/skeleton-vectors.test.ts` (new, it also makes the file); `packages/renderer/test/humanoid-parents.test.ts` (new).
 - `ARCHITECTURE.md`; `docs/evaluation/rigid-body-physics.md` (new).
 
 ## O — Operations

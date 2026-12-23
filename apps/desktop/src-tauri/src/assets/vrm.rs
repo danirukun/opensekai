@@ -642,8 +642,11 @@ mod tests {
         }
         assert!(thumb("leftThumbIntermediate").is_some() || thumb("leftThumbProximal").is_some());
     }
+    fn near_by(a: [f64; 3], b: [f64; 3], tolerance: f64) -> bool {
+        a.iter().zip(&b).all(|(a, b)| (a - b).abs() <= tolerance)
+    }
     fn near(a: [f64; 3], b: [f64; 3]) -> bool {
-        a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 1e-9)
+        near_by(a, b, 1e-9)
     }
     #[test]
     fn rig_gives_the_model_position_of_each_bone() {
@@ -696,6 +699,48 @@ mod tests {
         let rig = vrm_rig(&split).unwrap();
         assert!(rig.model_positions.is_none());
         assert_eq!(rig.rest_positions, plain.rest_positions);
+    }
+    /// The rig of each model of the skeleton vectors (physics slice 1 R14) is the rig that the host gives for
+    /// the same node tree. three-vrm made the model positions of the file, in the renderer test.
+    #[test]
+    fn the_host_rig_is_the_rig_of_the_skeleton_vectors() {
+        let vectors: Value = serde_json::from_str(include_str!(
+            "../../../../../fixtures/pose/skeleton-vectors.json"
+        ))
+        .unwrap();
+        let models = vectors["models"].as_object().unwrap();
+        assert!(models.len() >= 6);
+        for (name, model) in models {
+            let bones = model["humanBones"].as_object().unwrap();
+            let extensions = if model["metaVersion"] == "1" {
+                let bones: serde_json::Map<String, Value> = bones
+                    .iter()
+                    .map(|(bone, node)| (bone.clone(), serde_json::json!({"node": node})))
+                    .collect();
+                serde_json::json!({"VRMC_vrm": {"humanoid": {"humanBones": bones}}})
+            } else {
+                let bones: Vec<Value> = bones
+                    .iter()
+                    .map(|(bone, node)| serde_json::json!({"bone": bone, "node": node}))
+                    .collect();
+                serde_json::json!({"VRM": {"humanoid": {"humanBones": bones}}})
+            };
+            let json = serde_json::json!({"asset": {"version": "2.0"}, "nodes": model["nodes"], "extensions": extensions});
+            let rig = vrm_rig(&json).unwrap();
+            let file: AvatarRig = serde_json::from_value(model["rig"].clone()).unwrap();
+            assert_eq!(rig.meta_version, file.meta_version, "{name}");
+            assert_eq!(rig.identity_rest, file.identity_rest, "{name}");
+            assert_eq!(rig.rest_positions, file.rest_positions, "{name}");
+            let (host, three) = (rig.model_positions.unwrap(), file.model_positions.unwrap());
+            assert_eq!(
+                host.keys().collect::<Vec<_>>(),
+                three.keys().collect::<Vec<_>>(),
+                "{name}"
+            );
+            for (bone, position) in &host {
+                assert!(near_by(*position, three[bone], 1e-5), "{name} {bone}: {position:?} {:?}", three[bone]);
+            }
+        }
     }
     #[test]
     fn rig_without_chest_and_rotated_rest_poses() {
