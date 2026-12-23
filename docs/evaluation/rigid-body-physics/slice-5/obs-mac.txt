@@ -323,3 +323,51 @@ Clips in the repository (from the recordings, 78 frames = 1.3 s at 60 fps, 854x4
 - obs-mac-recording-r2.mp4: recording 1 from 76.72 s (series d, Reaction 2, first launch)
 - obs-mac-recording-r1-minimized.mp4: recording 3 from 7.95 s (series n, the window minimized, second launch)
 - obs-mac-alpha.png: the first alpha picture, scaled to 960x540, with its alpha channel
+
+Control run for the stop of the session (third app start, 2026-12-23, 21:09 to 21:31 UTC; the same bundle, OBS as the renderer, the window minimized, a person used the Mac, load average 7.7 to 10.5)
+Part 1, control: 600 s with no Dynamic prop (the physics of the QA ball removed; the probe shows engine "off" and 0 bodies), no launch, a probe each 40 ms, one OBS picture each second.
+Part 2, physics: 600 s with the ball back, a launch at the head each 2 s, the same probes and pictures.
+No recording by this run. An OBS recording of 5 s started at 21:28:00 UTC during part 2; this run did not start it (its script has no record command), and the file is not a part of this evidence.
+OBS status before and after
+{"utc": "2026-12-23T21:10:12.091Z", "obsVersion": "33.0.3", "sceneCount": 1, "scenesHash": "334460037081", "collectionCount": 3, "streaming": false, "recording": false, "video": {"baseHeight": 1080, "baseWidth": 1920, "fpsDenominator": 1, "fpsNumerator": 60, "outputHeight": 1080, "outputWidth": 1920}}
+{"utc": "2026-12-23T21:30:38.355Z", "obsVersion": "33.0.3", "sceneCount": 1, "scenesHash": "334460037081", "collectionCount": 3, "streaming": false, "recording": false, "video": {"baseHeight": 1080, "baseWidth": 1920, "fpsDenominator": 1, "fpsNumerator": 60, "outputHeight": 1080, "outputWidth": 1920}}
+Run, cleaned
+--- app start
+LIB_OK
+--- OBS start
+--- minimize
+window: onscreen=false ax: true minimized: true idle: 0.1 s load: { 9.93 10.40 9.37 } window: onscreen=false ax: 1 minimized: true idle: 0.2 s load: { 10.02 10.41 9.38 }
+--- control: 600 s, no Dynamic prop, no launch, editor minimized
+off {"engine": "off", "error": null, "loadMs": 90, "props": 0, "characterBodies": 0, "reacting": [], "steps": 0, "stageMs": null, "resets": 0, "skipped": []}
+window: onscreen=false ax: true minimized: true idle: 0.2 s load: { 10.42 10.49 9.41 } window: onscreen=false ax: 1 minimized: true idle: 0.8 s load: { 10.42 10.49 9.41 }
+window: onscreen=false ax: true minimized: true idle: 60.6 s load: { 7.87 8.73 9.03 } window: onscreen=false ax: 1 minimized: true idle: 61.2 s load: { 7.87 8.73 9.03 }
+--- physics: 600 s, a launch each 2 s, editor minimized
+on {"engine": "ready", "error": null, "loadMs": 90, "props": 1, "characterBodies": 17, "reacting": [], "steps": 0, "stageMs": {"mean": 0.4666666666666667, "max": 3}, "resets": 0, "skipped": []}
+window: onscreen=false ax: true minimized: true idle: 68.2 s load: { 7.72 8.69 9.01 } window: onscreen=false ax: 1 minimized: true idle: 68.8 s load: { 7.74 8.68 9.00 }
+window: onscreen=false ax: true minimized: 98:103: execution error: System Events g idle: 66.9 s load: { 8.43 8.47 8.60 } window: onscreen=false ax: 0 minimized: 98:103: execution error: System Events g idle: 67.5 s load: { 8.43 8.47 8.60 }
+--- teardown
+{"utc":"2026-12-23T21:30:38.227Z","problems":[],"programRestored":true,"scenesEqual":true,"streaming":false,"recording":false}
+OBS_QUIT
+APP_STOPPED
+LIB_OK
+
+Summaries, and the gaps between probe answers (the earlier 5-minute run s3 for comparison)
+c5-control: 600.0 s; launches 0, ok 0; reactions started 0, ended 0; characters that reacted []; probes 13511, with an error 0 [], not ready 13511
+  probe at the end: {"characterBodies": 0, "engine": "off", "error": null, "loadMs": 90, "props": 0, "reacting": [], "resets": 0, "skipped": [], "stageMs": null, "steps": 0}
+  session ticks 36003 (60.0/s); output_main frames 35561 (59.3/s); OBS output frames 0, skipped 0; OBS pictures 600 (12 different)
+  stage time, whole run: no probes
+  stage time, first minute: no probes
+  stage time, last minute: no probes
+c5-physics: 600.0 s; launches 299, ok 299; reactions started 299, ended 299; characters that reacted ['catboy']; probes 13504, with an error 0 [], not ready 0
+  probe at the end: {"characterBodies": 17, "engine": "ready", "error": null, "loadMs": 90, "props": 1, "reacting": [], "resets": 0, "skipped": [], "stageMs": {"max": 1, "mean": 0.4666666666666667}, "steps": 1}
+  session ticks 36002 (60.0/s); output_main frames 35498 (59.2/s); OBS output frames 302, skipped 0; OBS pictures 600 (308 different)
+  stage time, whole run: mean of probe windows 0.562 ms, largest max 185 ms (13504 probes)
+  stage time, first minute: mean of probe windows 0.595 ms, largest max 11 ms (1359 probes)
+  stage time, last minute: mean of probe windows 0.513 ms, largest max 5 ms (1389 probes)
+s3.jsonl: 300 s, probes 6530, answered 6525; gaps above 0.25 s 6, 0.5 s 2, 1 s 1, 2 s 1; largest [(2.48, 208.5), (0.89, 211.5), (0.48, 71.1), (0.41, 92.8), (0.29, 237.1)] (gap s, at s); errors 7 ['Connection closed', 'None', 'Publisher disconnected']
+c5-control.jsonl: 600 s, probes 13511, answered 13511; gaps above 0.25 s 7, 0.5 s 1, 1 s 0, 2 s 0; largest [(0.71, 536.1), (0.4, 364.6), (0.33, 134.1), (0.3, 48.3), (0.27, 43.4)] (gap s, at s); errors 0 []
+c5-physics.jsonl: 600 s, probes 13504, answered 13504; gaps above 0.25 s 8, 0.5 s 2, 1 s 0, 2 s 0; largest [(0.61, 432.9), (0.55, 407.0), (0.47, 444.3), (0.41, 428.9), (0.39, 416.6)] (gap s, at s); errors 0 []
+
+At the end of part 2 the accessibility check failed (the person at the Mac had gone to another Space); the window server showed the window not on screen.
+
+Result: no stop of the session in 20 minutes with the window minimized, with or without physics. The largest gap between 2 probe answers was 0.71 s with no physics and 0.61 s with physics. In s3 it was 2.48 s, the stop at 208.5 s. Thus the stop occurred 1 time in 15 minutes of minimized runs with physics, and 0 times in 10 minutes without physics. These runs do not show if the stop comes from this branch.
