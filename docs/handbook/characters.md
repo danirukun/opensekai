@@ -49,12 +49,22 @@ See [Motion capture](motion-capture.md) for the tracking sources and the guide.
 
 ## Physics
 
-The **Physics** section has one setting, **Collide**. It is on by default. When it is on, the Dynamic props of the scene collide with the character: a ball bounces off the head, and an arm that moves pushes a ball. Clear the check box to let props pass through the character. See [Stage](stage.md#physics) for the physics settings of a prop.
+The **Physics** section has two settings.
+
+**Collide** is on by default. When it is on, the Dynamic props of the scene collide with the character: a ball bounces off the head, and an arm that moves pushes a ball. Clear the check box to let props pass through the character. See [Stage](stage.md#physics) for the physics settings of a prop.
+
+**Reaction** sets how much the character moves when a prop hits it. The setting shows when Collide is on. Its range is 0 to 2, and the default is 1. With 1, a ball of 1 kg that hits the head at 8 m/s turns the head back about 20°, and the pose is back in less than 1 second. With 0, the character does not react. The tracking and the animation of the character continue during a reaction: the reaction is added to the pose. A VMC sender and a guest room also get the pose with the reaction.
 
 These limits apply:
 
 - The character has simple shapes for the head, the neck, the body, the arms, the hands, the legs, and the feet. A prop passes through hair, ears, and skirts.
-- The character does not react to a hit.
+- Only the upper body reacts: the spine, the chest, the neck, the head, the arms, and the hands. A hit on the hips, a leg, or a foot gives no reaction. The character does not fall and does not take a step.
+- Only a hit gives a reaction. A prop that comes at less than 1 m/s, a prop that lies on the character, and a prop that the character pushes give no reaction.
+- The reaction has a maximum. A part of the body turns 30° at most (spine, chest, and neck) or 45° at most (head, arms, and hands). For a hit on the head, a ball of 1 kg at 8 m/s is near the maximum: a heavier or a faster prop gives about the same reaction, and a lighter prop gives less.
+- A hit on a hand or on an arm turns the hand far, because the hand is small: about 30° for a ball of 1 kg.
+- A ball that bounces on the character can hit it two times.
+- While the character reacts, a prop of some hundred kilograms that lies on an arm pushes the arm down.
+- A Blueprint that reads the pose of the character gets the pose without the reaction.
 - A character collides only with Dynamic props. It does not collide with a Fixed prop or with the floor.
 - A hidden character does not collide.
 - A character that jumps to a new place (more than 0.1 m at one time) does not throw the props at that place.
