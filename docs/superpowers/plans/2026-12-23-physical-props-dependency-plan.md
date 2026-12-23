@@ -63,6 +63,6 @@ On one branch, "slice N merges" means: slice N is committed and each test suite 
 | Reaction spike | Done on 2026-12-23. The result is in the slice 5 contract |
 | Slice 1 | Done on 2026-12-23. Evidence: `docs/evaluation/rigid-body-physics.md` |
 | Slice 2 | Done on 2026-12-23, with open checks: OBS (checks 3 and 4), the gizmo drag, and the Open dialog. The lid of the Mac was closed in the evidence run, and OBS could not start its renderer. Evidence: `docs/evaluation/rigid-body-physics.md` |
-| Slice 3 | In work (2026-12-23). Its contract was revised against the built stage first |
-| Slice 4 | Inspector part: built on 2026-12-23, UI check open. Launch Prop part: not started |
+| Slice 3 | Done on 2026-12-23, with open checks: OBS, and the gizmo drag. Evidence: `docs/evaluation/rigid-body-physics.md` |
+| Slice 4 | In work (2026-12-23). Built: the Inspector sections, the node, its effect, the arc, and the launch check. Open: the launch in the stage, the stage changes from the review of slice 2 (V11, V12), the UI check, the live checks, and the documents |
 | Slice 5 | Not started. The spike (R4) is done |
