@@ -1,4 +1,5 @@
-export { createSession, type Session } from "./session";
+export { createSession, type Session, type SessionOptions } from "./session";
+export type { EngineLoader, PhysicsEngine, PhysicsWorld } from "./physics/engine";
 export { compileBlueprint, runFlow, type CompiledBlueprint, type BlueprintEffect } from './blueprint';
 export { markerRotation } from "./smoke-motion";
 export type { SessionWorkerMessage } from "./worker";

@@ -1,0 +1,217 @@
+import { MAX_PHYSICAL_PROPS, PHYSICS_PROBE_LIMITS, type AssetRecord, type AvatarPose, type Id, type PhysicsEngineState, type PhysicsProbe, type Quat, type SceneView, type Vec3 } from '@opensekai/contracts';
+import { slerpQuat } from '../bone-offsets';
+import type { EngineLoader, PhysicsEngine, PhysicsWorld } from './engine';
+import { bodyKey, planBodies, type BodyPlan, type BodySpec } from './plan';
+
+// Physics slice 2 R11 to R22, R26, R27: the physics stage of the session tick. It steps one world of rigid bodies and
+// gives the places of the Dynamic props to the frame. It never changes the saved scene, the overrides, or the revision.
+export { PHYSICS_MIN_HALF_EXTENT } from './plan';
+export const PHYSICS_STEP_SECONDS = 1 / 60;
+export const PHYSICS_MAX_STEPS = 4;
+export const PHYSICS_GRAVITY = 9.81;
+/** A Dynamic prop farther from the scene origin returns to its input transform. Metres. */
+export const PHYSICS_RANGE = 100;
+/** More resets than `resets` in `seconds` of session time stop the stage. */
+export const PHYSICS_RESET_LIMIT = { resets: 3, seconds: 10 } as const;
+export const FLOOR_FRICTION = 0.8;
+export const FLOOR_BOUNCE = 0;
+/** The number of frames for the mean and the maximum of the stage time. */
+export const PHYSICS_PROBE_WINDOW = 60;
+
+export interface StageInput {
+    /** The evaluated scene of the tick. The stage does not change it. */
+    scene: SceneView;
+    poses: AvatarPose[];
+    tick: number;
+    /** The revision of the saved scene. A change ends the state `stopped`. */
+    revision: number;
+}
+/** The scene and the poses for the frame. They are the input objects when the stage changes nothing. */
+export interface StageOutput { scene: SceneView; poses: AvatarPose[] }
+export interface PhysicsStage {
+    advance(input: StageInput): StageOutput;
+    probe(): PhysicsProbe;
+    /** For a scene replace: frees the world and the counts and goes to `off`. The engine stays loaded, and `failed` stays. */
+    clear(): void;
+}
+export interface StageOptions {
+    record: (assetId: Id) => AssetRecord | undefined;
+    /** The default is a dynamic import of the Rapier engine, so a scene without a physical prop loads no physics code. */
+    load?: EngineLoader;
+    /** A monotonic clock in milliseconds. */
+    now?: () => number;
+    log?: (error: unknown) => void;
+}
+
+const loadRapier: EngineLoader = () => import('./rapier-engine').then(module => module.loadRapierEngine());
+const RESET_TICKS = PHYSICS_RESET_LIMIT.seconds / PHYSICS_STEP_SECONDS;
+const textOf = (error: unknown) => {
+    const text = (error instanceof Error ? error.message : String(error)).slice(0, PHYSICS_PROBE_LIMITS.errorLength);
+    // The cut must not leave the first half of a surrogate pair: the host rejects that text.
+    const last = text.charCodeAt(text.length - 1);
+    return last >= 0xd800 && last <= 0xdbff ? text.slice(0, -1) : text;
+};
+const same = (a: readonly number[], b: readonly number[]) => a.every((value, index) => value === b[index]);
+const finite = (values: readonly number[]) => values.every(Number.isFinite);
+const mix = (from: Vec3, to: Vec3, part: number): Vec3 => [from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part, from[2] + (to[2] - from[2]) * part];
+
+export function createPhysicsStage(options: StageOptions): PhysicsStage {
+    const { record, load = loadRapier, now = () => performance.now(), log = error => console.error('Physics stage failed', error) } = options;
+    let state: PhysicsEngineState = 'off';
+    let engine: PhysicsEngine | null = null;
+    let loadMs: number | null = null;
+    let error: string | null = null;
+    let world: PhysicsWorld | null = null;
+    // The bodies of the world: the key of each one, and its last input transform (R13).
+    let bodies = new Map<string, { key: string; position: Vec3; rotation: Quat }>();
+    let counts = { props: 0, characterBodies: 0 };
+    let lastTick: number | null = null;
+    let steps = 0;
+    let times: number[] = [];
+    let resets = 0;
+    let resetTicks: number[] = [];
+    let stoppedRevision: number | null = null;
+    let skipped: BodyPlan['skipped'] = [];
+    let logged = false;
+
+    const logOnce = (failure: unknown) => { if (!logged) log(failure); logged = true; };
+    const freeWorld = () => {
+        try { world?.free(); } catch (failure) { logOnce(failure); }
+        world = null;
+        bodies = new Map();
+        counts = { props: 0, characterBodies: 0 };
+        lastTick = null;
+        steps = 0;
+    };
+    const startLoad = () => {
+        state = 'loading';
+        const started = now();
+        const failed = (failure: unknown) => { state = 'failed'; error = textOf(failure); logOnce(failure); };
+        try {
+            load().then(loaded => { engine = loaded; loadMs = Math.max(0, now() - started); }, failed);
+        } catch (failure) { failed(failure); }
+    };
+    // R19: the world is made again from the plan in the next frame. More resets than the limit stop the stage.
+    const reset = (failure: unknown, tick: number, revision: number) => {
+        logOnce(failure);
+        freeWorld();
+        resets += 1;
+        resetTicks = [...resetTicks.filter(time => tick - time < RESET_TICKS), tick];
+        if (resetTicks.length <= PHYSICS_RESET_LIMIT.resets) return;
+        state = 'stopped';
+        error = textOf(failure);
+        stoppedRevision = revision;
+    };
+    // R12: the world gets the bodies of the plan. A new body and a body with a new key start at the input transform.
+    const sync = (current: PhysicsWorld, plan: readonly BodySpec[]) => {
+        const keys = plan.map(bodyKey);
+        if (plan.length === bodies.size && plan.every((spec, index) => bodies.get(spec.id)?.key === keys[index])) return;
+        current.setBodies(plan);
+        bodies = new Map(plan.map((spec, index) => {
+            const known = bodies.get(spec.id);
+            return [spec.id, known?.key === keys[index] ? known : { key: keys[index]!, position: spec.position, rotation: spec.rotation }];
+        }));
+        counts = { props: plan.filter(spec => spec.class === 'prop').length, characterBodies: plan.filter(spec => spec.class === 'character').length };
+    };
+    const simulate = (current: PhysicsWorld, plan: readonly BodySpec[], { scene, poses, tick }: StageInput): StageOutput => {
+        sync(current, plan);
+        // R14: one step for each tick since the last frame, and one step in the first frame of a world.
+        steps = lastTick === null ? 1 : Math.max(0, Math.min(tick - lastTick, PHYSICS_MAX_STEPS));
+        lastTick = tick;
+        const moving: { spec: BodySpec; from: { position: Vec3; rotation: Quat } }[] = [];
+        for (const spec of plan) {
+            const body = bodies.get(spec.id)!;
+            if (same(body.position, spec.position) && same(body.rotation, spec.rotation)) continue;
+            if (spec.kind === 'kinematic') {
+                // R13 and D7: the target of a Fixed prop goes to the new input in equal parts over the steps.
+                if (steps > 0) moving.push({ spec, from: { position: body.position, rotation: body.rotation } });
+                else continue;
+            } else current.place(spec.id, spec.position, spec.rotation);
+            body.position = spec.position;
+            body.rotation = spec.rotation;
+        }
+        for (let step = 1; step <= steps; step++) {
+            for (const { spec, from } of moving) {
+                if (step === steps) current.setTarget(spec.id, spec.position, spec.rotation);
+                else current.setTarget(spec.id, mix(from.position, spec.position, step / steps), slerpQuat(from.rotation, spec.rotation, step / steps));
+            }
+            current.step();
+        }
+        // R15: each Dynamic prop gets the place of its body.
+        const places = new Map<Id, { position: Vec3; rotation: Quat }>();
+        for (const spec of plan) {
+            if (spec.class !== 'prop' || spec.kind !== 'dynamic') continue;
+            const read = current.read(spec.id);
+            if (!read || !finite(read.position) || !finite(read.rotation) || !finite(read.linear) || !finite(read.angular)) throw new Error(`The body of ${spec.entityId} has a state that is not finite`);
+            if (Math.hypot(...read.position) > PHYSICS_RANGE) {
+                // R20: not a reset.
+                current.place(spec.id, spec.position, spec.rotation);
+                places.set(spec.entityId, { position: spec.position, rotation: spec.rotation });
+            } else places.set(spec.entityId, { position: read.position, rotation: read.rotation });
+        }
+        if (places.size === 0) return { scene, poses };
+        return { scene: { ...scene, entities: scene.entities.map(entity => { const place = places.get(entity.id); return place ? { ...entity, transform: { ...entity.transform, ...place } } : entity; }) }, poses };
+    };
+
+    return {
+        advance(input) {
+            const started = now();
+            const unchanged: StageOutput = { scene: input.scene, poses: input.poses };
+            let plan: BodyPlan;
+            try { plan = planBodies(input.scene, record); } catch (failure) { logOnce(failure); return unchanged; }
+            skipped = plan.skipped;
+            if (state === 'failed') return unchanged;
+            if (plan.bodies.length === 0) {
+                // R17: no body, so no world. A load that is in work continues.
+                if (world) freeWorld();
+                if (state !== 'off' && (state !== 'loading' || engine)) { state = 'off'; error = null; times = []; }
+                return unchanged;
+            }
+            if (!engine) {
+                if (state !== 'loading') startLoad();
+                return unchanged;
+            }
+            if (state === 'stopped') {
+                if (input.revision === stoppedRevision) return unchanged;
+                resetTicks = [];
+                error = null;
+            }
+            state = 'ready';
+            let output = unchanged;
+            try {
+                world ??= engine.createWorld({ gravity: PHYSICS_GRAVITY, stepSeconds: PHYSICS_STEP_SECONDS, floor: { friction: FLOOR_FRICTION, bounce: FLOOR_BOUNCE } });
+                output = simulate(world, plan.bodies, input);
+            } catch (failure) {
+                // R19 and R22: the frame of this tick passes unchanged.
+                reset(failure, input.tick, input.revision);
+            }
+            times = [...times.slice(-(PHYSICS_PROBE_WINDOW - 1)), Math.max(0, now() - started)];
+            return output;
+        },
+        probe: () => ({
+            engine: state,
+            error,
+            loadMs,
+            props: Math.min(counts.props, MAX_PHYSICAL_PROPS),
+            characterBodies: Math.min(counts.characterBodies, PHYSICS_PROBE_LIMITS.characterBodies),
+            reacting: [],
+            steps,
+            stageMs: times.length ? { mean: times.reduce((sum, time) => sum + time, 0) / times.length, max: Math.max(...times) } : null,
+            resets,
+            skipped: skipped.slice(0, PHYSICS_PROBE_LIMITS.skipped),
+        }),
+        clear() {
+            freeWorld();
+            times = [];
+            resets = 0;
+            resetTicks = [];
+            stoppedRevision = null;
+            skipped = [];
+            if (state === 'failed') return;
+            // A load that is in work continues: its engine is for the next scene.
+            state = engine || state !== 'loading' ? 'off' : 'loading';
+            error = null;
+            logged = false;
+        },
+    };
+}

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { makeSmokeScene, type SceneEntity, type SceneView } from '@opensekai/contracts';
+import { makeSmokeScene, physicsProbeOff, type SceneEntity, type SceneView } from '@opensekai/contracts';
 import { createSession } from '../src/session';
 
 const transform = { position: [0.5, 1, -0.25], rotation: [0, 0, 0, 1], scale: [1, 2, 1] } as SceneEntity['transform'];
@@ -23,4 +23,14 @@ it('makes the same frames as before the physics stage for a scene without a phys
     expect(patched.ok).toBe(true);
     const frames = TIMES.map(time => JSON.stringify(session.advance(time)));
     expect(createHash('sha256').update(frames.join('\n')).digest('hex')).toBe('8716d75615aea16559839f29f2f367917f3162860c3b9b0f884041d4af137489');
+});
+
+// Physics slice 2 R17: the stage of such a scene is off and loads no engine.
+it('loads no physics engine for a scene without a physical prop', () => {
+    let loads = 0;
+    const session = createSession(plainScene(), 'no-load', [], { loadPhysicsEngine: () => { loads += 1; return Promise.reject(new Error('not used')); } });
+    expect(session.applyPatch({ sceneId: 'scene_smoke', expectedRevision: 0, operations: [{ kind: 'setAvatarPhysics', entityId: 'performer', physics: { collide: true, reaction: 1 } }] } as never).ok).toBe(true);
+    for (const time of TIMES) session.advance(time);
+    expect(loads).toBe(0);
+    expect(session.probePhysics()).toStrictEqual(physicsProbeOff());
 });

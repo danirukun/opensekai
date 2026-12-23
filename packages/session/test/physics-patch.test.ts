@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { LIMITS, PHYSICAL_PROPS_MESSAGE, PhysicsProbeSchema, RuntimeFrameSchema, makeSmokeScene, type AvatarPhysics, type MeshPhysics, type SceneEntity, type SceneView } from '@opensekai/contracts';
+import { LIMITS, PHYSICAL_PROPS_MESSAGE, PhysicsProbeSchema, RuntimeFrameSchema, makeSmokeScene, physicsProbeOff, type AvatarPhysics, type MeshPhysics, type SceneEntity, type SceneView } from '@opensekai/contracts';
 import { createSession } from '../src/session';
 import { SESSION_METHODS, isSessionMethod, sessionApi } from '../src/session-api';
 import { EMPTY_OVERRIDES, dropOverrides, touchedProperties, writeOverride } from '../src/overrides';
@@ -79,7 +79,8 @@ it('touches no override key', () => {
     expect(dropOverrides(written.data, [{ kind: 'setMeshPhysics', entityId: 'marker', physics: group }])).toBe(written.data);
 });
 it('gives the groups to the frame, and a scene without a group has no physics field', () => {
-    const s = createSession(makeSmokeScene(), 'props-test');
+    // The engine loader never ends, so this unit test loads no WASM.
+    const s = createSession(makeSmokeScene(), 'props-test', [], { loadPhysicsEngine: () => new Promise(() => undefined) });
     const plain = s.advance(16);
     expect(JSON.stringify(plain)).not.toContain('physics');
     expect(JSON.stringify(s.inspect())).toBe(JSON.stringify(makeSmokeScene()));
@@ -88,9 +89,10 @@ it('gives the groups to the frame, and a scene without a group has no physics fi
     expect(RuntimeFrameSchema.safeParse(frame).success).toBe(true);
     expect(frame.scene.entities.find(e => e.id === 'marker')).toMatchObject({ physics: group });
     expect(frame.scene.entities.find(e => e.id === 'performer')).toMatchObject({ physics: character });
+    expect(s.probePhysics()).toStrictEqual({ ...physicsProbeOff(), engine: 'loading' });
 });
-// Physics slice 2 R26, the surface part: a session without a stage.
-it('gives the probe of a session without a stage', async () => {
+// Physics slice 2 R26: a session whose stage is off.
+it('gives the off probe of a session without a physical prop', async () => {
     const s = createSession(makeSmokeScene(), 'props-test');
     const off = { engine: 'off', error: null, loadMs: null, props: 0, characterBodies: 0, reacting: [], steps: 0, stageMs: null, resets: 0, skipped: [] };
     expect(s.probePhysics()).toStrictEqual(off);

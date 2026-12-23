@@ -1,4 +1,4 @@
-import { fingerprint, lightBudgetIssue, physicsProbeOff, type PhysicsProbe, IdSchema, isOverlayClipEntry, ParamSchemas, ProposalApplyParamsSchema, type ProposalApplyResult, type VmcPosesEnvelope, AssetRecordSchema, type AssetRecord, type ExpressionState, meshList, type MeshList, materialList, type MaterialList, ScenePatchSchema, SceneViewSchema, ShowSceneSchema, type ErrorCode, type Id, type Reply, type RuntimeFrame, type ScenePatch, type SceneView, type TrackingUpdate, type AppError, type InputUpdate, type BlueprintInspect, type AvatarPose, type DeviceKind, type ScalarValue, type BlueprintDebug, type TrackingProbe, type TrackingProbeParams, type TrackingStatus, type ArkitName } from "@opensekai/contracts";
+import { fingerprint, lightBudgetIssue, type PhysicsProbe, IdSchema, isOverlayClipEntry, ParamSchemas, ProposalApplyParamsSchema, type ProposalApplyResult, type VmcPosesEnvelope, AssetRecordSchema, type AssetRecord, type ExpressionState, meshList, type MeshList, materialList, type MaterialList, ScenePatchSchema, SceneViewSchema, ShowSceneSchema, type ErrorCode, type Id, type Reply, type RuntimeFrame, type ScenePatch, type SceneView, type TrackingUpdate, type AppError, type InputUpdate, type BlueprintInspect, type AvatarPose, type DeviceKind, type ScalarValue, type BlueprintDebug, type TrackingProbe, type TrackingProbeParams, type TrackingStatus, type ArkitName } from "@opensekai/contracts";
 import { createTransformAdapter } from "./ecs";
 import {createTrackingComposer} from "./tracking";
 import type {RemotePoseFrame} from './remote-playout';
@@ -24,6 +24,8 @@ import { advanceSnowCover, type SnowCoverState } from './snow-cover';
 import { applyControls as applyVideoControls, checkControl, isControlOp, reconcilePlayback, screenPlayback, type ControlOp, type VideoPlaybacks } from './video-playback';
 import { composeAvatarAnimation, type AnimationRuntimes } from './avatar-animation-compose';
 import { advanceOneShots, EMPTY_ONE_SHOTS, startOneShot, type OneShotStates } from './one-shot-overlays';
+import { createPhysicsStage } from './physics/stage';
+import type { EngineLoader } from './physics/engine';
 export interface Session {
     inspect(): SceneView;
     replaceScene(scene: SceneView, expectedRevision: number): Reply<SceneView>;
@@ -42,7 +44,7 @@ export interface Session {
     ingestRemotePose(sourceId:string,frame:RemotePoseFrame):Reply<null>;
     // The live ARKit values, run peaks, channels, and state of a tracking source (TRK-23).
     probeTracking(params: TrackingProbeParams): Reply<TrackingProbe>;
-    // The state of the physics stage (physics slice 2 R4). A session without a stage gives the `off` result.
+    // The state of the physics stage (physics slice 2 R4 and R26).
     probePhysics(): PhysicsProbe;
     // The run peaks of a source, for the blend shape fit.
     runPeaks(sourceId: string): Partial<Record<ArkitName, number>>;
@@ -71,7 +73,11 @@ const entryValue = (layer: OverrideLayer, entityId: Id, property: OverrideKey) =
     const entry = layer.get(entityId)?.get(property);
     return entry ? JSON.stringify([entry.value, entry.followRelative === true]) : null;
 };
-export function createSession(scene: SceneView, sessionId: Id, assets: readonly AssetRecord[] = []): Session {
+export interface SessionOptions {
+    // The loader of the physics engine. The default is a dynamic import of the Rapier engine (physics slice 2 R24).
+    loadPhysicsEngine?: EngineLoader;
+}
+export function createSession(scene: SceneView, sessionId: Id, assets: readonly AssetRecord[] = [], options: SessionOptions = {}): Session {
     IdSchema.parse(sessionId);
     let persistent: SceneView = withSendersStopped(structuredClone(SceneViewSchema.parse(scene)));
     const adapter = createTransformAdapter(persistent);
@@ -96,6 +102,8 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
     const record = (assetId: Id) => records.get(assetId);
     const storeRecords = (list: readonly AssetRecord[]) => { records = new Map(list.flatMap(item => { const parsed = AssetRecordSchema.safeParse(item); return parsed.success ? [[parsed.data.id, parsed.data] as const] : []; })); };
     storeRecords(assets);
+    // Physics slice 2: never committed or saved. It gives the places of the Dynamic props to the frame.
+    const physics = createPhysicsStage({ record, load: options.loadPhysicsEngine });
     let elapsed = 0;
     // The tracking clock of the last advance. A capture compares sample age with it (R3).
     let lastTrackingNowMs: number | null = null;
@@ -359,6 +367,7 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
             animationRuntimes = new Map();
             videoPlayback = reconcilePlayback(new Map(), null, persistent, elapsed);
             snowCover = null;
+            physics.clear();
             return { ok: true, data: structuredClone(persistent) };
         },
         editBlueprints(batch) {
@@ -529,7 +538,7 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
             const empty = { sourceId, generation: source.generation, values: {}, peaks: {}, presentChannels: [], eyeBones: false };
             return { ok: true, data: { ...(probe && probe.generation === source.generation ? probe : empty), state } };
         },
-        probePhysics: () => physicsProbeOff(),
+        probePhysics: () => physics.probe(),
         runPeaks: sourceId => tracking.runPeaks(sourceId),
         vmcPoses(frame) {
             const poses = vmcPosesFor(persistent, frame.avatarPoses ?? [], record);
@@ -607,11 +616,12 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
             oneShots = advanceOneShots(oneShots, shown, record, elapsedMs);
             previousPoses = new Map(animated.poses.map(pose => [pose.avatarId, structuredClone(pose)]));
             const faces = composeBlendShapes(composeExpressions(animated.poses, expressions, persistent, record), blendShapes);
-            const avatarPoses = composeBoneOffsets(faces, looked.offsets);
-            const springs = advanceSpringResets(springResets, scene, avatarPoses);
+            // Physics slice 2 R11: the stage reads the evaluated scene and the final poses. The readers above see the input transforms.
+            const { scene: staged, poses: avatarPoses } = physics.advance({ scene, poses: composeBoneOffsets(faces, looked.offsets), tick, revision: persistent.revision });
+            const springs = advanceSpringResets(springResets, staged, avatarPoses);
             springResets = springs.state;
             const playback = screenPlayback(videoPlayback, persistent, elapsedMs);
-            return { schemaVersion: 1, sessionId, sequence, tick, elapsedMs, scene, blueprintRevision: store.revision(), ...(avatarPoses.length?{avatarPoses}:{}),...(live.trackingStatus.length?{trackingStatus:live.trackingStatus}:{}),...(playback.length?{screenPlayback:playback}:{}),...(springs.resets.length?{springResets:springs.resets}:{}),...(snowCover?{snow:snowCover}:{}) };
+            return { schemaVersion: 1, sessionId, sequence, tick, elapsedMs, scene: staged, blueprintRevision: store.revision(), ...(avatarPoses.length?{avatarPoses}:{}),...(live.trackingStatus.length?{trackingStatus:live.trackingStatus}:{}),...(playback.length?{screenPlayback:playback}:{}),...(springs.resets.length?{springResets:springs.resets}:{}),...(snowCover?{snow:snowCover}:{}) };
         },
     };
     return api;

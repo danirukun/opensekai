@@ -28,6 +28,9 @@ The owner approved the design on 2026-12-23. D1 to D9 are integrator decisions o
 | V4 | A physical prop without bounds has no body, with a reason (R8) | A unit box |
 | V5 | A sphere and a capsule stay a sphere and a capsule under a scale that is not uniform (R9) | An error |
 | V6 | A second frame in the same tick makes no step (R14) | One step for each frame |
+| V7 | A scene replace clears the one stage of the session. The engine stays loaded, and `failed` stays (R21) | A new stage that loads the engine again |
+| V8 | `loadMs` is null after a load that failed (R18) | The time to the failure |
+| V9 | The floor is a thick box with its top at height 0 (R16). The engine package has no half-space shape | A half-space |
 
 ## Constants
 
@@ -77,7 +80,7 @@ R6. The two patch operations change the saved scene and the revision as each oth
 
 ### Body plan
 
-R7. `planBodies(scene, record)` is a pure function. It gives the bodies of the evaluated scene and the entities that it skipped. In this slice it plans props only. For a prop with a `physics` group, the body has the class `prop`, the kind (`dynamic`, or `kinematic` for a Fixed prop), the shape (R9), `mass`, `bounce`, `friction`, and the input transform. The second class is `character`; slice 3 makes the first body of that class.
+R7. `planBodies(scene, record)` is a pure function. It gives the bodies of the evaluated scene and the entities that it skipped. In this slice it plans props only. For a prop with a `physics` group, the body has the class `prop`, the kind (`dynamic`, or `kinematic` for a Fixed prop), the shape (R9), `mass`, `bounce`, `friction`, and the input transform. The second class is `character`; slice 3 makes the first body of that class. Each body has an ID that occurs one time in the plan; the body of a prop has the ID of its entity. A shape is a `box` (half extents), a `sphere` (radius), or a `capsule` (radius and half height, along the Y axis of the shape). `offset` and `orientation` give the centre and the rotation of the shape in the frame of the body. The input rotation is a unit quaternion. `bodyKey` gives each field of a body except the input transform; a body is made again when its key changes (R12).
 
 R8. A prop with a `physics` group and no bounds gets no body. The reason is `noModel` for an `asset` source without an asset or without a record, and `noBounds` for a record without `bounds`. A `box` source has the bounds −0.5 to 0.5 on each axis.
 
@@ -96,31 +99,31 @@ R11. The stage runs in `advance()` after `composeBoneOffsets` and before `advanc
 
 R12. In the state `ready`, the stage makes the world equal to the plan in each frame: a new body for a new entry, no body for a removed entry, and a new body at the input transform for an entry whose kind, shape, mass, bounce, or friction changed.
 
-R13. The input transform of a Dynamic prop is its start place. The stage keeps the last input transform of each Dynamic prop. When the input changes, the body goes to the new input with zero linear and angular velocity. A Fixed prop is a kinematic body: its target is its input transform in each frame (D7), so a Fixed prop that moves pushes Dynamic props.
+R13. The input transform of a Dynamic prop is its start place. The stage keeps the last input transform of each Dynamic prop. When the input changes, the body goes to the new input with zero linear and angular velocity. A Fixed prop is a kinematic body: its target is its input transform in each frame (D7), so a Fixed prop that moves pushes Dynamic props. In a frame that makes no step, a new target waits for the next frame.
 
 R14. Steps: the stage makes `min(tick − last tick, PHYSICS_MAX_STEPS)` steps of `PHYSICS_STEP_SECONDS`. The first frame in the state `ready` makes 1 step. A frame in the same tick makes no step. The stage drops the ticks above the maximum.
 
 R15. After the steps, each Dynamic prop in the output scene has the position and the rotation of its body. The scale and each other field do not change. A Fixed prop keeps its input transform.
 
-R16. The world has gravity `PHYSICS_GRAVITY` and a floor: a fixed surface at height 0 with `FLOOR_FRICTION` and `FLOOR_BOUNCE`. Dynamic props have continuous collision detection. The bounce of a contact is the larger value of the two bodies, and the friction is the mean (D6).
+R16. The world has gravity `PHYSICS_GRAVITY` and a floor: a fixed surface at height 0 with `FLOOR_FRICTION` and `FLOOR_BOUNCE`. The floor is a box 2 m thick and 2000 m wide (V9). Dynamic props have continuous collision detection. The bounce of a contact is the larger value of the two bodies, and the friction is the mean (D6). A body at rest can sleep in the engine; a support that moves away or is removed wakes it. Limit: a contact is not fully rigid. In the engine test, a ball of radius 2 cm at 300 m/s goes about 6 cm into a surface, so it passes through a Fixed prop that is thinner. At 40 m/s the same ball stops on a Fixed prop 1 cm thick.
 
 ### States and failures
 
-R17. `off`: the plan has no body. The stage has no world and loads nothing. When the plan gets a body, the stage starts the load and goes to `loading`. When the plan loses its last body in `ready`, the stage frees the world and goes to `off`; the engine stays loaded.
+R17. `off`: the plan has no body. The stage has no world and loads nothing. When the plan gets a body, the stage starts the load and goes to `loading`. When the plan loses its last body in `ready`, the stage frees the world and goes to `off`; the engine stays loaded. When the plan gets a body again, the stage makes a new world in the same frame and loads nothing.
 
-R18. `loading`: the frame passes unchanged. When the load ends, the next frame builds the world from the plan and goes to `ready`. When the load fails, the stage goes to `failed` with the error text. `failed` stays until a new session.
+R18. `loading`: the frame passes unchanged. When the load ends, the next frame builds the world from the plan and goes to `ready`; if the plan has no body then, the stage goes to `off`. When the load fails, the stage goes to `failed` with the error text, cut to the limit of R4 without half of a surrogate pair. `failed` stays until a new session, and `loadMs` stays null (V8).
 
-R19. In `ready`, if a step throws, or a body has a position, a rotation, or a velocity that is not finite, the stage frees the world, builds a new world from the plan at the input transforms, and counts one reset. The frame of that tick passes unchanged. More than `PHYSICS_RESET_LIMIT` puts the stage in `stopped`. `stopped` ends when the scene revision changes; the stage then builds a new world.
+R19. In `ready`, if a step throws, or a body has a position, a rotation, or a velocity that is not finite, the stage frees the world and counts one reset. The frame of that tick passes unchanged. The next frame builds a new world from the plan at the input transforms. More than `PHYSICS_RESET_LIMIT` puts the stage in `stopped`; the 10 s are session time (600 ticks). In `stopped`, the stage has no world, and `error` has the text of the last failure. `stopped` ends when the scene revision changes; the stage then builds a new world.
 
 R20. A Dynamic prop farther than `PHYSICS_RANGE` from the scene origin goes to its input transform with zero velocity. This is not a reset.
 
-R21. A scene replace and a new session make a new stage in the state `off`.
+R21. A new session makes a new stage in the state `off`. A scene replace clears the stage of the session: it frees the world, sets the counts and the times to zero, and goes to `off`, so the next scene starts at its saved places. The engine stays loaded with its load time, and `failed` stays (R18, V7).
 
-R22. No failure of the stage stops a frame. An exception inside the stage is caught, logged one time, and counted as a reset (R19).
+R22. No failure of the stage stops a frame. An exception inside the stage is caught, logged one time for each scene, and counted as a reset (R19).
 
 ### Engine
 
-R23. `physics/engine.ts` declares the interface in plain data: make a world (gravity, floor), set the bodies of the world from a list (each body has a class: a `character` body collides only with a dynamic `prop` body), put a body at a transform with zero velocity, set the target of a kinematic body, set the velocity of a body, make one step, read the transform and the velocity of a body, and free the world. It declares, for slice 5 and without an implementation in this slice: change the kind of a body with a gravity scale, set spherical joints, apply an impulse at a point, and read the contacts of the last step. A contact is plain data for one pair of a Dynamic prop and a character body: the two body IDs, a world point, a unit normal from the centre of the character body toward the prop, and the summed impulse of the pair in the step (the result of the slice 5 spike).
+R23. `physics/engine.ts` declares the interface in plain data: make a world (gravity, floor), set the bodies of the world from a list (each body has a class: a `character` body collides only with a dynamic `prop` body), put a body at a transform with zero velocity, set the target of a kinematic body, set the velocity of a body, make one step, read the transform, the velocity, and the mass of a body, and free the world. "Set the bodies" keeps a body whose key (R7) did not change, and makes each other body at the transform of its entry. It declares, for slice 5 and without an implementation in this slice: change the kind of a body with a gravity scale, set spherical joints, apply an impulse at a point, and read the contacts of the last step. A contact is plain data for one pair of a Dynamic prop and a character body: the two body IDs, a world point, a unit normal from the centre of the character body toward the prop, and the summed impulse of the pair in the step (the result of the slice 5 spike). The four members are `setKind`, `setJoints`, `applyImpulse`, and `contacts`; the Rapier engine of this slice throws for each of them. A change of the kind keeps the mass and the collision class of a body.
 
 R24. `physics/rapier-engine.ts` is the only file that imports `@dimforge/rapier3d-compat`. It exports one asynchronous function that calls `init()` and returns an engine. The stage calls it through a dynamic import. The session entry and the worker entry have no static import path to this file.
 
@@ -128,9 +131,9 @@ R25. The session works in Node with the same code, because `apps/mcp` and the te
 
 ### Probe and MCP
 
-R26. `session.probePhysics()` returns the result of R4 from the stage. It returns the result and not a reply, because it cannot fail. A session without a stage gives the `off` result of `physicsProbeOff()`: no error, no times, zero counts, and empty lists. The router relays `physicsProbe` to the publisher as it relays `trackingProbe`. The MCP tool `physics_probe` maps to it and has a description.
+R26. `session.probePhysics()` returns the result of R4 from the stage. `props` and `characterBodies` count the bodies of the world; they are 0 while the stage has no world. It returns the result and not a reply, because it cannot fail. A session without a stage gives the `off` result of `physicsProbeOff()`: no error, no times, zero counts, and empty lists. The router relays `physicsProbe` to the publisher as it relays `trackingProbe`. The MCP tool `physics_probe` maps to it and has a description.
 
-R27. The stage measures its own time for each frame in the state `ready` with a monotonic clock, and the time of the engine load.
+R27. The stage measures its own time for each frame in the state `ready` with a monotonic clock, and the time of the engine load. The stage time includes the plan. The times go to zero when the stage goes to `off`.
 
 ### Documents and evidence
 
@@ -154,7 +157,7 @@ R31. The slice claims no result that it did not measure. The cost on Windows is 
 - Contracts: `MeshPhysicsSchema`, `MeshPhysics`, `AvatarPhysicsSchema`, `AvatarPhysics`, the `physics` field of the `mesh` and `avatar` entities, the patch operations `setMeshPhysics` and `setAvatarPhysics`, `LIMITS.physicalProps`, `PhysicsProbeParamsSchema`, `PhysicsProbeSchema`, `AppApi.physicsProbe`; the Rust mirrors with `MAX_PHYSICAL_PROPS`, `PatchOp::SetMeshPhysics`, `PatchOp::SetAvatarPhysics`, `PhysicsProbe`.
 - Contracts, the other names of `packages/contracts/src/physics.ts`: `MAX_PHYSICAL_PROPS`, `PHYSICAL_PROPS_MESSAGE`, `physicalPropsError`, `PHYSICS_RANGES`, `PHYSICS_DEFAULTS`, `MESH_PHYSICS_BODIES`, `MESH_PHYSICS_SHAPES`, `PHYSICS_ENGINE_STATES`, `PHYSICS_SKIP_REASONS`, `PHYSICS_PROBE_LIMITS`, `PhysicsProbe`, `PhysicsProbeParams`, `PhysicsEngineState`, `PhysicsSkipReason`, `physicsProbeOff`. `types.ts` has `PhysicsPatchOp`, which is a part of `PatchOp` and not a part of `LivePatchOp`.
 - Contracts, the other names of `crates/contracts/src/physics.rs`: `MeshPhysics`, `MeshPhysicsBody`, `MeshPhysicsShape`, `AvatarPhysics`, `PhysicsEngineState`, `PhysicsSkipReason`, `PhysicsSkipped`, `PhysicsStageMs`, `PHYSICAL_PROPS_MESSAGE`, `MAX_CHARACTER_BODIES`, `MAX_REACTING`, `MAX_PHYSICS_STEPS`, `MAX_PHYSICS_SKIPPED`.
-- Session (`packages/session/src/physics/`): `plan.ts` (`BodySpec`, `Shape`, `SkipReason`, `planBodies`); `engine.ts` (`PhysicsEngine`, `PhysicsWorld`, `BodyState`, `EngineLoader`); `rapier-engine.ts` (`loadRapierEngine`); `stage.ts` (`PhysicsStage`, `createPhysicsStage`, `PHYSICS_*` constants). `Session.probePhysics(): PhysicsProbe`. `SESSION_METHODS` gets `physicsProbe`.
+- Session (`packages/session/src/physics/`): `plan.ts` (`BodySpec`, `BodyPlan`, `BodyClass`, `BodyKind`, `Shape`, `SkipReason`, `bodyKey`, `planBodies`, `PHYSICS_MIN_HALF_EXTENT`); `engine.ts` (`PhysicsEngine`, `PhysicsWorld`, `WorldOptions`, `BodyState`, `JointSpec`, `Contact`, `EngineLoader`); `rapier-engine.ts` (`loadRapierEngine`); `stage.ts` (`PhysicsStage`, `StageInput`, `StageOutput`, `StageOptions`, `createPhysicsStage`, the `PHYSICS_*` and `FLOOR_*` constants, `PHYSICS_PROBE_WINDOW`). `Session.probePhysics(): PhysicsProbe`. `SessionOptions.loadPhysicsEngine`, the fourth parameter of `createSession`. `SESSION_METHODS` gets `physicsProbe`.
 - Host: `physicsProbe` in the two relay lists of `service/router.rs`.
 - MCP: `physics_probe`.
 - No new entity kind, frame field, property key, quality profile, Blueprint node, or Inspector control.
@@ -163,14 +166,14 @@ R31. The slice claims no result that it did not measure. The cost on Windows is 
 
 Contract first, in TypeScript and Rust with shared vectors. Then the pure plan. Then the engine interface and the stage with a stub engine: states, step count, input changes, resets. Then the Rapier engine with integration tests in Node. Then the wiring in `advance()`, the probe, the router, and the MCP tool. Then the live checks on the owner's Mac and the documents.
 
-`createSession` gets an optional engine loader, so a test can give a stub or a loader that fails. The default loader is the dynamic import of R24.
+`createSession` gets an optional engine loader (`options.loadPhysicsEngine`), so a test can give a stub or a loader that fails. The default loader is the dynamic import of R24.
 
 ## S — Structure
 
 - `spdd/analysis/2026-12-23-physics-2-props-and-floor.md`, this file; the design when a behavior changes.
 - `fixtures/protocol/physics.json` (new); `packages/contracts/src/physics.ts` (new), `schema.ts`, `types.ts`, `index.ts`; `crates/contracts/src/physics.rs` (new), `lib.rs`; `packages/contracts/test/physics.test.ts` (new); `crates/contracts/tests/physics.rs` (new); a show file test in `apps/desktop/src-tauri/src/show.rs`.
 - `packages/session/package.json`, `pnpm-lock.yaml`, `docs/dependencies.md`.
-- `packages/session/src/physics/plan.ts`, `engine.ts`, `rapier-engine.ts`, `stage.ts` (new); `session.ts`, `session-api.ts`, `scene-ops.ts`; `packages/session/test/physics-patch.test.ts` (new, the patch operations and the probe surface), `physics-plan.test.ts`, `physics-stage.test.ts`, `physics-engine.integration.test.ts`, `physics-session.integration.test.ts` (new).
+- `packages/session/src/physics/plan.ts`, `engine.ts`, `rapier-engine.ts`, `stage.ts` (new); `session.ts`, `session-api.ts`, `scene-ops.ts`; `packages/session/test/physics-patch.test.ts` (new, the patch operations and the probe surface), `physics-plan.test.ts`, `physics-stage.test.ts`, `physics-frame.test.ts` (the frames of a scene without a physical prop), `physics-engine.integration.test.ts`, `physics-session.integration.test.ts` (new).
 - `apps/desktop/src-tauri/src/service/router.rs` and a relay test in `apps/desktop/src-tauri/tests/service_integration.rs`; `apps/mcp/src/tools.ts`, `server.ts`; `apps/mcp/test/physics.integration.test.ts` (new) for `physics_probe` and for the two patch operations through `scene_patch`.
 - `ARCHITECTURE.md`; `docs/mcp-client-setup.md`; `docs/evaluation/rigid-body-physics.md`; `docs/warudo-parity.md`; `docs/adr/0003-rigid-body-physics-in-the-session.md` and `docs/adr/README.md` (the status line only, after the owner decides).
 
