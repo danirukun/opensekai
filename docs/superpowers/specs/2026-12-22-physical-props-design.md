@@ -132,7 +132,7 @@ What these numbers tell us:
 - The follow error hides the effect of a light prop: with the 0.3 kg ball, the peak is the same at 6 m/s and at 12 m/s. The reaction needs a strength scale.
 - A heavy and fast prop turns the head too far. The reaction needs an angle limit for each bone.
 
-**In each hit run, the upper-body bodies were dynamic before the ball arrived.** The design starts a reaction from kinematic bodies at the moment of the contact and adds the impulse by a call. No script measures that start. The reaction stays a candidate until the gate in "Verification" passes.
+**In each hit run, the upper-body bodies were dynamic before the ball arrived.** The design starts a reaction from kinematic bodies at the moment of the contact and adds the impulse by a call. No script measures that start. The reaction stays a candidate until the gate in "Verification" passes. The gate passed on 2026-12-23 (see "Unknown").
 
 ### Facts about the Rapier JS package
 
@@ -294,7 +294,7 @@ Rules:
 
 ### Limits of the reaction in spec 1
 
-The gate runs of slice 5 on Catboy (2026-12-23, [evidence](../../evaluation/rigid-body-physics.md#slice-5-hit-reaction)) and the session tests gave the numbers of this list.
+The gate runs of slice 5 on Catboy (2026-12-23, [evidence](../../evaluation/rigid-body-physics.md#slice-5-hit-reaction)) and the session tests gave the numbers of this list. The gate passed on 2026-12-23 with these limits: the owner decided the look on the OBS clips of a launch at the head, and accepted the 5-minute run as stable with one stop of the minimized session ([issue #379](https://github.com/danirukun/opensekai/issues/379)). The look of a reaction during fast tracked shoulder motion was not in those clips.
 
 - The first contact is against a kinematic body, which does not move. A heavy prop bounces back more than it would from a body that gives way. A prop does not push a body that reacts either, because of the mass scale (C24).
 - A limit of the offset angle means that the shown pose and the body can differ during a strong hit.
