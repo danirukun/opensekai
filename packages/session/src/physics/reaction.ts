@@ -198,7 +198,7 @@ export interface HitInput {
     body: Place & { mass: number };
     /** Each body of the character, also the bodies that do not react. */
     bodies: readonly CharacterBody[];
-    /** The target of each body by bone, before the last step and after it. They are equal after a teleport and on the first frame. */
+    /** The target of each body by bone, at the start of the last step and at its end. They are equal after a teleport and on the first frame. */
     before: Readonly<Record<string, Place>>;
     targets: Readonly<Record<string, Place>>;
     stepSeconds: number;
@@ -225,18 +225,19 @@ export function hitReaction(state: ReactionState | null | undefined, input: HitI
     };
 }
 
-/** The bodies go back to their targets as kinematic bodies. `targets` are by body ID. */
-const release = (state: ReactionState, targets: (id: string) => Place | undefined): ReactionCommand[] => !state.dynamic ? [] : state.bodies.flatMap(({ id }): ReactionCommand[] => {
-    const target = targets(id);
+/** The bodies go back to their targets as kinematic bodies. */
+const release = (state: ReactionState, targetOf: (body: CharacterBody) => Place | undefined): ReactionCommand[] => !state.dynamic ? [] : state.bodies.flatMap((body): ReactionCommand[] => {
+    const target = targetOf(body), { id } = body;
     return [{ kind: 'setKind', id, bodyKind: 'kinematic', gravityScale: 1 }, ...(target ? [{ kind: 'place' as const, id, position: target.position, rotation: target.rotation }] : [])];
 });
 /**
- * R17: the commands that make a character calm at once. The stage then drops the state and gives the joint list to the engine.
- * After a world reset or a model change the bodies are new, and the stage only drops the state.
+ * R17: the commands that make a character calm at once. `targets` are the targets of the bodies by bone, as in `HitInput`. The stage
+ * then drops the state and gives the joint list to the engine. After a world reset or a model change the bodies are new, and the
+ * stage only drops the state.
  */
-export const endReaction = (state: ReactionState, targets: Readonly<Record<string, Place>>): ReactionCommand[] => release(state, id => targets[id]);
+export const endReaction = (state: ReactionState, targets: Readonly<Record<string, Place>>): ReactionCommand[] => release(state, body => targets[body.bone]);
 
-/** One reacting body in a step: its state from the engine, and its target at the start and at the end of the step. */
+/** One reacting body in a step: its state from the engine, and its target at the start and at the end of this step (not of the frame). */
 export interface StepBody { state: Place & Motion; target: Place; next: Place }
 export interface StepInput {
     /** By body ID. */
@@ -262,7 +263,7 @@ export function stepReaction(state: ReactionState, { bodies, reaction, stepSecon
     const rehit = stepsIn(REACTION_REHIT_SECONDS, stepSeconds);
     const hits = Object.fromEntries(Object.entries(state.hits).flatMap(([prop, steps]) => steps + 1 < rehit ? [[prop, steps + 1]] : []));
     const next = { ...state, weight, target, close, sinceHit: state.sinceHit + 1, hits } satisfies ReactionState;
-    if (weight === 0 && target === 0) return { state: { ...next, dynamic: false, parts: [] }, commands: release(state, id => bodies[id]?.target), joints: true };
+    if (weight === 0 && target === 0) return { state: { ...next, dynamic: false, parts: [] }, commands: release(state, body => bodies[body.id]?.target), joints: true };
     const commands: ReactionCommand[] = [];
     for (const { id, offset } of state.bodies) {
         const body = bodies[id];

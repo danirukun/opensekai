@@ -4,7 +4,7 @@ import type { PhysicsEngine } from '../src/physics/engine';
 import { planBodies, type BodySpec } from '../src/physics/plan';
 import { loadRapierEngine } from '../src/physics/rapier-engine';
 import {
-    REACTION_END_ANGLE, REACTION_END_DISTANCE, REACTION_END_TICKS, REACTION_FADE_SECONDS, REACTION_IMPULSE_STEPS, REACTION_MAX_SECONDS, REACTION_MAX_STEP, REACTION_SPEED_MAX,
+    REACTING_BONES, REACTION_END_ANGLE, REACTION_END_DISTANCE, REACTION_END_TICKS, REACTION_FADE_SECONDS, REACTION_IMPULSE_STEPS, REACTION_MAX_SECONDS, REACTION_MAX_STEP, REACTION_SPEED_MAX,
     angleBetween, angleOf, findHits, hitReaction, jointsOf, reactionOffsets, rotationOf, runCommands, showReaction, stepReaction,
     type CharacterBody, type Place, type ReactionHit, type ReactionState,
 } from '../src/physics/reaction';
@@ -74,6 +74,8 @@ function simulate({ hertz, ticks, hit, launches = [] }: Options) {
     const bodies: CharacterBody[] = character(specs).map(spec => ({ id: spec.id, bone: spec.bone!, offset: spec.offset }));
     const idOf = (name: string) => bodies.find(body => body.bone === name)!.id;
     const masses = Object.fromEntries(bodies.map(body => [body.bone, world.read(body.id)!.mass]));
+    // The distance from the origin of each body (its bone) to the centre of its shape.
+    const centres = Object.fromEntries(bodies.map(body => [body.bone, Math.hypot(...body.offset)]));
     const reacting = new Map(bodies.map(body => [body.id, 'hero']));
     let before = places(specs), state: ReactionState | null = null, shownBefore: ReactionState['shown'] = {}, rawBefore: Record<string, Quat> = {};
     const numbers = {
@@ -178,7 +180,7 @@ function simulate({ hertz, ticks, hit, launches = [] }: Options) {
     numbers.calmAtEnd = state === null;
     for (const spec of specs) { const read = world.read(spec.id)!; if (![...read.position, ...read.rotation, ...read.linear, ...read.angular].every(Number.isFinite)) numbers.finite = false; }
     world.free();
-    return { numbers, masses };
+    return { numbers, masses, centres };
 }
 
 // The contact impulse of the test hit is far above the maximum of R9, so the impulse on the body is its mass times REACTION_SPEED_MAX.
@@ -187,12 +189,19 @@ const LIMIT_TICKS = Math.round(REACTION_MAX_SECONDS / STEP), FADE_TICKS = Math.r
 const LAUNCHES: Launch[] = Array.from({ length: 10 }, (_, index) => ({ tick: 60 + 120 * index, position: [0, 1.61, 1.4], velocity: [0, 0.86, -8] }));
 
 it('has the masses of the plan for the Catboy sizes: a head of 6.9 kg on a neck of 0.28 kg (Rapier WASM boundary)', () => {
-    const { masses } = simulate({ hertz: 0, ticks: 1, hit: null });
+    const { masses, centres } = simulate({ hertz: 0, ticks: 1, hit: null });
     expect(Object.keys(masses).length).toBe(17);
     expect(masses.head).toBeCloseTo(6.92, 1);
     expect(masses.neck).toBeCloseTo(0.279, 2);
     expect(masses.leftHand).toBeCloseTo(0.133, 2);
     expect(masses.chest).toBeCloseTo(8.72, 1);
+    // The centre of mass of a reacting body is 4.7 cm (neck) to 13.6 cm (chest) from its origin, so the pose spring must use that centre (R11).
+    const reacting = REACTING_BONES.map(name => centres[name]!);
+    expect(reacting.length).toBe(10);
+    expect(Math.min(...reacting)).toBeCloseTo(centres.neck!, 9);
+    expect(centres.neck).toBeCloseTo(0.0469, 3);
+    expect(Math.max(...reacting)).toBeCloseTo(centres.chest!, 9);
+    expect(centres.chest).toBeCloseTo(0.1365, 3);
 });
 
 it('the dynamic bodies follow a target that moves at 0.5 Hz inside the end tolerances, with no impulse (Rapier WASM boundary)', () => {

@@ -479,9 +479,10 @@ describe('the states of a reaction', () => {
     });
     it('makes a character calm at once (R17): the bodies become kinematic at their targets', () => {
         const state = hit(null).state;
-        const targets = Object.fromEntries(state.bodies.map(body => [body.id, TARGETS[body.bone]!]));
-        expect(endReaction(state, targets)).toEqual(REACTING.flatMap(bone => [{ kind: 'setKind', id: `hero:${bone}`, bodyKind: 'kinematic', gravityScale: 1 }, { kind: 'place', id: `hero:${bone}`, ...TARGETS[bone]! }]));
-        expect(endReaction({ ...state, dynamic: false }, targets)).toEqual([]);
+        expect(endReaction(state, TARGETS)).toEqual(REACTING.flatMap(bone => [{ kind: 'setKind', id: `hero:${bone}`, bodyKind: 'kinematic', gravityScale: 1 }, { kind: 'place', id: `hero:${bone}`, ...TARGETS[bone]! }]));
+        expect(endReaction({ ...state, dynamic: false }, TARGETS)).toEqual([]);
+        // A body without a target only changes its kind.
+        expect(kinds(endReaction(state, { head: TARGETS.head! }))).toEqual([...REACTING.slice(0, 3).map(() => 'setKind'), 'setKind', 'place', ...REACTING.slice(4).map(() => 'setKind')]);
     });
     it('sets the weight target to 0 when the reaction setting is 0 (V3)', () => {
         const state = hit(null).state;
