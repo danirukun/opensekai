@@ -38,7 +38,7 @@ The owner approved the design on 2026-12-23. D1 to D12 are integrator decisions 
 | V7 | Only the velocity of the prop counts for the speed rule. A tracked limb that strikes a prop at rest starts no reaction (R6) | The relative speed of the prop and the body |
 | V8 | The plan keeps the kind `kinematic` for each character body. The stage changes the kind of a reacting body in the world (`setKind`) and keeps the list of reacting bodies itself (R7) | A plan that changes with the reaction, which makes each body again |
 | V9 | In a frame that drops ticks (slice 2 V11), a reaction continues: the pose spring moves the reacting bodies to the new targets, and the limit of R13 applies to the shown offsets | The character becomes calm at once |
-| V10 | The mass of a reacting body is the mass of the plan (density times volume). If the mass ratio of two joined bodies makes the chain unstable on Catboy, the builder sets the masses of the reacting bodies from a table and records it here | Masses from a table from the start |
+| V10 | The mass of a reacting body is the mass of the plan (density times volume). If the mass ratio of two joined bodies makes the chain unstable on Catboy, the builder sets the masses of the reacting bodies from a table and records it here. Result of 2026-12-23: the chain is stable with the masses of the plan, and there is no table ("Check with the plan bodies") | Masses from a table from the start |
 
 ## Constants
 
@@ -72,6 +72,29 @@ Start values. The spike and the checks on Catboy tune them. Each changed value g
 - **Changes from the first text of this contract:** D10 (order and 4 parts), D11 (0.5 s), D12 (one hit in 0.2 s, 8° in one tick), `REACTION_SPEED_MAX` in place of an impulse maximum, and `REACTION_GAIN` 2.
 - **Step time,** 2 characters that react: 0.073 ms mean in V8 and 0.118 ms in the JavaScriptCore shell. 2 calm characters: 0.022 ms and 0.036 ms. The cost in the WebView worker is unknown.
 - **Unknown:** why the change in one tick is larger on a character that moves (8.2° at 0.5 Hz; 11.1° and 21.7° in long runs). The look on an avatar. The humanoid of the spike has no shoulder bones.
+
+### Check with the plan bodies (2026-12-23)
+
+`packages/session/test/physics-reaction.integration.test.ts` runs the reaction module on the real engine, without the stage, with one step for each tick. The character has the 17 bodies of the plan for a rig with the sizes of Catboy (`docs/evaluation/rigid-body-physics/slice-3/bodies.json`, `catboy.finalRatios`, turned back into bone positions). The masses are those of the plan: a head of 6.92 kg on a neck of 0.28 kg, a chest of 8.72 kg, and hands of 0.13 kg. The rig has an upper chest and shoulders at estimated places, and they have no body. The contact impulse of a test hit is 1000 N·s, so the impulse on the body is the maximum of R9. The machine load was not recorded.
+
+| Case | Largest shown offset | Largest change in one tick | Each offset below 1° after | Largest joint gap | End of each reaction |
+| --- | --- | --- | --- | --- | --- |
+| Target at rest, hit on the head each 120 ticks, 18000 ticks | head 15.8°, neck 3.5° | 5.0° | 20 ticks | 2 mm | end rule |
+| Target at 0.5 Hz, same hits, 18000 ticks | head 17.5° | 5.2° | 21 ticks | 1 mm | end rule |
+| Target at 2 Hz, same hits, 18000 ticks | head 20.3° | 5.5° | 39 ticks | 1 mm | time limit |
+| Target at rest, hit on a hand, 2400 ticks | 20.6° on an arm bone | 6.3° | 21 ticks | below 1 mm | end rule |
+| Target at rest, hit on the chest, 2400 ticks | neck 18.9° | 6.7° | 20 ticks | 4 mm | end rule |
+| Target at rest, a ball of 1 kg at 8 m/s at the head, 10 launches | neck 21.1°, head 20.5° | 5.8° | 21 ticks | 1 mm | end rule |
+| Target at 0.5 Hz, same launches | neck 18.8°, head 16.0° | 5.4° | 20 ticks | 2 mm | end rule |
+
+- **Stable:** each run stays finite. The 3 runs of 18000 ticks have 150 hits each.
+- **V10:** a mass table is not necessary. With the masses of the plan the joints hold, and the bodies are back inside the end tolerances 20 ticks after a hit on a target at rest.
+- **Hits through the engine:** in the launch cases the hits come from `contacts()` and `findHits`, not from the test. Each of the 10 launches gives 1 hit, and the character is calm at the end.
+- **Change in one tick:** 6.7° at most, so the limit of 8° (R13) did not act in these runs. Each part of an impulse changes the velocity of the hit body by 0.5 m/s (`REACTION_SPEED_MAX / REACTION_IMPULSE_STEPS`).
+- **Proof of R13 on the engine:** in the ticks with the weight 1, `skeletonOf` of the pose that leaves gives each reacting bone the rotation of its body within 0.01°.
+- **Centre of mass (R11):** the pose spring must use the centre of mass of a body. The origin of a plan body is its bone, and the centre of its shape is 5 cm to 13 cm from there. With the spring at the origin of the body and no impulse, the bodies went up to 60° from a target that moves at 0.5 Hz, the offsets reached their maximum, and the end rule did not pass. With the spring at the centre of mass, the bodies stay within 0.40° and 2 mm of that target, the shown offsets are 0.54° at most, and the end rule passes each time. The spike did not show this, because the origin of each of its bodies is the centre of its shape.
+- **A target that accelerates:** the pose spring has no term for the acceleration of the target, so a body is behind its target by about the acceleration divided by `wn²`. That is the 0.40° and 2 mm at 0.5 Hz. At 2 Hz the bodies are up to 2.9 cm from the target, the end rule does not pass, and the time limit ends each reaction, as in the spike.
+- **Unknown:** the look on an avatar. The step time in the WebView worker. A character with a scale that is not 1. A frame with more than 1 step. The effect of the real places of the shoulders.
 
 ## R — Requirements
 
