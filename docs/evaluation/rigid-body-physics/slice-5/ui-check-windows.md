@@ -565,13 +565,15 @@ Raw output: [windows-pass-7-obs.txt](windows-pass-7-obs.txt) (each step, the log
 
 1. **OBS does not start with Direct3D 11 in this VM.** The log of the first start has `gs_texture_create_nv12 (D3D11): Failed to create 2D texture (8007000E)`, `device_stagesurface_create (D3D11): Failed to create staging surface (8007000E)`, and `Failed to initialize video`. The display adapter was "VMPal VirtIO GPU 3D" with the driver 100.6.101.58119. The 3 starts of 2026-10-08 had a different adapter name and a different error (the fifth pass).
 2. **OBS runs with its OpenGL renderer.** The log of OBS says that this renderer is not recommended on Windows. Each result below is from that renderer.
-3. **The source is transparent where the page draws nothing.** A picture of the source from `GetSourceScreenshot` (PNG, 1280 × 720, RGBA) has 790,958 pixels with alpha 0, 126,629 pixels with alpha 255, and 4,013 pixels between them. Each of the 4 corners is `0, 0, 0, 0`. The centre of the picture, on the hoodie, is `60, 59, 62, 255`.
+3. **The source is transparent where the page draws nothing.** A picture of the source from `GetSourceScreenshot` ([windows-pass-7-obs-alpha.png](windows-pass-7-obs-alpha.png): PNG, 1280 × 720, RGBA) has 790,958 pixels with alpha 0, 126,629 pixels with alpha 255, and 4,013 pixels between them. Each of the 4 corners is `0, 0, 0, 0`. The centre of the picture, on the hoodie, is `60, 59, 62, 255`.
 
    ![The source of OBS at rest: Catboy from the front on a transparent background](windows-pass-7-obs-rest.png)
 
 4. **A reaction shows in the pictures of OBS, with the editor window visible.** One series of 16.1 s had 155 pictures of the source (one each 74 ms to 212 ms) and 3 launches. `physicsProbe` showed the character in `reacting` in 3 spans of 0.64 s to 0.67 s. This pass made no minimize call before this series; the 2 reads of the window state next to the series were of a window handle that was not recorded, so they are not a sure read. The measure is the top row of the hair in the picture, which is row 74 at rest: the largest value that a picture caught after each launch was 78, 76, and 75. Each time, the pictures came back to the bytes of the picture at rest, 2.7 s to 3.9 s after the launch call (the prop must also come to rest).
 
    ![A picture of the source 0.9 s after a launch call: the prop is in front of the face, and the top row of the hair is at 78](windows-pass-7-obs-reaction-largest.png)
+
+   A picture of the second launch, 0.8 s after the call, has the prop below the face and the top row at 76: [windows-pass-7-obs-reaction-head-back.png](windows-pass-7-obs-reaction-head-back.png).
 
 5. **A reaction shows in the pictures of OBS with the editor window minimized.** Two more series ran after `ShowWindow` minimized the editor window, and this pass did not show the window again before the 2 series were done. `IsIconic` was true at the minimize call, 1.1 s before the second series. For the window with the title "OpenSekai" it was true 0.4 s before the third series and 0.7 s after it. The 2 reads that ran next to the second series were of a wrong window handle and say nothing. Each series had 3 launches, each launch gave one span of `reacting` in the probe (0.57 s to 0.68 s), and the largest top row that a picture caught was 76, 77, 77 and 77, 76, 77. 17 different pictures of a reaction have the same bytes in more than one of the 3 series, so the minimized window gave pictures of the visible window.
 
@@ -595,4 +597,4 @@ Raw output: [windows-pass-7-obs.txt](windows-pass-7-obs.txt) (each step, the log
 
 ### State of the VM after the seventh pass
 
-The app, OBS, and each helper process are stopped, and no process listens on port 4455. The configuration folder of OBS is equal to its state of before the pass. The VM is suspended again. The helper files of this pass (prefix `p7-`) stay in the `physics` folder of the VM Agent folder; the pictures of the 3 series were removed from it, and the 5 pictures of this section are the ones that were kept.
+The app, OBS, and each helper process are stopped, and no process listens on port 4455. The configuration folder of OBS is equal to its state of before the pass. The VM is suspended again. The helper files of this pass (prefix `p7-`) stay in the `physics` folder of the VM Agent folder; the pictures of the 3 series were removed from it, and the 5 pictures of this folder with the prefix `windows-pass-7-obs-` are the ones that were kept.
