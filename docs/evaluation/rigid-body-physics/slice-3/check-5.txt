@@ -1,0 +1,62 @@
+# Catboy at x = -0.8 and the VRM 1 sample avatar at x = 0.8, each with the idle animation of the application. Debug build.
+# run A: collide on for the 2 characters
+# scene_patch: 16 Dynamic props (8 spheres of radius 0.125 m, 8 boxes of 0.3 m) from 2.2 m to 6.7 m above the 2 characters, at 1798002281168
+[{"ok":true,"data":{"revision":24}}]
+poll 1 at 1798002282226 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1,"max":6},"resets":0,"skipped":[]}
+poll 2 at 1798002282550 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.975609756097561,"max":6},"resets":0,"skipped":[]}
+poll 3 at 1798002282893 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.9333333333333332,"max":2},"resets":0,"skipped":[]}
+poll 4 at 1798002283230 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.0833333333333333,"max":2},"resets":0,"skipped":[]}
+poll 5 at 1798002283560 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.1,"max":2},"resets":0,"skipped":[]}
+poll 6 at 1798002283912 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.05,"max":2},"resets":0,"skipped":[]}
+poll 7 at 1798002284243 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.0333333333333334,"max":2},"resets":0,"skipped":[]}
+poll 8 at 1798002284598 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.9833333333333332,"max":2},"resets":0,"skipped":[]}
+poll 9 at 1798002284925 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.0166666666666666,"max":2},"resets":0,"skipped":[]}
+poll 10 at 1798002285266 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.9166666666666666,"max":2},"resets":0,"skipped":[]}
+poll 11 at 1798002285609 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.9333333333333332,"max":2},"resets":0,"skipped":[]}
+poll 12 at 1798002285933 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.8666666666666667,"max":2},"resets":0,"skipped":[]}
+poll 13 at 1798002286292 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.85,"max":1},"resets":0,"skipped":[]}
+poll 14 at 1798002286615 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.8833333333333333,"max":2},"resets":0,"skipped":[]}
+# probe 13 s after the patch
+{"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.7833333333333333,"max":1},"resets":0,"skipped":[]}
+{"run":"check5-two-characters","characterBodies":[34],"props":[16],"stageMsMeanRange":[0.85,1.1],"stageMsMax":[1,6],"meanAtTheEnd":{"mean":0.7833333333333333,"max":1},"frames":988,"lowestPropCentre":0.1194}
+# run B: the same props, collide off for the 2 characters
+# scene_patch: 16 Dynamic props (8 spheres of radius 0.125 m, 8 boxes of 0.3 m) from 2.2 m to 6.7 m above the 2 characters, at 1798002309080
+[{"ok":true,"data":{"revision":28}}]
+poll 1 at 1798002310108 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.3,"max":1},"resets":0,"skipped":[]}
+poll 2 at 1798002310444 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.375,"max":1},"resets":0,"skipped":[]}
+poll 3 at 1798002310792 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.43333333333333335,"max":1},"resets":0,"skipped":[]}
+poll 4 at 1798002311118 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.5333333333333333,"max":1},"resets":0,"skipped":[]}
+poll 5 at 1798002311480 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.6,"max":1},"resets":0,"skipped":[]}
+poll 6 at 1798002311809 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.6666666666666666,"max":3},"resets":0,"skipped":[]}
+poll 7 at 1798002312152 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.6,"max":3},"resets":0,"skipped":[]}
+poll 8 at 1798002312486 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.55,"max":3},"resets":0,"skipped":[]}
+poll 9 at 1798002312808 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.45,"max":1},"resets":0,"skipped":[]}
+poll 10 at 1798002313161 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.5666666666666667,"max":1},"resets":0,"skipped":[]}
+poll 11 at 1798002313482 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.5666666666666667,"max":1},"resets":0,"skipped":[]}
+poll 12 at 1798002313830 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.5333333333333333,"max":1},"resets":0,"skipped":[]}
+poll 13 at 1798002314161 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.4666666666666667,"max":1},"resets":0,"skipped":[]}
+poll 14 at 1798002314498 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.4,"max":1},"resets":0,"skipped":[]}
+# probe 13 s after the patch
+{"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.4,"max":2},"resets":0,"skipped":[]}
+{"run":"check5-no-character","characterBodies":[0],"props":[16],"stageMsMeanRange":[0.3,0.667],"stageMsMax":[1,3],"meanAtTheEnd":{"mean":0.4,"max":2},"frames":988,"lowestPropCentre":0.1211}
+{"propsWithADifferentLastPlaceInTheTwoRuns":16,"of":16}
+# run C: collide on again
+# scene_patch: 16 Dynamic props (8 spheres of radius 0.125 m, 8 boxes of 0.3 m) from 2.2 m to 6.7 m above the 2 characters, at 1798002336933
+[{"ok":true,"data":{"revision":32}}]
+poll 1 at 1798002337960 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":3,"stageMs":{"mean":1.1111111111111112,"max":3},"resets":0,"skipped":[]}
+poll 2 at 1798002338317 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.9487179487179488,"max":3},"resets":0,"skipped":[]}
+poll 3 at 1798002338643 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.0169491525423728,"max":3},"resets":0,"skipped":[]}
+poll 4 at 1798002338994 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.9833333333333332,"max":2},"resets":0,"skipped":[]}
+poll 5 at 1798002339328 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.0333333333333334,"max":2},"resets":0,"skipped":[]}
+poll 6 at 1798002339664 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.0166666666666666,"max":2},"resets":0,"skipped":[]}
+poll 7 at 1798002340013 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.0666666666666669,"max":2},"resets":0,"skipped":[]}
+poll 8 at 1798002340342 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.05,"max":2},"resets":0,"skipped":[]}
+poll 9 at 1798002340702 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1,"max":2},"resets":0,"skipped":[]}
+poll 10 at 1798002341027 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.9333333333333332,"max":2},"resets":0,"skipped":[]}
+poll 11 at 1798002341377 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.85,"max":2},"resets":0,"skipped":[]}
+poll 12 at 1798002341715 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.8833333333333333,"max":2},"resets":0,"skipped":[]}
+poll 13 at 1798002342047 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.8666666666666667,"max":2},"resets":0,"skipped":[]}
+poll 14 at 1798002342402 {"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.9166666666666666,"max":2},"resets":0,"skipped":[]}
+# probe 13 s after the patch
+{"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.7666666666666667,"max":1},"resets":0,"skipped":[]}
+{"run":"check5-two-characters-again","characterBodies":[34],"props":[16],"stageMsMeanRange":[0.85,1.111],"stageMsMax":[2,3],"meanAtTheEnd":{"mean":0.7666666666666667,"max":1},"frames":989,"lowestPropCentre":0.1196}

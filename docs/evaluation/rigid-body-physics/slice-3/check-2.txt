@@ -1,0 +1,23 @@
+# Fixed plate, top at 1.12 [{"ok":true,"data":{"revision":7}}]
+# method A, collide on (the avatar has no physics group: the default). The ball (radius 0.1) rests on the Fixed plate at [0.4,1.22,0.22]
+{"ballAtRestBeforeThePose":[0.4,1.2197,0.22],"movedInTheLast30Frames":0.0}
+{"ballMoved":true,"firstMoveTicksAfterThePose":39,"ballSpeedInTheFirstSixFrames":0.374}
+{"ticksAfterFirstMove":0,"ball":[0.3968,1.2189,0.2236],"movedFromRest":0.0049,"speed":0.249}
+{"ticksAfterFirstMove":6,"ball":[0.3719,1.2193,0.2515],"movedFromRest":0.0422,"speed":0.445}
+{"ticksAfterFirstMove":12,"ball":[0.3357,1.2194,0.2888],"movedFromRest":0.0942,"speed":0.494}
+{"ticksAfterFirstMove":18,"ball":[0.3018,1.2194,0.3237],"movedFromRest":0.1428,"speed":0.481}
+{"ticksAfterFirstMove":24,"ball":[0.2672,1.2145,0.3578],"movedFromRest":0.1914,"speed":0.522}
+{"ticksAfterFirstMove":36,"ball":[0.1718,1.0716,0.4218],"movedFromRest":0.3387,"speed":1.703}
+{"ticksAfterFirstMove":48,"ball":[0.0725,0.5557,0.4845],"movedFromRest":0.7862,"speed":3.609}
+{"ticksAfterFirstMove":60,"ball":[-0.0258,0.0998,0.5449],"movedFromRest":1.2414,"speed":0.553}
+{"ticksAfterFirstMove":90,"ball":[-0.2475,0.0998,0.677],"movedFromRest":1.372,"speed":0.481}
+{"ballAtEnd":[-0.6968,0.0999,0.9448],"movedFromRest":1.7269}
+# probe
+{"engine": "ready", "error": null, "loadMs": 202, "props": 2, "characterBodies": 17, "reacting": [], "steps": 1, "stageMs": {"mean": 0.6166666666666667, "max": 1}, "resets": 0, "skipped": []}
+# control: the same pose with collide off
+{"ok":true,"data":{"revision":15}}
+{"ballAtRestBeforeThePose":[0.4,1.2197,0.22],"movedInTheLast30Frames":0.0}
+{"ballMoved":false,"ballAtEnd":[0.4,1.2197,0.22],"movedFromRest":0.0,"framesAfterThePose":208}
+# probe
+{"engine": "ready", "error": null, "loadMs": 202, "props": 2, "characterBodies": 0, "reacting": [], "steps": 0, "stageMs": {"mean": 0.11666666666666668, "max": 1}, "resets": 0, "skipped": []}
+{"ok":true,"data":{"revision":21}}

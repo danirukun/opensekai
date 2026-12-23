@@ -1,0 +1,16 @@
+# The pose preset `controller` (static) is on with a weight of 1. The ball falls from 2.3 m above the head.
+{"ok":true,"data":{"revision":97}}
+# physics on: the ball is Dynamic and touches the head
+{"run":"check6-physics-on","frames":128,"framesWithPoses":128,"distinctPoseValues":1,"sha256OfThePoses":["d16ef8a03938dae3"],"bonesInThePose":38,"characterTransform":{"p":[0,0,0],"q":[0,0,0,1]},"ballLowestCentre":1.8261,"ballLast":1.8261}
+probe {"engine": "ready", "error": null, "loadMs": 202, "props": 1, "characterBodies": 17, "reacting": [], "steps": 0, "stageMs": {"mean": 0.35, "max": 1}, "resets": 0, "skipped": []}
+# physics off: the ball has no physics group
+{"run":"check6-physics-off","frames":128,"framesWithPoses":128,"distinctPoseValues":1,"sha256OfThePoses":["d16ef8a03938dae3"],"bonesInThePose":38,"characterTransform":{"p":[0,0,0],"q":[0,0,0,1]},"ballLowestCentre":2.3,"ballLast":2.3}
+probe {"engine": "off", "error": null, "loadMs": 202, "props": 0, "characterBodies": 0, "reacting": [], "steps": 0, "stageMs": null, "resets": 0, "skipped": []}
+{"posesEqual":true,"posesWithPhysics":1,"posesWithoutPhysics":1}
+# The idle animation of the application (`builtin`) is on, and no pose preset. The pose changes with time, so the two runs have different poses; the check is that each frame has a pose and that the pose moves in both runs.
+{"ok":true,"data":{"revision":105}}
+{"run":"check6-idle-physics-on","frames":128,"framesWithPoses":128,"distinctPoseValues":128,"sha256OfThePoses":["ca9ceb8b0b95d576","22c05e55a325d426","282f3426d8a15ff6","(cut: 125 more)"],"bonesInThePose":0,"characterTransform":{"p":[0,0,0],"q":[0,0,0,1]},"ballLowestCentre":0.0996,"ballLast":0.3712}
+probe {"engine": "ready", "error": null, "loadMs": 202, "props": 1, "characterBodies": 17, "reacting": [], "steps": 1, "stageMs": {"mean": 0.6833333333333333, "max": 1}, "resets": 0, "skipped": []}
+{"run":"check6-idle-physics-off","frames":130,"framesWithPoses":130,"distinctPoseValues":130,"sha256OfThePoses":["8265114660d28b37","ee774c7782328c79","af675966f864ada6","(cut: 127 more)"],"bonesInThePose":0,"characterTransform":{"p":[0,0,0],"q":[0,0,0,1]},"ballLowestCentre":2.3,"ballLast":2.3}
+probe {"engine": "off", "error": null, "loadMs": 202, "props": 0, "characterBodies": 0, "reacting": [], "steps": 0, "stageMs": null, "resets": 0, "skipped": []}
+{"ok":true,"data":{"revision":112}}

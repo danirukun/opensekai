@@ -423,3 +423,206 @@ Failed to initialize video.  Your GPU may not be supported, or your graphics dri
 - The budget with 2 characters. Slice 3 adds the first character bodies.
 - A physical prop of a model with a skin on each mesh (the limit of slice 1 for the TV01 Stage).
 - Windows and the Linux cloud: not checked.
+
+## Slice 3: bodies of characters
+
+Date: 2026-12-23. Contract: [bodies of characters](../../spdd/prompt/2026-12-23-physics-3-character-bodies.md). Code commit: `97aee1e8` (the first code of the slice is `afa19771`). Each live check below ran with the code of `97aee1e8`; one number in a comment changed after the checks. The runs with the start values of the ratio table had only those 6 values different. The evidence commit adds this section, and the raw output and the pictures in [slice-3](rigid-body-physics/slice-3/).
+
+Platform: macOS 27.2.1 (Darwin 27.2.0), Apple M3 Pro, debug build from the Vite development server, shared Cargo target, Node v26.15.1. The app ran with the separate identity `com.oshi-connect.opensekai.physicsqa` and its own library. During all the live checks the lid of the Mac was closed.
+
+Renderers:
+
+- Numbers: the frame tap, which is a renderer client of `output_main`. It draws nothing.
+- Pictures: the output renderer page in headless Chrome 159.0.8154.113, backend `webgpu`, quality profile `production_v1`. This is the page that an OBS browser source loads. It is not OBS.
+- OBS: not run. The lid was closed, and OBS cannot start its renderer without a display (see [OBS did not run](#obs-did-not-run) of slice 2). This run did not start OBS.
+
+Assets, in the library of the separate identity only:
+
+- Catboy: `avatar_7b7c689e4e2ad3e6f6fe6cdb615ffad76d81ff788fcf61e7b9473fa73e024373` (VRM 0, 54 rig bones, top of the bounds at 1.7686 m, head bone at 1.491 m).
+- VRM 1 sample avatar ("VRM1_Constraint_Twist_Sample"): `avatar_12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2` (54 rig bones, top of the bounds at 1.6154 m). It is the second model of the tuning and the second character of check 5.
+- QA Ball: `scene_30ff50e18cab07f46ab9bd4ce22ba7445eb024264de1a3e66e810ea4a4f05dbd` (a sphere of radius 0.5 m; a scale of 0.2 gives a radius of 0.1 m).
+
+| Platform | Result |
+| --- | --- |
+| macOS | Checked: the items of the table below, with the limits that each row gives |
+| Linux cloud | Not checked |
+| Windows | Not checked. The cost on Windows is unknown |
+
+| # | Check of the contract (R14) | Result |
+| --- | --- | --- |
+| 1 | A Dynamic sphere that falls on the head, on a shoulder, and on a hand that is held out bounces off and does not enter | Passed, from the frame values. The pictures are from the output page, not from OBS |
+| 2 | An arm that moves through a ball at rest pushes it | Passed, from the frame values. The arm moved with a pose preset, because Catboy had no tracking |
+| 3 | A patch that moves the character 2 m does not throw a prop next to it. A gizmo drag: what the props do | The patch: passed. The gizmo drag: not run, because no pointer control was available with the lid closed. Related result: a series of patches of 0.05 m |
+| 4 | With `collide` off, and with the character hidden, the ball passes through | Passed, from the frame values |
+| 5 | The probe: `characterBodies`, and `stageMs` with 2 characters and 16 props | Measured: 17 for Catboy, 34 for 2 characters. See [check 5](#check-5-the-cost-with-2-characters-and-16-props) |
+| 6 | The pose in the frame is equal to the pose without physics | Passed for a static pose: 128 frames of each run have one equal pose value |
+| OBS | The look of each check in OBS | Not run: OBS, lid closed |
+
+### Tests
+
+```
+pnpm test:unit
+ Test Files  362 passed (362)
+      Tests  3643 passed | 1 skipped (3644)
+pnpm check
+apps/desktop check: COMPLETED 6057 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+pnpm test:integration
+ Test Files  56 passed | 4 skipped (60)
+      Tests  159 passed | 9 skipped (168)
+```
+
+`cargo test` did not run: the slice changes no Rust file. The physics tests of this slice: `physics-plan.test.ts` (37), `physics-stage.test.ts` (31, with a stub engine), `physics-characters.integration.test.ts` (6, with the Rapier WASM in Node: a ball bounces off a head, an arm pushes a ball, a teleport does not, and the poses of equal ticks are equal with and without bodies), `physics-session.integration.test.ts` (4). `physics-frame.test.ts` and `physics-patch.test.ts` are green without a change.
+
+### Method
+
+All scene changes went through the MCP server of the app (`scene_patch`). The scene was `scene_smoke` with `catboy` at the origin in its rest pose (a T-pose, no tracking, no idle animation unless a check says so) and `qa_ball`, a Dynamic sphere.
+
+- Frame values: [frame-tap.mjs](rigid-body-physics/frame-tap.mjs) records the transform of some entities in each frame. With its new fifth argument `poses` it also records `avatarPoses` of each frame.
+- Pictures: a version of [output-page.mjs](rigid-body-physics/output-page.mjs) that stays open and takes one picture, or a series of pictures about 50 ms apart, on a command. That version is not in the repository. The sheets show the pictures on gray. [pictures.txt](rigid-body-physics/slice-3/pictures.txt) has the camera place of each picture and the time of each picture of a series.
+- The frame tap and the output page did not run at the same time.
+- A Dynamic prop goes to a new place only when its input transform changes (slice 2 R13). Each drop below is a transform patch to a new place.
+- Body places: [bodies.json](rigid-body-physics/slice-3/bodies.json) has the rest bodies of the 2 avatars from `restBodies`, with the start values and with the final values of the ratio table.
+- A source edit reloads the app and makes the scene empty again. The engine load time `loadMs` of the launches and reloads of this section was 129, 147, and 201 to 203.
+
+### Tuning of the ratio table
+
+Raw output: [contact-before.txt](rigid-body-physics/slice-3/contact-before.txt), [contact-after.txt](rigid-body-physics/slice-3/contact-after.txt).
+
+A ball with a bounce of 0 fell 3 cm onto the middle of a body and came to rest, in 14 cases. For the cases on the front and on the side of the body, a transform patch put the character on its back or on its side, 0.4 m above the floor (a character body does not collide with the floor). In each case, with the start values and with the final values, the bottom of the ball at rest was within 0.2 mm of the surface that the body list gives. Thus the bodies are where the plan puts them, and the pictures show the body surface against the mesh.
+
+The sheets have, for each case, 2 pictures with the start values and 2 pictures with the final values, from 2 directions at right angles:
+
+![Ball at rest on the head, the upper arm, the lower arm, and the hand](rigid-body-physics/slice-3/contact-upright.jpg)
+
+![Ball at rest on the face, the chest, the spine, the hips, the upper leg, the lower leg, and the foot of the character on its back](rigid-body-physics/slice-3/contact-back.jpg)
+
+![Ball at rest on the side of the chest, the hips, and the upper leg of the character on its side](rigid-body-physics/slice-3/contact-side.jpg)
+
+A second set of pictures has a sphere at the place of each body sphere and a row of spheres along each capsule, so a body that is outside the mesh shows: Catboy with the [start values](rigid-body-physics/slice-3/markers-catboy-start.jpg) and the [final values](rigid-body-physics/slice-3/markers-catboy-final.jpg), and the sample avatar with the [start values](rigid-body-physics/slice-3/markers-sample-start.jpg) and the [final values](rigid-body-physics/slice-3/markers-sample-final.jpg).
+
+A distance below is an estimate from the pictures against the ball of known radius. A positive distance means that the ball is in the mesh.
+
+| Value | Start | Final | Start, on Catboy | Final, on Catboy |
+| --- | --- | --- | --- | --- |
+| `headScale` | 1 | 0.85 | Ball 5.7 cm above the hair (on the top of a hair strand), 1.7 cm to 3 cm in front of the face. Head radius 13.9 cm | 1.9 cm above the hair, level with the ear tips; at the face. Radius 11.8 cm |
+| `handRadius` | 0.2 | 0.13 | Ball 3.9 cm above the hand. Radius 4.9 cm | 2.3 cm above the hand. Radius 3.2 cm |
+| `handOffset` | 0.2 | 0.27 | Sphere at the wrist | Sphere at the middle of the palm |
+| `upperArmRadius` | 0.16 | 0.19 | +2.1 cm to +2.6 cm in the sleeve. Radius 3.5 cm | +1.5 cm to +2.4 cm. Radius 4.1 cm |
+| `hipsRadius` | 0.6 | 0.66 | +2.3 cm at the front, +2 cm at the side. Radius 10.2 cm | +1.3 cm and +1 cm. Radius 11.2 cm. The spine radius changed from 10.3 cm to 10.8 cm, and its end spheres are less than 0.5 cm outside the cloth at the sides of the waist |
+| `lowerLegRadius` | 0.12 | 0.11 | Body 1 cm outside the front of the shin; ball at 0 cm to 0.5 cm above it. Radius 5.0 cm | +0.3 cm. Radius 4.6 cm |
+
+- Not changed, and the pictures showed them: `hipsHalf`, `chestRadius` (+0.5 cm to +1 cm at the front of the chest; the spine was +2.5 cm to +3 cm at a pocket), `lowerArmRadius` (+1.8 cm to +2.8 cm in the sleeve of Catboy, but the body is outside the bare forearm of the sample avatar), `upperLegRadius` (+0.5 cm to +1.2 cm on Catboy, but the bare leg of the sample avatar near the knee is thinner), `footRadius` (about 0).
+- Not changed, because the pictures could not show them: `neckRadius` (a ball does not reach the neck), `chestHalf` (the cloth between the sleeve and the body hides the ball at the side of the chest), `footLength` (the 2 models have a toes bone).
+- The sample avatar: with the start values the head sphere was at the surface of the hair. With the final values its top is 3.4 cm below the top of the hair, the hand sphere is a small distance outside the hand, and the bodies of the lower arms and the lower legs are outside the bare skin. The torso is under a loose shirt.
+- The reason of each change is in the contract ("Tuning on Catboy").
+
+### Check 1: a ball falls on the head, a shoulder, and a hand
+
+Raw output: [check-1.txt](rigid-body-physics/slice-3/check-1.txt). The ball (radius 0.1 m, bounce 0.5) fell from 2.3 m.
+
+| Place | Top of the body | Lowest bottom of the ball | Next peak of the centre | Then |
+| --- | --- | --- | --- | --- |
+| Head | 1.7269 | 1.7497 in the frames of the first contact; 1.7261 at rest | 1.9342 | It bounced again and rested on the head |
+| Shoulder (upper arm, x = 0.24) | 1.3920 | 1.3920 | 1.6831 | It bounced again and fell off behind the arm |
+| Hand (x = 0.676) | 1.3824 | 1.3823 | 1.6744 | It bounced again and fell to the floor |
+
+- The ball did not go into a body: the lowest bottom was 0.8 mm below the top of the head body, at rest, and 0.1 mm below the top of the hand body.
+- The peak after the first contact is 0.11 m above the contact place on the head, for a fall of 0.47 m, and 0.19 m on the shoulder and on the hand, for a fall of 0.81 m to 0.82 m. This is a bounce of 0.48 to 0.49. The ball has a bounce of 0.5, and the body has 0.
+- The rest pose of Catboy is a T-pose, so the hand was held out with no pose change.
+
+![The ball falls on the head: 4 pictures from the front and 4 from the side](rigid-body-physics/slice-3/check-1-head.png)
+
+![The ball falls on the shoulder](rigid-body-physics/slice-3/check-1-shoulder.png)
+
+![The ball falls on the hand](rigid-body-physics/slice-3/check-1-hand.png)
+
+In the side pictures of the shoulder and of the hand, the camera looks along the arm, so the ball is in front of the head.
+
+### Check 2: an arm that moves pushes a ball at rest
+
+Raw output: [check-2.txt](rigid-body-physics/slice-3/check-2.txt).
+
+Method: Catboy had no tracking. The pose preset `controller` of the Animation section (the 2 hands in front of the chest) blended in over 2 s from the T-pose (`setAvatarAnimation`, `overlayTransitionSeconds` 2). The ball (bounce 0) was at rest at `[0.4, 1.22, 0.22]` on a Fixed plate with its top at 1.12 m, in the path of the left arm. A character body does not collide with a Fixed prop, so the arm goes through the plate.
+
+- The ball did not move in the 30 frames before the pose patch. It first moved 39 ticks after the patch. It then moved along the plate at 0.25 m/s to 0.52 m/s for 24 ticks (0.19 m), fell off the plate, and was on the floor 1.73 m from its start place at the end of the record.
+- Control: with `collide` off, the same pose moved the ball 0.0 m in 208 frames, and `characterBodies` was 0.
+- An earlier run of the same check, before the final run: first move after 41 ticks, 0.30 m/s to 0.36 m/s, 0.15 m in 24 ticks.
+- A second method, transform patches that turned the character 1.5 degrees at a time, also moved the ball. Its control run was not valid, so it is not in this evidence.
+
+![Eight pictures: the T-pose, the left arm comes forward, touches the ball, pushes it along the plate, and the ball falls off](rigid-body-physics/slice-3/check-2-pose.png)
+
+### Check 3: a move of 2 m, and a series of small moves
+
+Raw output: [check-3.txt](rigid-body-physics/slice-3/check-3.txt).
+
+`qa_ball` was at rest on the floor at x = 1, in the path of the legs. `qa_ball2` was at rest on a Fixed plate at x = 1 with its centre at 1.22 m, in the path of an arm. One patch moved the character from x = 0 to x = 2.
+
+- In the 243 frames after the patch, each ball moved 0.0 m. `characterBodies` stayed 17. The teleport rule put the bodies at the new place with no sweep.
+- The gizmo drag: not run. Related result: the way back in 40 patches of 0.05 m, about one in each second. This distance is below the teleport limit of 0.1 m, so each patch moved the bodies 0.05 m in the steps of one frame (3 m/s). `qa_ball2` was hit when the character came to x = 1.65, and at the end it was 2.9 m from its start place. `qa_ball` was hit at x = 1.15, and at the end it was 4.1 m away. In an earlier run the distances were 5.5 m and 7.8 m.
+- Thus a slow series of patches is a series of hits, as for a Fixed prop in slice 2. What a drag in the editor does is unknown.
+
+![Before the move, after the move of 2 m, and after the way back in small patches](rigid-body-physics/slice-3/check-3.png)
+
+### Check 4: `collide` off, and a hidden character
+
+Raw output: [check-4.txt](rigid-body-physics/slice-3/check-4.txt). The ball (bounce 0.5) fell from 2.3 m above the head.
+
+| State of the character | Lowest centre of the ball | `characterBodies` |
+| --- | --- | --- |
+| Visible, no `physics` group | 1.8261 (on the head) | 17 |
+| `collide` off | 0.0999 (on the floor) | 0 |
+| `collide` on, with the group | 1.8261 | 17 |
+| Hidden | 0.0999 | 0 |
+| Visible again | 1.8261 | 17 |
+
+Related result ([rest-on-body.txt](rigid-body-physics/slice-3/rest-on-body.txt)): a ball that was at rest on the head for 5 s fell to the floor when `collide` went off, when the character was hidden, and when one patch moved the character 2 m.
+
+![The ball falls through the head with collide off (first row) and with the character hidden (second row)](rigid-body-physics/slice-3/check-4.png)
+
+### Check 5: the cost with 2 characters and 16 props
+
+Raw output: [check-5.txt](rigid-body-physics/slice-3/check-5.txt), [check-5-first-after-reload.txt](rigid-body-physics/slice-3/check-5-first-after-reload.txt), [check-5-full-rig.txt](rigid-body-physics/slice-3/check-5-full-rig.txt).
+
+- `characterBodies` was 17 for Catboy and 34 with the sample avatar. `skipped` was empty.
+- Scene: Catboy at x = −0.8 and the sample avatar at x = 0.8, each with the idle animation of the application, and 16 Dynamic props (8 spheres of radius 0.125 m with bounce 0.8, 8 boxes of 0.3 m) from 2.2 m to 6.7 m above them. The frame tap was the renderer client.
+- Each cell has the range of `stageMs.mean` in 14 probe calls in the 5 s after the patch, the range of `stageMs.max`, and the mean 13 s after the patch.
+
+| Run | 34 character bodies | No character body (`collide` off) | 34 bodies again |
+| --- | --- | --- | --- |
+| Code of the commit | 0.85 to 1.10; max 1 to 6; 0.78 | 0.30 to 0.67; max 1 to 3; 0.40 | 0.85 to 1.11; max 2 to 3; 0.77 |
+| Code of the commit, first run after a reload of the app | 1.02 to 1.86; max 2 to 11; 0.77 | 0.50 to 0.77; max 1 to 2; 0.37 | 0.85 to 1.05; max 2 to 3; 0.85 |
+| Before the smaller rig of R7 (`skeletonOf` with the 54 bones) | 1.22 to 1.53; max 2 to 7; 1.17 | 0.40 to 0.70; max 1 to 5; 0.48 | 0.96 to 1.23; max 2 to 4; 0.93 |
+
+- The budget of the design is a proposal: a mean of 1 ms for 16 physical props and 2 calm characters. In this debug build the mean with the 2 characters is at that value while the props move (0.85 ms to 1.11 ms) and below it when most props are at rest (0.77 ms to 0.78 ms). The 34 bodies and the 2 skeletons add about 0.4 ms to 0.55 ms. The time in a release build is unknown.
+- 16 of the 16 props had a different last place with and without the character bodies.
+- With the output page as the renderer client (the picture run): mean 0.80 ms and max 5 ms after the drop, and mean 0.77 ms and max 1 ms 11 s later.
+- The clock of the WebKit worker has steps of 1 ms, as in slice 2.
+- In Node, which is not the app: `skeletonOf` takes 0.037 ms for one character with the 54 bones and 0.014 ms with a rig of 22 bones (the plan keeps 20), and the stage with 34 character bodies takes 0.14 ms to 0.16 ms for a frame, against 0.03 ms to 0.07 ms without them.
+
+![Eight pictures: the 16 props fall on the 2 characters](rigid-body-physics/slice-3/check-5.png)
+
+### Check 6: the pose is the same with and without physics
+
+Raw output: [check-6.txt](rigid-body-physics/slice-3/check-6.txt).
+
+No MCP tool gives the pose of a frame, so the frame tap read `avatarPoses` of each frame. The contract has this change.
+
+- Static pose (the preset `controller` with a weight of 1). Run 1: the ball is Dynamic, falls on the head, and rests there; 17 character bodies. Run 2: the ball has no `physics` group; the engine state is `off`. Each run has 128 frames, each frame has the pose, and each run has one pose value of 38 bones. The 2 values are equal (the sha256 of the pose starts with `d16ef8a03938dae3`). The transform of the character in the frame is the same.
+- Idle animation: the pose changes with time, so 2 runs of the app cannot have equal poses. Each frame of each run had a pose, and each pose was different from the others. The integration test `physics-characters.integration.test.ts` compares the poses of equal ticks with and without bodies, and they are equal.
+
+### Observed limits
+
+- **A prop at rest reacts one move late to a body that jumps into it.** [rest-on-body.txt](rigid-body-physics/slice-3/rest-on-body.txt): the ball was at rest on the floor at x = 1. A patch moved the character from x = 1.25 to x = 1.2, which puts a foot body about 4 cm into the ball. The ball did not move in 274 frames. A patch of 1 mm then moved the ball 0.11 m. This is also why each ball of check 3 was hit one patch after the first contact. A body that a pose moves in each frame does not show this: in check 2 the ball was at rest and the arm pushed it. V12 of the slice 2 contract is the rule for this fault, and its code comes with slice 4.
+- **A slow series of patches is a series of hits** (check 3).
+- **Simple shapes.** A ball stops as much as 2.4 cm in loose clothes and 2.3 cm above a flat hand. Hair, ears, a hood, and a skirt have no body. On a model with thin bare limbs the bodies of the lower arms and the lower legs are outside the skin.
+- **A ball stays on a round body.** A ball that falls exactly on the middle of the head, or of an arm, can come to rest there (checks 1 and 4).
+- **No contact with a Fixed prop or the floor.** An arm goes through a table (check 2). This is decision D3.
+
+### Not verified
+
+- OBS output: each picture of this section is from the output page in headless Chrome.
+- A gizmo drag of the character, and the Inspector section of slice 4.
+- A character with live tracking. The pose changes of this section are a pose preset and the idle animation.
+- A character that is scaled, a model without a chest or a neck, and a pose with `raw` bones, in the running app. The tests cover them.
+- The stage time in a release bundle.
+- Windows and the Linux cloud: not checked.
