@@ -264,7 +264,7 @@ it('a hand that strikes a prop at rest pushes it and starts no reaction (session
     expect(session.probePhysics()).toMatchObject({ engine: 'ready', props: 2, reacting: [], resets: 0 });
 });
 
-it('a prop of 1000 kg at 30 m/s gives a reaction that stays finite, with no reset and a velocity change of the hit body within the maximum (session API and Rapier WASM boundary, R9, R18, R28)', async () => {
+it('a prop of 1000 kg at 30 m/s gives a reaction that stays finite, with no reset and an impulse of the reaction within the maximum (session API and Rapier WASM boundary, R9, R18, R28)', async () => {
     const { next, aim, launch, spy, reacting, session } = await start(sceneOf({ props: [ball({ mass: 1000 })] }));
     for (let i = 0; i < 30; i++) next();
     aim('head', 30);

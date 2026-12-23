@@ -6,7 +6,7 @@ Revised on 2026-12-23 against the plan, the stage, and the engine interface that
 
 Revised again on 2026-12-23 with the reaction module, the engine members, the check with the plan bodies, and the Reaction field (operations 3, 4, and 7): V10, R5 to R7, R11, R13 to R15, R17, R20, the Entities, the Structure, and the Operations changed, and "Spike result" got the part "Check with the plan bodies". The reason for the change of R11 is in that part.
 
-Revised again on 2026-12-23 with the stage step (operations 5 and 6): R6, R7, R13, R15, R17, R18, the Entities, the Structure, and the Operations changed. The result is in "Check through the stage".
+Revised again on 2026-12-23 with the stage step (operations 5 and 6): R6, R7, R13, R15, R17, R18, R27, R28, the Entities, the Structure, and the Operations changed. The result is in "Check through the stage".
 
 The owner approved the design on 2026-12-23. D1 to D12 are integrator decisions of the analysis. V1 to V10 are reversible choices of this contract.
 
@@ -121,7 +121,7 @@ Start values. The spike and the checks on Catboy tune them. Each changed value g
 - **A prop pushes a dynamic body (R27, R28).** A reacting body is dynamic, so a prop that touches it during a reaction also pushes it in the engine. R9 limits only the impulse that the reaction gives. A second ball of 1 kg takes the neck to its limit of 30°, and the limit of one tick acts for 3 ticks. A ball of 1000 kg takes the head to its limit of 45°. No change in one tick is above `REACTION_MAX_STEP`, each run is finite, and each reaction ends. The check with the plan bodies did not show this, because each of its hits came to a calm character. The tuning on Catboy must look at this first.
 - **A heavy prop at rest:** the box of 1000 kg does not come to a full rest in the engine. It rocks on the hand and the end of the lower arm, tilted by about 4°, and its centre moves 8 cm at most, at 0.11 m/s at most. Its contact impulse is far above `REACTION_IMPULSE_MIN` in each step, so only the speed rule of R6 prevents a hit.
 - **Shoulders:** the joint of an upper arm keeps the anchor of the hit (V4) while the shoulder moves the target of the arm. The offsets of the arm bones are then larger (34.9° against 21.1°), the end rule does not pass, and the time limit ends the reaction. The shoulders of this rig are at estimated places.
-- **Stage time in Node:** `advance` of the stage with 2 characters (sizes of Catboy, 34 bodies) and 16 props (2 balls for the launches and 14 boxes at rest), in Node 26.15.1 on an Apple M3 Pro with a load average near 4, in 4 runs. With 2 calm characters that can react: 0.125 ms to 0.135 ms mean, 0.36 ms to 0.40 ms maximum (600 frames). With 2 characters in a reaction: 0.205 ms to 0.214 ms mean, 2.5 ms to 3.0 ms maximum (4753 frames). The cause of the maximum is unknown. This time includes the plan input, the reads of the prop velocities, the contacts, and the output; the step time of the spike (0.073 ms and 0.022 ms in V8) had only the engine step, without props. This is not the time in the WebView worker, which is unknown.
+- **Stage time in Node:** `advance` of the stage with 2 characters (sizes of Catboy, 34 bodies) and 16 props (2 balls for the launches and 14 boxes at rest), in Node 26.15.1 on an Apple M3 Pro with a load average near 4, in 4 runs. With 2 calm characters that can react: 0.125 ms to 0.135 ms mean, 0.36 ms to 0.40 ms maximum (600 frames). With 2 characters in a reaction: 0.205 ms to 0.214 ms mean, 2.5 ms to 3.0 ms maximum (4753 frames). The cause of the maximum is unknown. This time includes the body plan, the reads of the prop velocities, the contacts, and the output. The step time of the spike (0.073 ms and 0.022 ms in V8) was for one tick of the spike script with 2 characters and 2 balls, so the two times are not for the same work. The maximum with 2 characters in a reaction is above the budget proposal of 2 ms (gate item 4), and the mean is below it. This is not the time in the WebView worker, which is unknown.
 - **Now measured:** a scale that is not 1, a frame with more than 1 step, and shoulders that move. **Unknown:** the look on an avatar, the stage time in the WebView worker, the real places of the shoulders of an avatar, and Windows.
 
 ## R — Requirements
@@ -217,9 +217,9 @@ R26. The design gets the gate result in its "Unknown" and "Limits" sections. The
 
 ### Other checks
 
-R27. A second launch during a reaction adds to the reaction with no jump (R10, R15).
+R27. A second launch during a reaction adds to the reaction with no jump: no shown offset changes by more than `REACTION_MAX_STEP` in one tick (R10, R13, R15).
 
-R28. A prop that rests on a body starts no reaction, for each mass up to 1000 kg. A prop that a tracked limb strikes starts no reaction; the limb pushes the prop as in slice 3 (V7). A prop of 1000 kg at 30 m/s gives a reaction that stays finite, and the velocity change of the hit body is `REACTION_SPEED_MAX × reaction` at most (R9).
+R28. A prop that rests on a body starts no reaction, for each mass up to 1000 kg. A prop that a tracked limb strikes starts no reaction; the limb pushes the prop as in slice 3 (V7). A prop of 1000 kg at 30 m/s gives a reaction that stays finite, and the velocity change that the impulse of the reaction gives to the hit body is `REACTION_SPEED_MAX × reaction` at most (R9). This is not a limit for the full velocity change of the body: a prop that touches a reacting body also pushes it in the engine, because the body is dynamic. The limits of R13 apply to the offsets that show.
 
 R29. The VMC output and the guest pose have the reaction: an integration test through the session API reads `guestPoseOf` and `vmcSendPose` for a frame of a reaction.
 
