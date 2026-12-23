@@ -18,6 +18,31 @@ A prop is a 3D model in the scene, for example a chair or a desk. A scene can ha
 1. Click **Add asset** and select **Prop**.
 2. In **Source**, select a model or click **Import file…**.
 
+### Physics
+
+The **Physics** section of a prop makes the prop a solid object. **Body** has three values:
+
+- **Off**: the prop has no physics. This is the default.
+- **Dynamic**: gravity moves the prop. The prop falls to the floor, and it collides with the other physical props and with characters.
+- **Fixed**: the prop stays at its place, and Dynamic props collide with it. Use it for a table or a shelf.
+
+When **Body** is **Dynamic** or **Fixed**, the section shows more settings:
+
+- **Shape**: **Box**, **Sphere**, or **Capsule**. The shape has the size of the model. It does not follow the surface of the model.
+- **Mass (kg)**: only for a Dynamic prop.
+- **Bounce**: from 0 to 1. With 0, the prop does not bounce. A larger value gives a higher bounce.
+- **Friction**: from 0 to 2. With 0, the prop slides. A larger value holds it on a slope.
+
+These rules apply:
+
+- A scene can have 16 physical props. If you set **Body** on one more prop, the message "Too many physical props" shows.
+- The floor is at height 0.
+- The **Position** and **Rotation** fields of a Dynamic prop show its saved place, not the place where it is now. When you change the saved place or a physics setting, the prop goes to its saved place and falls again. **Body** **Off** also puts the prop at its saved place.
+- A Fixed prop that moves a small distance at a time pushes Dynamic props. A Fixed prop that jumps (more than 0.1 m or 30° at one time) does not push: it is at its new place immediately, and a Dynamic prop in that place moves out of it.
+- A Dynamic prop collides with a character that has **Collide** on. See [Characters](characters.md#physics).
+
+To throw a prop at a character, use the **Launch Prop** node. See [Blueprints](blueprints.md#launch-prop).
+
 ## Lights
 
 Click **Add asset** and select **Directional Light**, **Point Light**, **Spot Light**, or **Ambient Light**. A new scene has one directional light.

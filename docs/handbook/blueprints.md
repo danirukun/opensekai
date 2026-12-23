@@ -27,6 +27,24 @@ The text next to the panel title shows a problem in the graph, if there is one. 
 
 Click **Run** to run a graph that starts with a manual event. Click **Debug output** to see the log of the Blueprints.
 
+## Launch Prop
+
+The **Launch Prop** node throws a prop at a character. The node is in the **Scene** group of the node list when the scene has a character and a prop with the Body **Dynamic** (see [Stage](stage.md#physics)). Its settings are:
+
+- **Prop**: the prop to throw. The list shows the Dynamic props.
+- **Character**: the target.
+- **Bone**: **Head**, **Chest**, or **Hips**.
+- **Speed (m/s)**: from 1 to 30. The default is 8.
+
+When the node runs, the prop starts at its saved place and goes in an arc to that part of the character. If the speed is too low for the distance, the prop goes straight in the direction of the target and falls before it gets there.
+
+These limits apply:
+
+- The node aims at the place of the body part at the moment of the launch. If the character moves after the launch, the prop can miss.
+- The target is a simple shape of the character. A prop passes through hair and skirts (see [Characters](characters.md#physics)).
+- The node fails if the prop or the character is not in the scene, if the Body of the prop is not **Dynamic**, or if the character has no shapes (for example, **Collide** is off or the character is hidden). The text next to the panel title shows the reason, for example "Prop is not Dynamic". The other actions of that run do not apply.
+- "Physics is not ready" shows when the node runs immediately after the first physical prop of the scene gets its Body. Run the graph again.
+
 ## Import from a link
 
 A web page can have an `opensekai://` link to a Blueprint file. When you open the link, OpenSekai shows the name, the number of nodes, and the host of the file. Click **Import** to add the Blueprint. OpenSekai adds it disabled.

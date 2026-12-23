@@ -46,3 +46,15 @@ The **Tracking** section connects the character to tracking sources:
 - **Set up tracking**: opens the tracking guide.
 
 See [Motion capture](motion-capture.md) for the tracking sources and the guide.
+
+## Physics
+
+The **Physics** section has one setting, **Collide**. It is on by default. When it is on, the Dynamic props of the scene collide with the character: a ball bounces off the head, and an arm that moves pushes a ball. Clear the check box to let props pass through the character. See [Stage](stage.md#physics) for the physics settings of a prop.
+
+These limits apply:
+
+- The character has simple shapes for the head, the neck, the body, the arms, the hands, the legs, and the feet. A prop passes through hair, ears, and skirts.
+- The character does not react to a hit.
+- A character collides only with Dynamic props. It does not collide with a Fixed prop or with the floor.
+- A hidden character does not collide.
+- A character that jumps to a new place (more than 0.1 m at one time) does not throw the props at that place.
