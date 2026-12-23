@@ -97,6 +97,11 @@ R4. Before the plan of this slice is written, the integrator writes into this co
 
 R5. `rapier-engine.ts` implements the 4 members that slice 2 declared in `engine.ts`: `setKind(id, kind, gravityScale)` changes the kind of a body between kinematic and dynamic and keeps its mass and its collision class; `setJoints(joints)` makes the spherical joints of the world equal to a list, each with an anchor in the frame of each body, and the two bodies of a joint do not collide; `applyImpulse(id, impulse, point)` applies an impulse to a body at a world point; `contacts()` gives the contacts of the last step between a Dynamic prop body and a character body. A `Contact` has `propId`, `bodyId`, a world `point`, a unit `normal` from the centre of the character body toward the prop (turned with geometry, as the spike found), and the summed `impulse` of the pair. The interface stays plain data. A body whose kind changed stays in the wake rule of slice 2 (V12).
 
+Rules of the 4 members, from the engine tests of operation 4:
+- `setKind` wakes a body that becomes dynamic. In the engine, a new gravity scale alone does not start the sleep time of a body at rest again, and such a body slept in the next step. A body that becomes kinematic stays at its place until it gets a target. The engine reads the mass of a body also while the body is kinematic, so R9 can use it at the hit.
+- `setJoints` keeps a joint that is in the old list and in the new list. The engine removes the joints of a body with the body; the same list then makes such a joint again. A joint of an unknown body is ignored.
+- `contacts()` lists a pair only when it has an impulse, or when its surfaces are 2 mm or less apart. The engine also has pairs for a prop that is still on its way (the contact prediction of slice 2 R16), and they are not contacts. The point and the normal are those of the contact manifold with the largest impulse. The engine turns the normal so that the centre of the prop is on the prop side of the contact point.
+
 ### Trigger and start
 
 R6. After each step, the stage reads the contacts (`contacts()`) between a Dynamic prop and the reacting bodies of each character whose `reaction` is above 0 (V1). A character without a `physics` group has `reaction` 1. The stage finds the bone of a body with the `bone` field of the plan. For one prop and one character, the stage takes the contacts of the step together: the impulse is the sum, and the body and the point are those of the contact with the largest impulse. This is a hit when each of these is true (D9, D12):
@@ -193,8 +198,8 @@ The spike first, and the contract revision from its result. Then the pure reacti
 
 1. The spike (R1 to R3). Done on 2026-12-23.
 2. The contract revision from the spike result (R4). Done on 2026-12-23: the start at the contact is usable.
-3. The reaction module and its unit tests (R7, R11, R13 to R17).
-4. The engine members and their integration tests: a body changes its kind; a joint holds two bodies; an impulse at a point gives the expected velocity; a prop that hits a kinematic body gives one contact with a point, a normal, and an impulse (R5).
+3. The reaction module and its unit tests (R6 to R11, R13 to R17). Done on 2026-12-23.
+4. The engine members and their integration tests: a body changes its kind; a joint holds two bodies; an impulse at a point gives the expected velocity; a prop that hits a kinematic body gives one contact with a point, a normal, and an impulse (R5). Done on 2026-12-23. In the tests, the summed impulse of the contact steps of one hit is within 0.5% of the momentum change of the prop, for 0.3 kg at 6 m/s, 1 kg at 8 m/s, and 5 kg at 12 m/s.
 5. The stage step, with the stub engine and with the real engine: a hit makes bone offsets and they return to zero; a calm character has no offset; a second hit adds; a prop of 1000 kg at rest on a hand starts nothing for 600 ticks; a hand that strikes a prop at rest starts nothing; a prop of 1000 kg at 30 m/s gives no reset; a run of 18000 ticks with a launch each 120 ticks stays finite with 0 resets (R6 to R19, R27, R28).
 6. The session checks of R21 and R29.
 7. The Reaction field and its UI check (R20).

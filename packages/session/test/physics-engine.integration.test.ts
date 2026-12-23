@@ -278,3 +278,204 @@ it('makes two worlds from one engine, and a new world after a world is free (Rap
     expect(second.read('crate')!.position[1]).toBeLessThan(5);
     second.free();
 });
+
+// Slice 5 R5: the members for the hit reaction. A character body collides only with a Dynamic prop.
+const NO_GRAVITY = 0;
+const still = (...bodies: BodySpec[]): PhysicsWorld => {
+    const world = engine.createWorld({ gravity: NO_GRAVITY, stepSeconds: STEP, floor: { friction: 0.8, bounce: 0 } });
+    world.setBodies(bodies);
+    return world;
+};
+const part = (id: string, shape: Shape, position: Vec3, extra: Partial<BodySpec> = {}) => body(id, shape, position, { class: 'character', kind: 'kinematic', ...extra });
+
+it('changes the kind of a body, and the body keeps its mass and its collision class (Rapier WASM boundary)', () => {
+    const world = worldOf(part('head', ball(0.1), [0, 2, 0], { mass: 5 }), body('crate', box([0.5, 0.1, 0.5]), [5, 0.1, 0]));
+    run(world, 30);
+    // A kinematic body does not fall. The engine reads its mass also while it is kinematic.
+    expect(world.read('head')).toMatchObject({ position: [0, 2, 0], mass: 5 });
+    world.setKind('head', 'dynamic', 0);
+    run(world, 30);
+    expect(world.read('head')).toMatchObject({ position: [0, 2, 0], mass: 5 });
+    world.setKind('head', 'dynamic', 1);
+    run(world, 30);
+    const fell = world.read('head')!;
+    expect(fell.mass).toBe(5);
+    expect(fell.linear[1]).toBeCloseTo(-GRAVITY * 0.5, 2);
+    // It keeps the class of a character body: it does not collide with the floor.
+    run(world, 120);
+    expect(world.read('head')!.position[1]).toBeLessThan(-1);
+    // A body that becomes kinematic stays at its place, and it follows a target again.
+    world.setKind('head', 'kinematic', 1);
+    const at = world.read('head')!.position;
+    run(world, 30);
+    expect(world.read('head')!.position).toEqual(at);
+    world.setTarget('head', [0, 2, 0], UPRIGHT);
+    world.step();
+    expect(world.read('head')!.position).toEqual([0, 2, 0]);
+    world.setKind('nothing', 'dynamic', 0);
+    world.free();
+});
+
+it('a spherical joint holds two bodies at their anchors, and the two bodies do not collide (Rapier WASM boundary)', () => {
+    // Two Dynamic props that overlap: without a joint they push each other away.
+    const pair = () => [body('upper', ball(0.2), [0, 2, 0]), body('lower', ball(0.2), [0, 1.9, 0])];
+    const apart = still(...pair());
+    run(apart, 60);
+    expect(apart.read('upper')!.position[1] - apart.read('lower')!.position[1]).toBeGreaterThan(0.39);
+    apart.free();
+    const world = still(...pair());
+    world.setJoints([{ parent: 'upper', child: 'lower', parentAnchor: [0, -0.1, 0], childAnchor: [0, 0, 0] }]);
+    run(world, 60);
+    expect(world.read('upper')!.position[1] - world.read('lower')!.position[1]).toBeCloseTo(0.1, 4);
+    // The joint holds the anchors together while a body moves and turns.
+    world.setVelocity('lower', [1, 0, 0], [0, 0, 3]);
+    let gap = 0;
+    run(world, 120, () => {
+        const upper = world.read('upper')!, lower = world.read('lower')!;
+        const [x, y, z, w] = upper.rotation, down = [-2 * (x * y - w * z) * 0.1, -(1 - 2 * (x * x + z * z)) * 0.1, -2 * (y * z + w * x) * 0.1];
+        gap = Math.max(gap, Math.hypot(upper.position[0] + down[0]! - lower.position[0], upper.position[1] + down[1]! - lower.position[1], upper.position[2] + down[2]! - lower.position[2]));
+    });
+    expect(gap).toBeLessThan(0.005);
+    expect(Math.hypot(...world.read('upper')!.linear)).toBeGreaterThan(0.1);
+    // The same list changes nothing. An empty list removes the joint, and the bodies collide again.
+    world.setJoints([{ parent: 'upper', child: 'lower', parentAnchor: [0, -0.1, 0], childAnchor: [0, 0, 0] }]);
+    world.step();
+    world.setJoints([]);
+    world.setVelocity('upper', [0, 0, 0], [0, 0, 0]);
+    world.setVelocity('lower', [0, 0, 0], [0, 0, 0]);
+    run(world, 60);
+    const upper = world.read('upper')!.position, lower = world.read('lower')!.position;
+    expect(Math.hypot(upper[0] - lower[0], upper[1] - lower[1], upper[2] - lower[2])).toBeGreaterThan(0.39);
+    world.free();
+});
+
+it('makes a joint again after one of its bodies was made again, and ignores a joint of an unknown body (Rapier WASM boundary)', () => {
+    const upper = part('upper', ball(0.1), [0, 2, 0]), lower = body('lower', ball(0.1), [0, 1.7, 0]);
+    const joints = [{ parent: 'upper', child: 'lower', parentAnchor: [0, -0.3, 0] as Vec3, childAnchor: [0, 0, 0] as Vec3 }, { parent: 'upper', child: 'nothing', parentAnchor: [0, 0, 0] as Vec3, childAnchor: [0, 0, 0] as Vec3 }];
+    const world = worldOf(upper, lower);
+    world.setJoints(joints);
+    run(world, 60);
+    expect(world.read('lower')!.position[1]).toBeCloseTo(1.7, 3);
+    // A new mass makes the body again, and the engine removes its joint. The same list gives the joint again.
+    world.setBodies([upper, { ...lower, mass: 2 }]);
+    world.setJoints(joints);
+    run(world, 60);
+    expect(world.read('lower')!.position[1]).toBeCloseTo(1.7, 3);
+    world.setJoints([]);
+    run(world, 30);
+    expect(world.read('lower')!.position[1]).toBeLessThan(1.6);
+    world.free();
+});
+
+it('an impulse at a point of a body gives the linear and the angular velocity of that impulse (Rapier WASM boundary)', () => {
+    const radius = 0.5, mass = 2;
+    const world = still(body('globe', ball(radius), [0, 2, 0], { mass }));
+    world.step();
+    // At the centre: only a linear velocity, impulse / mass.
+    world.applyImpulse('globe', [0, 0, 4], [0, 2, 0]);
+    let read = world.read('globe')!;
+    read.linear.forEach((value, axis) => expect(value).toBeCloseTo([0, 0, 2][axis]!, 6));
+    expect(Math.hypot(...read.angular)).toBeLessThan(1e-6);
+    // At the top, along X: the same linear change, and a spin about -Z of r × J / I with I = 2/5 · m · r².
+    world.setVelocity('globe', [0, 0, 0], [0, 0, 0]);
+    world.applyImpulse('globe', [1, 0, 0], [0, 2 + radius, 0]);
+    read = world.read('globe')!;
+    read.linear.forEach((value, axis) => expect(value).toBeCloseTo([0.5, 0, 0][axis]!, 6));
+    read.angular.forEach((value, axis) => expect(value).toBeCloseTo([0, 0, -radius / (0.4 * mass * radius * radius)][axis]!, 5));
+    world.applyImpulse('nothing', [1, 0, 0], [0, 0, 0]);
+    world.free();
+});
+
+it('a prop that hits a kinematic character body gives one contact with a point, a normal toward the prop, and the impulse of the momentum change (Rapier WASM boundary)', () => {
+    // The body is a hand: a sphere 0.1 m from its bone, so the centre of the shape is not the origin of the body.
+    const hand = part('hero:hand', ball(0.05), [0, 1.5, 0], { offset: [0.1, 0, 0] });
+    for (const [mass, velocity] of [[1, 8], [0.3, 6], [5, 12]] as const) {
+        const world = still(hand, body('ball', ball(0.1), [0.1, 1.5, 1], { mass, bounce: 0.5 }));
+        world.setVelocity('ball', [0, 0, -velocity], [0, 0, 0]);
+        expect(world.contacts()).toEqual([]);
+        let total = 0, steps = 0, before = world.read('ball')!.linear, change = 0;
+        const points: Vec3[] = [], normals: Vec3[] = [];
+        run(world, 60, () => {
+            const now = world.read('ball')!.linear;
+            // The momentum change of the prop in the last step, along Z. The world has no gravity.
+            const moved = mass * (now[2] - before[2]);
+            before = now;
+            const contacts = world.contacts();
+            expect(contacts.length).toBeLessThanOrEqual(1);
+            if (!contacts.length) { expect(Math.abs(moved)).toBeLessThan(1e-6); return; }
+            const contact = contacts[0]!;
+            expect(contact).toMatchObject({ propId: 'ball', bodyId: 'hero:hand' });
+            if (contact.impulse === 0) return;
+            steps += 1;
+            total += contact.impulse;
+            change += moved;
+            points.push(contact.point);
+            normals.push(contact.normal);
+        });
+        // The prop left: no contact stays in the list.
+        expect(world.contacts()).toEqual([]);
+        expect(world.read('ball')!.linear[2]).toBeGreaterThan(0.4 * velocity);
+        expect(steps).toBeGreaterThanOrEqual(1);
+        expect(steps).toBeLessThanOrEqual(3);
+        expect(total / change).toBeCloseTo(1, 2);
+        expect(total).toBeCloseTo(mass * (world.read('ball')!.linear[2] + velocity), 2);
+        for (const normal of normals) normal.forEach((value, axis) => expect(value).toBeCloseTo([0, 0, 1][axis]!, 3));
+        // The point is between the two spheres, at the surface of the hand: 0.05 m from its centre toward the prop.
+        for (const point of points) { expect(Math.hypot(point[0] - 0.1, point[1] - 1.5)).toBeLessThan(0.005); expect(point[2]).toBeGreaterThan(0.03); expect(point[2]).toBeLessThan(0.07); }
+        world.free();
+    }
+});
+
+it('gives the normal from the character body toward the prop for each side, and one contact for each body that the prop touches (Rapier WASM boundary)', () => {
+    for (const side of [1, -1]) {
+        const world = still(part('hero:head', ball(0.1), [0, 1.5, 0]), body('ball', ball(0.1), [side, 1.5, 0]));
+        world.setVelocity('ball', [-6 * side, 0, 0], [0, 0, 0]);
+        const normals: Vec3[] = [];
+        run(world, 30, () => { for (const contact of world.contacts()) if (contact.impulse > 0) normals.push(contact.normal); });
+        expect(normals.length).toBeGreaterThanOrEqual(1);
+        for (const normal of normals) normal.forEach((value, axis) => expect(value).toBeCloseTo([side, 0, 0][axis]!, 3));
+        world.free();
+    }
+    // A wide prop touches a lower arm and a hand in one step.
+    const world = still(part('hero:arm', ball(0.05), [-0.1, 1.5, 0]), part('hero:hand', ball(0.05), [0.1, 1.5, 0]), body('crate', box([0.3, 0.1, 0.1]), [0, 1.5, 0.5]));
+    world.setVelocity('crate', [0, 0, -5], [0, 0, 0]);
+    const touched = new Set<string>();
+    run(world, 30, () => {
+        const contacts = world.contacts().filter(contact => contact.impulse > 0);
+        if (contacts.length === 2) for (const contact of contacts) { touched.add(contact.bodyId); expect(contact.propId).toBe('crate'); expect(contact.normal[2]).toBeCloseTo(1, 3); }
+    });
+    expect([...touched].sort()).toEqual(['hero:arm', 'hero:hand']);
+    world.free();
+});
+
+it('lists no contact of a prop with the floor, with a Fixed prop, or with another prop, and no contact of a prop on its way (Rapier WASM boundary)', () => {
+    const world = worldOf(
+        body('shelf', box([0.5, 0.1, 0.5]), [0, 1, 0], { kind: 'kinematic' }), body('onShelf', ball(0.1), [0, 1.5, 0]), body('onFloor', ball(0.1), [3, 0.5, 0]),
+        body('onProp', ball(0.1), [3, 1, 0]), part('hero:head', ball(0.1), [6, 1, 0]), body('near', ball(0.1), [6, 1, 0.5]),
+    );
+    // `near` flies past the head at 0.1 m from its surface. The engine has a pair for it, but the pair is not a contact.
+    world.setKind('near', 'dynamic', 0);
+    world.setVelocity('near', [0, 0, 0], [0, 0, 0]);
+    world.place('near', [6, 1, 0.3], UPRIGHT);
+    run(world, 120, () => expect(world.contacts()).toEqual([]));
+    expect(world.read('onShelf')!.position[1]).toBeCloseTo(1.2, 2);
+    expect(world.read('onFloor')!.position[1]).toBeCloseTo(0.1, 2);
+    expect(world.read('onProp')!.position[1]).toBeGreaterThan(0.25);
+    world.free();
+});
+
+it('lists the contact of a prop with a character body that is dynamic, and a prop at rest on a body has the impulse of its weight in a step (Rapier WASM boundary)', () => {
+    const world = worldOf(part('hero:hand', box([0.2, 0.05, 0.2]), [0, 1, 0]), body('crate', box([0.1, 0.1, 0.1]), [0, 1.16, 0], { mass: 10 }));
+    run(world, 120);
+    const rest = world.contacts();
+    expect(rest.length).toBe(1);
+    expect(rest[0]!.impulse).toBeCloseTo(10 * GRAVITY * STEP, 1);
+    rest[0]!.normal.forEach((value, axis) => expect(value).toBeCloseTo([0, 1, 0][axis]!, 3));
+    world.setKind('hero:hand', 'dynamic', 0);
+    world.step();
+    const moving = world.contacts();
+    expect(moving.length).toBe(1);
+    expect(moving[0]).toMatchObject({ propId: 'crate', bodyId: 'hero:hand' });
+    expect(moving[0]!.normal[1]).toBeCloseTo(1, 3);
+    world.free();
+});
