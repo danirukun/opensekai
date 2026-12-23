@@ -38,7 +38,7 @@ Steps 1 to 10 ran in a window with a page of 1382 × 702 CSS px. Steps 11 to 14 
 | The field shows when Collide is on and does not show when Collide is off | Passed |
 | Range 0 to 2, default 1 | Passed |
 | A typed value commits | Passed (with Enter) |
-| A typed value out of the range sends no patch, and the field shows the scene value again | Passed |
+| A typed value out of the range sends no patch, and the field shows the scene value again | Passed. The basis for "no patch" is given below the steps. |
 | The slider sends one patch on release | Passed |
 | An edit of Collide keeps the stored reaction | Passed |
 | An edit of Reaction keeps Collide | Passed with Collide on. Not run with Collide off: the field does not show then, thus the UI cannot make this edit. |
@@ -71,6 +71,8 @@ The character was selected with **P** in Assets. **P** on "Physics" in the secti
 | 14 | Typed 1 | P, K | 1 revision: the `physics` group changed to `null`. No mark showed. |
 
 Steps 2 to 7 and step 11 changed Reaction with Collide on, and `collide` stayed `true` in each group. Steps 8, 9, 12, and 13 changed Collide, and the stored `reaction` stayed.
+
+The basis for "no patch" in steps 3 and 4: the revision did not change, and the page had no element with the role `alert` after each step. The Inspector shows such an element after each refused patch (`apps/desktop/src/components/Inspector.svelte`, line 186). A record of the IPC calls was not run, thus the absence of a call was not measured directly.
 
 A typed value gave 1 revision for the full text, not 1 revision for each key. Compare this with the Speed (m/s) field of the Launch Prop node (finding 3 of the slice 4 check), which changes at each key.
 

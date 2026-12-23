@@ -203,8 +203,8 @@ The graph was made in the Blueprints panel, not through the operator socket.
 | The ball back at its place | O (one patch to remove the ball, one patch to make it again) | The ball was at rest at 0, 0.1, 2.5. |
 | Bone to Hips | P on the select, K (Down, Down, Enter) | The field showed Hips. |
 | Run, Bone Hips | P on Run, frame tap | The ball hit the hips. No text showed. |
-| Body of the ball to Fixed | P on the select in the Inspector, K (Down, Enter) | 1 revision. In the Blueprints panel, the Prop field of the node showed "Missing". No text showed before the run. |
-| Run | P on Run | The text "Prop is not Dynamic" showed at the side of the "Blueprints" heading. The panel selected the Launch Prop node: the node got the highlight of a selected node, and its fields showed at the right. Before the run, no node was selected. The ball did not move. |
+| Body of the ball to Fixed | P on the select in the Inspector, K (Down, Enter) | 1 revision. In the Blueprints panel, no text showed before the run. |
+| Run | P on Run | The text "Prop is not Dynamic" showed at the side of the "Blueprints" heading. The panel selected the Launch Prop node: the node got the highlight of a selected node, and its fields showed at the right. Before the run, no node was selected. The Prop field of the node showed "Missing". The place of the ball was not measured in this run. |
 | Body of the ball to Dynamic | P, K (Up, Enter) | 1 revision. The Prop field showed `QA ball` again. The text "Prop is not Dynamic" was still there (finding 5). |
 | Run, Bone Hips again | P on Run, frame tap | The ball hit the hips at the same tick and place as in the first Hips run. The text went away. |
 | Body of the ball to Off | P, K (Up, Enter) | 1 revision. The prop had no `physics` group. |
@@ -236,7 +236,7 @@ The alert is one paragraph with the role `alert` at the end of the Inspector, af
 
 The Properties panel is a column 320 px wide. It scrolls when its content is higher than the column. The Inspector shows its section index (a row 39 px high) only when the sections do not fit in the column. The alert is 18 px high and has a top margin of 12 px. All values below are CSS px. The VM display has a scale of 200 % and a size of 1380 × 742 CSS px. "Page" is the client area of the window.
 
-The 17th prop (`QA seventeen`, Body Off, sections Transform and Physics) gave these results. For each row, an accepted change (Visible off, then on, **P**) removed the old alert first. Then Body was set to Dynamic with **P** and **K**, and **R** gave the positions.
+The 17th prop (`QA seventeen`, Body Off, sections Transform and Physics) gave these results. For each row but the maximized row, an accepted change (Visible off, then on, **P**) removed the old alert first. The maximized row was the first refusal and had no old alert. Then Body was set to Dynamic with **P** and **K**, and **R** gave the positions.
 
 | Window (physical px), set by | Page | Column height | Before the change | After the refused change |
 | --- | --- | --- | --- | --- |
@@ -251,7 +251,7 @@ The limits that follow from these heights were calculated, not measured at each 
 - Column from 634 px to 663 px (page from 672 px to 701 px): the alert is fully out of view.
 - Column 664 px or higher (page 702 px or higher): the alert is fully in view.
 
-The two windows 2200 × 1486 and 2200 × 1630 are higher than the work area of this display, and a part of each was above the top of the screen. Thus, on this display, no window that is fully on the screen shows the alert in full.
+The two windows 2200 × 1486 and 2200 × 1630 are higher than the work area of this display, and a part of each was above the top of the screen. Thus, on this display, no window that is fully on the screen shows the alert in full without a scroll. The refused change makes the scroll range longer (from 59 px to 89 px in the maximized window, and from 0 px to 53 px with the column height of 650 px). Thus a scroll down of approximately 10 px (maximized) or 34 px (column 650 px) shows the alert in full. These two distances were calculated. No scroll was done after the alert in this pass.
 
 The light budget alert, at the maximized size: `QA light` is a directional light made with **O**, and the Back Light got shadows with **O**, thus the scene had 2 shadow lights. The Inspector of `QA light` (sections Transform, Light, Affect, Shadow) has a content height of 1170 px. With the column at the end of its scroll range, **P** on the Shadow box gave no revision, and the box stayed clear. The alert "Scene has the maximum of 2 shadow lights" came in the same paragraph. 8.3 px of its 18 px were in view and the column bottom cut 9.8 px. The app header showed `INVALID_INPUT` (finding 1). Thus the light budget alert is cut in the same way. The cut is a property of the alert place of the Inspector, not of the physics fields.
 
