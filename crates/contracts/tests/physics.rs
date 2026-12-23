@@ -1,6 +1,7 @@
 use opensekai_contracts::{
-    parse_wire, validate_call, validate_patch_ops, validate_result, AvatarPhysics, MeshPhysics, PatchOp,
-    PhysicsProbe, SceneEntity, SceneView, Validate, MAX_PHYSICAL_PROPS, PHYSICAL_PROPS_MESSAGE,
+    parse_wire, validate_call, validate_patch_ops, validate_result, AvatarPhysics, MeshPhysics,
+    PatchOp, PhysicsProbe, SceneEntity, SceneView, Validate, MAX_PHYSICAL_PROPS,
+    PHYSICAL_PROPS_MESSAGE,
 };
 use serde_json::{json, Value};
 fn vectors(section: &str, validity: &str) -> Vec<Value> {
@@ -19,9 +20,7 @@ fn floats(value: &Value) -> Value {
     match value {
         Value::Number(n) => json!(n.as_f64().unwrap()),
         Value::Array(a) => Value::Array(a.iter().map(floats).collect()),
-        Value::Object(o) => {
-            Value::Object(o.iter().map(|(k, v)| (k.clone(), floats(v))).collect())
-        }
+        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), floats(v))).collect()),
         _ => value.clone(),
     }
 }
@@ -31,21 +30,28 @@ fn same<T: serde::Serialize>(typed: &T, wire: &Value) -> bool {
 // Physics slice 2 R5: the same vectors as packages/contracts/test/physics.test.ts.
 #[test]
 fn the_prop_group_matches_the_shared_vectors() {
-    let op = |value: &Value| patch(json!({"kind":"setMeshPhysics","entityId":"prop","physics":value}));
+    let op =
+        |value: &Value| patch(json!({"kind":"setMeshPhysics","entityId":"prop","physics":value}));
     for vector in vectors("meshPhysics", "valid") {
         let name = &vector["name"];
         let group: MeshPhysics = serde_json::from_value(vector["value"].clone())
             .unwrap_or_else(|e| panic!("{name}: {e}"));
         assert!(group.validate().is_ok(), "{name}");
         assert!(same(&group, &vector["value"]), "{name}");
-        assert!(validate_call("scenePatch", &op(&vector["value"])).is_ok(), "{name}");
+        assert!(
+            validate_call("scenePatch", &op(&vector["value"])).is_ok(),
+            "{name}"
+        );
     }
     for vector in vectors("meshPhysics", "invalid") {
         let name = &vector["name"];
         let typed = serde_json::from_value::<MeshPhysics>(vector["value"].clone())
             .is_ok_and(|group| group.validate().is_ok());
         assert!(!typed, "{name} passed");
-        assert!(validate_call("scenePatch", &op(&vector["value"])).is_err(), "{name} passed");
+        assert!(
+            validate_call("scenePatch", &op(&vector["value"])).is_err(),
+            "{name} passed"
+        );
     }
 }
 #[test]
@@ -59,14 +65,20 @@ fn the_character_group_matches_the_shared_vectors() {
             .unwrap_or_else(|e| panic!("{name}: {e}"));
         assert!(group.validate().is_ok(), "{name}");
         assert!(same(&group, &vector["value"]), "{name}");
-        assert!(validate_call("scenePatch", &op(&vector["value"])).is_ok(), "{name}");
+        assert!(
+            validate_call("scenePatch", &op(&vector["value"])).is_ok(),
+            "{name}"
+        );
     }
     for vector in vectors("avatarPhysics", "invalid") {
         let name = &vector["name"];
         let typed = serde_json::from_value::<AvatarPhysics>(vector["value"].clone())
             .is_ok_and(|group| group.validate().is_ok());
         assert!(!typed, "{name} passed");
-        assert!(validate_call("scenePatch", &op(&vector["value"])).is_err(), "{name} passed");
+        assert!(
+            validate_call("scenePatch", &op(&vector["value"])).is_err(),
+            "{name} passed"
+        );
     }
 }
 #[test]
@@ -79,14 +91,20 @@ fn the_entities_match_the_shared_vectors() {
         assert!(entity.validate().is_ok(), "{name}");
         // A missing group stays out, and a present group goes out as it came in.
         assert!(same(&entity, &vector["entity"]), "{name}");
-        assert!(validate_call("scenePatch", &op(&vector["entity"])).is_ok(), "{name}");
+        assert!(
+            validate_call("scenePatch", &op(&vector["entity"])).is_ok(),
+            "{name}"
+        );
     }
     for vector in vectors("entities", "invalid") {
         let name = &vector["name"];
         let typed = serde_json::from_value::<SceneEntity>(vector["entity"].clone())
             .is_ok_and(|entity| entity.validate().is_ok());
         assert!(!typed, "{name} passed");
-        assert!(validate_call("scenePatch", &op(&vector["entity"])).is_err(), "{name} passed");
+        assert!(
+            validate_call("scenePatch", &op(&vector["entity"])).is_err(),
+            "{name} passed"
+        );
     }
 }
 #[test]
@@ -95,7 +113,10 @@ fn the_patch_operations_match_the_shared_vectors() {
         let name = &vector["name"];
         let operation: PatchOp = serde_json::from_value(vector["operation"].clone())
             .unwrap_or_else(|e| panic!("{name}: {e}"));
-        assert!(validate_patch_ops(std::slice::from_ref(&operation), 32).is_ok(), "{name}");
+        assert!(
+            validate_patch_ops(std::slice::from_ref(&operation), 32).is_ok(),
+            "{name}"
+        );
         assert!(same(&operation, &vector["operation"]), "{name}");
         assert!(
             validate_call("scenePatch", &patch(vector["operation"].clone())).is_ok(),
@@ -121,14 +142,24 @@ fn the_scenes_match_the_shared_vectors() {
             .unwrap_or_else(|e| panic!("{name}: {e}"));
         assert!(scene.validate().is_ok(), "{name}");
         assert!(same(&scene, &vector["scene"]), "{name}");
-        assert!(validate_result("sceneInspect", &reply(&vector["scene"])).is_ok(), "{name}");
+        assert!(
+            validate_result("sceneInspect", &reply(&vector["scene"])).is_ok(),
+            "{name}"
+        );
     }
     for vector in vectors("scenes", "invalid") {
         let name = &vector["name"];
         let scene: SceneView = serde_json::from_value(vector["scene"].clone())
             .unwrap_or_else(|e| panic!("{name}: {e}"));
-        assert_eq!(scene.validate().unwrap_err().message, PHYSICAL_PROPS_MESSAGE, "{name}");
-        assert!(validate_result("sceneInspect", &reply(&vector["scene"])).is_err(), "{name} passed");
+        assert_eq!(
+            scene.validate().unwrap_err().message,
+            PHYSICAL_PROPS_MESSAGE,
+            "{name}"
+        );
+        assert!(
+            validate_result("sceneInspect", &reply(&vector["scene"])).is_err(),
+            "{name} passed"
+        );
     }
 }
 #[test]
@@ -150,7 +181,11 @@ fn the_limit_counts_only_the_props_with_a_group() {
 #[test]
 fn the_probe_parameters_match_the_shared_vectors() {
     for vector in vectors("probeParams", "valid") {
-        assert!(validate_call("physicsProbe", &vector["params"]).is_ok(), "{}", vector["name"]);
+        assert!(
+            validate_call("physicsProbe", &vector["params"]).is_ok(),
+            "{}",
+            vector["name"]
+        );
     }
     for vector in vectors("probeParams", "invalid") {
         assert!(
@@ -168,7 +203,10 @@ fn the_probe_results_match_the_shared_vectors() {
             .unwrap_or_else(|e| panic!("{name}: {e}"));
         assert!(probe.validate().is_ok(), "{name}");
         assert!(same(&probe, &vector["probe"]), "{name}");
-        assert!(validate_result("physicsProbe", &reply(&vector["probe"])).is_ok(), "{name}");
+        assert!(
+            validate_result("physicsProbe", &reply(&vector["probe"])).is_ok(),
+            "{name}"
+        );
     }
     for vector in vectors("probes", "invalid") {
         let name = &vector["name"];
@@ -193,8 +231,15 @@ fn a_scene_without_a_group_is_written_without_the_field() {
     assert!(scene.validate().is_ok());
     assert!(!serde_json::to_string(&scene).unwrap().contains("physics"));
     let mut checked = 0;
-    for (entity, input) in scene.entities.iter().zip(wire["entities"].as_array().unwrap()) {
-        if matches!(entity, SceneEntity::Mesh { .. } | SceneEntity::Avatar { .. }) {
+    for (entity, input) in scene
+        .entities
+        .iter()
+        .zip(wire["entities"].as_array().unwrap())
+    {
+        if matches!(
+            entity,
+            SceneEntity::Mesh { .. } | SceneEntity::Avatar { .. }
+        ) {
             assert!(same(entity, input), "{input}");
             checked += 1;
         }

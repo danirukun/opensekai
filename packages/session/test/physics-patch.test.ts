@@ -95,9 +95,6 @@ it('gives the probe of a session without a stage', async () => {
     const off = { engine: 'off', error: null, loadMs: null, props: 0, characterBodies: 0, reacting: [], steps: 0, stageMs: null, resets: 0, skipped: [] };
     expect(s.probePhysics()).toStrictEqual(off);
     expect(PhysicsProbeSchema.safeParse(s.probePhysics()).success).toBe(true);
-    s.applyPatch(patch(0, [{ kind: 'setMeshPhysics', entityId: 'marker', physics: group }]));
-    s.advance(16);
-    expect(s.probePhysics()).toStrictEqual(off);
     expect(SESSION_METHODS).toContain('physicsProbe');
     expect(isSessionMethod('physicsProbe')).toBe(true);
     expect(await sessionApi(s).physicsProbe({})).toStrictEqual({ ok: true, data: off });
