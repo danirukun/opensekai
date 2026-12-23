@@ -147,16 +147,16 @@ it('plans one kinematic body of the class character for each main bone of a char
         close(body.rotation, [0, 0, 0, 1]);
     }
 });
-it('gives the ratio table the start values of the contract', () => {
-    expect(BODY_RATIOS).toEqual({ hipsRadius: 0.6, hipsHalf: 0.28, chestRadius: 0.35, chestHalf: 0.2, neckRadius: 0.12, headScale: 1, upperArmRadius: 0.16, lowerArmRadius: 0.14, handOffset: 0.2, handRadius: 0.2, upperLegRadius: 0.15, lowerLegRadius: 0.12, footLength: 0.4, footRadius: 0.5 });
+it('gives the ratio table the values of the contract', () => {
+    expect(BODY_RATIOS).toEqual({ hipsRadius: 0.66, hipsHalf: 0.28, chestRadius: 0.35, chestHalf: 0.2, neckRadius: 0.12, headScale: 0.85, upperArmRadius: 0.19, lowerArmRadius: 0.14, handOffset: 0.27, handRadius: 0.13, upperLegRadius: 0.15, lowerLegRadius: 0.11, footLength: 0.4, footRadius: 0.5 });
     expect([BODY_FRICTION, BODY_BOUNCE, BODY_DENSITY, MAX_PHYSICAL_CHARACTERS]).toEqual([0.5, 0, 1000, 2]);
 });
 // Slice 3 R5.
 it('makes the torso capsules across the body, between a torso bone and the next one', () => {
     const plan = planBodies(sceneOf(ball, avatar('hero', 'asset_hero')), hero);
-    expectShape(bodyOf(plan, 'hips'), { radius: 0.6 * 0.2, halfHeight: 0.28 * 0.2, offset: [0, 0.05, 0], orientation: ACROSS });
+    expectShape(bodyOf(plan, 'hips'), { radius: 0.66 * 0.2, halfHeight: 0.28 * 0.2, offset: [0, 0.05, 0], orientation: ACROSS });
     // The spine has the mean of the hips and the chest values.
-    expectShape(bodyOf(plan, 'spine'), { radius: (0.12 + 0.14) / 2, halfHeight: (0.056 + 0.08) / 2, offset: [0, 0.05, 0], orientation: ACROSS });
+    expectShape(bodyOf(plan, 'spine'), { radius: (0.132 + 0.14) / 2, halfHeight: (0.056 + 0.08) / 2, offset: [0, 0.05, 0], orientation: ACROSS });
     expectShape(bodyOf(plan, 'chest'), { radius: 0.35 * 0.4, halfHeight: 0.2 * 0.4, offset: [0, 0.1, 0], orientation: ACROSS });
 });
 it('makes the neck a capsule to the head bone, and the head a sphere that sits on the head bone', () => {
@@ -164,17 +164,17 @@ it('makes the neck a capsule to the head bone, and the head a sphere that sits o
     // The neck is 0.1 m long and its radius is 0.048 m: the half height is below the minimum.
     expectShape(bodyOf(plan, 'neck'), { radius: 0.12 * 0.4, halfHeight: PHYSICS_MIN_HALF_EXTENT, offset: [0, 0.05, 0] });
     // The top of the bounds is 0.2 m above the head bone.
-    expectShape(bodyOf(plan, 'head'), { radius: 0.1, offset: [0, 0.1, 0] });
+    expectShape(bodyOf(plan, 'head'), { radius: 0.85 * 0.1, offset: [0, 0.085, 0] });
 });
 it('makes each limb a capsule from its bone to the child bone, and each hand a sphere after the hand bone', () => {
     const plan = planBodies(sceneOf(ball, avatar('hero', 'asset_hero')), hero);
-    expectShape(bodyOf(plan, 'leftUpperArm'), { radius: 0.16 * 0.3, halfHeight: 0.15 - 0.048, offset: [0.15, 0, 0], orientation: [0, 0, -half, half] });
-    expectShape(bodyOf(plan, 'rightUpperArm'), { radius: 0.048, halfHeight: 0.102, offset: [-0.15, 0, 0], orientation: ACROSS });
+    expectShape(bodyOf(plan, 'leftUpperArm'), { radius: 0.19 * 0.3, halfHeight: 0.15 - 0.057, offset: [0.15, 0, 0], orientation: [0, 0, -half, half] });
+    expectShape(bodyOf(plan, 'rightUpperArm'), { radius: 0.057, halfHeight: 0.093, offset: [-0.15, 0, 0], orientation: ACROSS });
     expectShape(bodyOf(plan, 'leftLowerArm'), { radius: 0.14 * 0.25, halfHeight: 0.125 - 0.035, offset: [0.125, 0, 0], orientation: [0, 0, -half, half] });
-    expectShape(bodyOf(plan, 'leftHand'), { radius: 0.2 * 0.25, offset: [0.2 * 0.25, 0, 0] });
-    expectShape(bodyOf(plan, 'rightHand'), { radius: 0.05, offset: [-0.05, 0, 0] });
+    expectShape(bodyOf(plan, 'leftHand'), { radius: 0.13 * 0.25, offset: [0.27 * 0.25, 0, 0] });
+    expectShape(bodyOf(plan, 'rightHand'), { radius: 0.0325, offset: [-0.0675, 0, 0] });
     expectShape(bodyOf(plan, 'leftUpperLeg'), { radius: 0.15 * 0.4, halfHeight: 0.2 - 0.06, offset: [0, -0.2, 0], orientation: [1, 0, 0, 0] });
-    expectShape(bodyOf(plan, 'rightLowerLeg'), { radius: 0.12 * 0.4, halfHeight: 0.2 - 0.048, offset: [0, -0.2, 0], orientation: [1, 0, 0, 0] });
+    expectShape(bodyOf(plan, 'rightLowerLeg'), { radius: 0.11 * 0.4, halfHeight: 0.2 - 0.044, offset: [0, -0.2, 0], orientation: [1, 0, 0, 0] });
 });
 it('makes a foot a capsule to the toes bone, and forward without a toes bone', () => {
     // Without toes: 0.4 of the lower leg length forward, with a radius of half of the foot height above the bottom of the bounds.
@@ -187,7 +187,7 @@ it('makes a foot a capsule to the toes bone, and forward without a toes bone', (
 it('lets the spine reach to the neck on a rig without a chest, and makes no neck body on a rig without a neck', () => {
     const chestless = planBodies(sceneOf(ball, avatar('hero', 'asset_hero')), records(avatarAsset('asset_hero', rigOf(without('chest')))));
     expect(characterBodies(chestless).map(body => body.bone)).toEqual(BONES.filter(bone => bone !== 'chest'));
-    expectShape(bodyOf(chestless, 'spine'), { radius: 0.13, halfHeight: 0.068, offset: [0, 0.15, 0], orientation: ACROSS });
+    expectShape(bodyOf(chestless, 'spine'), { radius: 0.136, halfHeight: 0.068, offset: [0, 0.15, 0], orientation: ACROSS });
     const neckless = planBodies(sceneOf(ball, avatar('hero', 'asset_hero')), records(avatarAsset('asset_hero', rigOf(without('neck')))));
     expect(characterBodies(neckless).map(body => body.bone)).toEqual(BONES.filter(bone => bone !== 'neck'));
     // The chest reaches to the head bone.
@@ -212,9 +212,9 @@ it('gives each radius the minimum or above', () => {
 });
 it('gives each body a mass from the density and the volume of its shape', () => {
     const plan = planBodies(sceneOf(ball, avatar('hero', 'asset_hero')), hero);
-    expect(bodyOf(plan, 'head').mass).toBeCloseTo(BODY_DENSITY * 4 / 3 * Math.PI * 0.1 ** 3, 9);
+    expect(bodyOf(plan, 'head').mass).toBeCloseTo(BODY_DENSITY * 4 / 3 * Math.PI * 0.085 ** 3, 9);
     // A capsule: a cylinder and a sphere.
-    expect(bodyOf(plan, 'leftUpperArm').mass).toBeCloseTo(BODY_DENSITY * (Math.PI * 0.048 ** 2 * 0.204 + 4 / 3 * Math.PI * 0.048 ** 3), 9);
+    expect(bodyOf(plan, 'leftUpperArm').mass).toBeCloseTo(BODY_DENSITY * (Math.PI * 0.057 ** 2 * 0.186 + 4 / 3 * Math.PI * 0.057 ** 3), 9);
 });
 it('gives the rest shapes of a rig as a pure function of the rig and the bounds', () => {
     const rest = restBodies(rigOf(), BOUNDS);
@@ -228,8 +228,8 @@ it('gives the rest shapes of a rig as a pure function of the rig and the bounds'
 it('multiplies the sizes and the offsets by the mean of the absolute axis scales, and changes the key', () => {
     const base = planBodies(sceneOf(ball, avatar('hero', 'asset_hero')), hero);
     const large = planBodies(sceneOf(ball, avatar('hero', 'asset_hero', { transform: { scale: [1, -2, 3] } })), hero);
-    expectShape(bodyOf(large, 'head'), { radius: 0.2, offset: [0, 0.2, 0] });
-    expectShape(bodyOf(large, 'leftUpperArm'), { radius: 0.096, halfHeight: 0.204, offset: [0.3, 0, 0], orientation: [0, 0, -half, half] });
+    expectShape(bodyOf(large, 'head'), { radius: 0.17, offset: [0, 0.17, 0] });
+    expectShape(bodyOf(large, 'leftUpperArm'), { radius: 0.114, halfHeight: 0.186, offset: [0.3, 0, 0], orientation: [0, 0, -half, half] });
     expect(bodyOf(large, 'head').mass).toBeCloseTo(8 * bodyOf(base, 'head').mass, 9);
     expect(bodyKey(bodyOf(large, 'head'))).not.toBe(bodyKey(bodyOf(base, 'head')));
 });
@@ -338,13 +338,36 @@ it.each(Object.keys(vectors.models))('plans the bodies of the %s rig of the skel
     }
     // The two arms have almost the same sizes, and the head is above its bone.
     expect((bodyOf(plan, 'leftUpperArm').shape as { radius: number }).radius / (bodyOf(plan, 'rightUpperArm').shape as { radius: number }).radius).toBeCloseTo(1, 1);
-    expect(bodyOf(plan, 'head').offset[1]).toBeCloseTo(0.075 * height, 9);
+    expect(bodyOf(plan, 'head').offset[1]).toBeCloseTo(0.85 * 0.075 * height, 9);
+});
+// The plan gives `skeletonOf` only the body bones and the bones above them. The frames are those of the full rig.
+it('gives the bodies the frames of the full skeleton for a rig with shoulders, an upper chest, fingers, eyes, and a jaw', () => {
+    const full = { ...POSITIONS, upperChest: [0, 1.3, 0], leftShoulder: [0.05, 1.4, 0], rightShoulder: [-0.05, 1.4, 0], leftIndexProximal: [0.85, 1.4, 0], rightThumbMetacarpal: [-0.78, 1.4, 0.02], leftEye: [0.03, 1.6, 0.08], jaw: [0, 1.5, 0.05], leftToes: [0.1, 0.02, 0.12] } as Record<string, Vec3>;
+    const rig = rigOf(full);
+    const quarter: Quat = [0, 0, Math.sin(0.4), Math.cos(0.4)], nod: Quat = [Math.sin(0.2), 0, 0, Math.cos(0.2)];
+    const bones = Object.fromEntries(['spine', 'upperChest', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'leftLowerArm', 'leftIndexProximal', 'rightThumbMetacarpal', 'leftEye', 'jaw', 'rightUpperLeg']
+        .map((bone, index) => [bone, { rotation: index % 2 ? nod : quarter, space: 'normalized' as const }]));
+    const pose: AvatarPose = { avatarId: 'hero', bones, expressions: {}, root: { position: [0.2, 0, -0.1], rotation: [0, Math.sin(0.3), 0, Math.cos(0.3)] }, boneTranslations: { hips: [0, 0.05, 0] } };
+    const transform = at({ position: [1, 0.5, -2], rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2], scale: [1.5, 1.5, 1.5] });
+    const plan = planBodies(sceneOf(ball, avatar('hero', 'asset_hero', { transform })), records(avatarAsset('asset_hero', rig)), [pose]);
+    const result = skeletonOf(pose, rig, transform);
+    if (!result.ok) throw new Error(result.reason);
+    const bodies = characterBodies(plan);
+    expect(bodies.map(body => body.bone)).toEqual(BONES);
+    for (const body of bodies) {
+        close(body.position, result.skeleton.bones[body.bone!]!.position);
+        close(body.rotation, result.skeleton.bones[body.bone!]!.rotation);
+    }
+    // The shoulder turn moves the arm: the check above is not empty.
+    const still = skeletonOf({ ...pose, bones: { ...bones, leftShoulder: { rotation: [0, 0, 0, 1], space: 'normalized' } } }, rig, transform);
+    if (!still.ok) throw new Error(still.reason);
+    expect(Math.hypot(...bodyOf(plan, 'leftHand').position.map((value, axis) => value - still.skeleton.bones.leftHand!.position[axis]!))).toBeGreaterThan(0.05);
 });
 it('gives 2 characters with one model and 2 scales their own sizes in each frame', () => {
     const scene = sceneOf(ball, avatar('small', 'asset_hero'), avatar('large', 'asset_hero', { transform: { scale: [2, 2, 2] } }));
     const first = planBodies(scene, hero), second = planBodies(scene, hero);
-    expect((bodyOf(first, 'head', 'large').shape as { radius: number }).radius).toBeCloseTo(0.2, 9);
-    expect((bodyOf(first, 'head', 'small').shape as { radius: number }).radius).toBeCloseTo(0.1, 9);
+    expect((bodyOf(first, 'head', 'large').shape as { radius: number }).radius).toBeCloseTo(0.17, 9);
+    expect((bodyOf(first, 'head', 'small').shape as { radius: number }).radius).toBeCloseTo(0.085, 9);
     // The second frame has the same shape objects: the plan made no new sizes.
     for (const id of ['small', 'large']) expect(bodyOf(second, 'head', id).shape).toBe(bodyOf(first, 'head', id).shape);
 });

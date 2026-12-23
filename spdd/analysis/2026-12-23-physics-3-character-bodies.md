@@ -4,6 +4,8 @@ Date: 2026-12-23. Scope: slice 3 of the physical props design, issue #15 (CHR-09
 
 Revised on 2026-12-23, after slice 2: the contract has the changes (V6 to V8). Slice 2 measured a stage time of 0.28 ms to 0.88 ms mean with 16 props in a debug build; the first frame of a world took 4 ms to 19 ms.
 
+Revised on 2026-12-23, after the live checks of this slice: "Cost" has the measured values, and "Risks" has what the checks showed. The contract has the tuned ratio table.
+
 ## Request
 
 A physical prop collides with a character. Each main bone of a character has one body, and the bodies follow the final pose. A ball that falls on a character bounces off. An arm that moves through a ball pushes it. The character does not react yet: its bodies are kinematic, so the pose is exactly the tracked pose.
@@ -54,14 +56,14 @@ The design applies: one kinematic body for each main bone, 17 at most; a telepor
 ## Cost
 
 - Research: kinematic bodies for 2 characters and 2 balls take 0.05 ms mean in the JavaScriptCore shell.
-- `skeletonOf` runs one time for each character in each frame. Its cost is not measured; slice 1 measures it in Node.
-- The cost of the stage with 2 characters and 16 props in the WebView worker is unknown. Operation 5 measures it with the probe and puts the value next to the budget proposal of 1 ms.
+- `skeletonOf` runs one time for each character in each frame. In Node, with the poses of Catboy from the running app, it takes 0.037 ms with the full rig (54 bones) and 0.014 ms with a rig of 22 bones. The plan gives it a rig of 20 bones (contract R7).
+- Measured in the WebView worker with 2 characters (34 bodies) and 16 props, in a debug build: the mean stage time is 0.85 ms to 1.11 ms while the props move and 0.77 ms to 0.78 ms when most props are at rest. The same props without character bodies: 0.30 ms to 0.67 ms, and 0.40 ms at rest. The budget proposal is a mean of 1 ms. The time in a release build is unknown. The [evidence](../../docs/evaluation/rigid-body-physics.md#slice-3-bodies-of-characters) has the runs.
 
 ## Risks
 
-- **Proportions.** The ratio table comes from a synthetic humanoid. On a real avatar with a large head or wide clothes, a body can be too small, and a prop then goes into the mesh. The check on Catboy records this.
+- **Proportions.** The ratio table comes from a synthetic humanoid. On a real avatar with a large head or wide clothes, a body can be too small, and a prop then goes into the mesh. The check on Catboy records this. Result: 6 values changed (contract, "Tuning on Catboy"). The top of the bounds was not the top of the head on Catboy (ears and a hair strand). A ball still goes as much as 2.4 cm into loose clothes.
 - **A fast limb.** A kinematic body that moves fast can pass through a small prop in one step. The stage moves targets in equal parts over the steps of a frame; a frame has one step in most cases.
-- **A teleport that is below the limits.** A fast drag of the character moves the bodies as a sweep and can throw a prop. The acceptance check records what a gizmo drag does.
+- **A teleport that is below the limits.** A fast drag of the character moves the bodies as a sweep and can throw a prop. The acceptance check records what a gizmo drag does. Result: the drag was not run. A series of patches of 0.05 m threw the props 2.9 m to 7.8 m, and a prop at rest reacted one patch late (contract, "Found in the live checks").
 - **Hair and skirts.** A prop passes through them. This is an accepted limit of the design.
 
 ## Out of scope

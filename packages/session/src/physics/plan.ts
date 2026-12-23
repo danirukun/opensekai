@@ -1,4 +1,4 @@
-import type { AssetBounds, AssetRecord, AvatarPose, AvatarRig, Id, PhysicsSkipReason, Quat, SceneView, Vec3 } from '@opensekai/contracts';
+import { HUMANOID_PARENTS, type AssetBounds, type AssetRecord, type AvatarPose, type AvatarRig, type Id, type PhysicsSkipReason, type Quat, type SceneView, type Vec3 } from '@opensekai/contracts';
 import { normalize } from '../bone-offsets';
 import { skeletonOf } from '../skeleton';
 
@@ -13,8 +13,8 @@ export const PROP_ANGULAR_DAMPING = 1;
  * distance from the head bone to the top of the bounds, and the foot radius times the height of the foot bone above the bottom of the bounds.
  */
 export const BODY_RATIOS = {
-    hipsRadius: 0.6, hipsHalf: 0.28, chestRadius: 0.35, chestHalf: 0.2, neckRadius: 0.12, headScale: 1,
-    upperArmRadius: 0.16, lowerArmRadius: 0.14, handOffset: 0.2, handRadius: 0.2, upperLegRadius: 0.15, lowerLegRadius: 0.12, footLength: 0.4, footRadius: 0.5,
+    hipsRadius: 0.66, hipsHalf: 0.28, chestRadius: 0.35, chestHalf: 0.2, neckRadius: 0.12, headScale: 0.85,
+    upperArmRadius: 0.19, lowerArmRadius: 0.14, handOffset: 0.27, handRadius: 0.13, upperLegRadius: 0.15, lowerLegRadius: 0.11, footLength: 0.4, footRadius: 0.5,
 } as const;
 export const BODY_FRICTION = 0.5;
 export const BODY_BOUNCE = 0;
@@ -174,6 +174,19 @@ function bodiesAtScale(model: AssetRecord, rig: AvatarRig, bounds: AssetBounds, 
     scaledBodies.set(model, scales.set(scale, bodies));
     return bodies;
 }
+// The rig with only the bones that a body has, and the bones above them. `skeletonOf` gives these bones the same frames, and it
+// does not calculate the fingers, the toes, the eyes, and the jaw: 20 bones in place of 54 for a full humanoid.
+const bodyRigs = new WeakMap<AvatarRig, AvatarRig>();
+function bodyRig(rig: AvatarRig | undefined): AvatarRig | undefined {
+    if (!rig?.modelPositions) return rig;
+    const known = bodyRigs.get(rig);
+    if (known) return known;
+    const all = rig.modelPositions, kept: Record<string, Vec3> = {};
+    for (const bone of CHARACTER_BONES) for (let at: string | undefined = bone; at !== undefined; at = HUMANOID_PARENTS[at]) if (Object.hasOwn(all, at)) kept[at] = all[at]!;
+    const small = { ...rig, modelPositions: kept };
+    bodyRigs.set(rig, small);
+    return small;
+}
 /** The body of a bone of a character, or undefined. The ID of a body can have colons at its end, so search with this function. */
 export const bodyOfBone = (bodies: readonly BodySpec[], entityId: Id, bone: string): BodySpec | undefined =>
     bodies.find(body => body.class === 'character' && body.entityId === entityId && body.bone === bone);
@@ -208,7 +221,7 @@ export function planBodies(scene: SceneView, record: (assetId: Id) => AssetRecor
         if (characters >= MAX_PHYSICAL_CHARACTERS) break;
         const model = entity.assetId === null ? undefined : record(entity.assetId);
         if (!model) { plan.skipped.push({ entityId: entity.id, reason: 'noModel' }); continue; }
-        const result = skeletonOf(poses.find(pose => pose.avatarId === entity.id), model.rig, entity.transform);
+        const result = skeletonOf(poses.find(pose => pose.avatarId === entity.id), bodyRig(model.rig), entity.transform);
         const reason = !result.ok && result.reason !== 'rawBones' ? result.reason : !model.bounds ? 'noBounds' : !result.ok ? result.reason : null;
         if (reason !== null || !result.ok) { plan.skipped.push({ entityId: entity.id, reason: reason ?? 'rawBones' }); continue; }
         characters += 1;
