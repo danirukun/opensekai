@@ -14,7 +14,7 @@ Revise when: slice 3 merges. The owner approved the design on 2026-12-23. D1 to 
 | D4 | The target is the centre of the body of the bone | The bone origin |
 | D5 | The field kind `dynamicProp` lists each prop whose Body is Dynamic | The field kind `prop`, which lists only props with a model |
 | D6 | The editor writes `null` for a group that has only default values | A group with default values in the saved scene |
-| D7 | Number fields commit on change | A live drag |
+| D7 | Number fields commit on change. A slider commits on release | A live drag |
 
 ### Interpretations (reversible)
 
@@ -45,17 +45,17 @@ Revise when: slice 3 merges. The owner approved the design on 2026-12-23. D1 to 
 R1. `sectionsFor` gives a section with the ID `physics` and the label "Physics":
 - for each `mesh` entity: after Prop when the prop has a model, and after Transform for a `box` prop; before Materials;
 - for an `avatar` entity: after Tracking and before Debug.
-The Inspector index lists it as it lists each section. The sections start expanded (V7).
+The Inspector index lists it as it lists each section. The sections start expanded (V7). This changes R7 of the [prop import contract](2026-10-28-prop-import.md): a `box` prop had only Transform.
 
 R2. Prop section. Body is a select with Off, Dynamic, and Fixed. Off is a prop without a `physics` group. A change from Off writes the default group with the chosen body (V1). A change to Off writes `null`. When Body is Off, no other field shows.
 
-R3. When Body is not Off, the section shows: Shape (a select with Box, Sphere, Capsule), Mass in kg (only for Dynamic, V2), Bounce, and Friction. The number fields have the ranges of slice 2 and commit on change (D7). Each edit writes the full group with `setMeshPhysics`.
+R3. When Body is not Off, the section shows: Shape (a select with Box, Sphere, Capsule), Mass in kg (only for Dynamic, V2; the label is "Mass (kg)"), Bounce, and Friction. Each number field is the slider field of the Inspector (`SliderField`) with the range of slice 2. A typed value commits on change; a typed value out of the range sends no patch, and the field shows the scene value again. The slider sends one patch on release, as Body Movement Intensity does; no patch goes out during a drag (D7). The mass slider stops at 100 kg, and a typed mass can go to the limit. Each edit writes the full group with `setMeshPhysics`.
 
 R4. Character section. Collide is a checkbox in the `visibility-control` pattern. A character without a group shows Collide on. An edit writes `setAvatarPhysics` with the full group and keeps the stored `reaction`; it writes `null` when the group is equal to the default group (D6). No Reaction field in this slice (D1).
 
-R5. The editor model gets `setMeshPhysics(entityId, physics | null, expectedRevision?)` and `setAvatarPhysics(entityId, physics | null, expectedRevision?)`. Each one parses its value with the contract schema and sends one patch, as `setMeshModel` does. A patch that fails (for example "Too many physical props") shows in the Inspector as each other failed patch does.
+R5. The editor model gets `setMeshPhysics(entityId, physics | null, expectedRevision?)` and `setAvatarPhysics(entityId, physics | null, expectedRevision?)`. Each one parses its value with the contract schema and sends one patch, as `setMeshModel` does. A patch that fails shows in the Inspector as each other failed patch does. For the limit of slice 2 (R3), the alert shows the message "Too many physical props": the editor model keeps `PHYSICAL_PROPS_MESSAGE` as it keeps a light budget message. After a refused change, the Body select shows the scene value again.
 
-R6. The sections have no helper text and no badge. Each control comes from `@oshi-connect/ui` when the kit has it; the builder confirms each import against `.local/ui/dist/index.js`. Reset marks follow the pattern of the nearest section that edits a nullable group (`AvatarLightingFields`).
+R6. The sections have no helper text and no badge. Each control comes from `@oshi-connect/ui` when the kit has it; the builder confirms each import against `.local/ui/dist/index.js`. Reset marks follow the pattern of the nearest section that edits a nullable group (`AvatarLightingFields`). The reset fields are Body (default Off; its reset writes `null`), each other field that shows (defaults of the Constants table), and Collide (default on).
 
 R7. The transform fields of a Dynamic prop show the saved transform (design call C10). This slice adds no code for that; the UI check records what the fields show while the prop moves.
 
@@ -114,19 +114,19 @@ R20. The parity checklist gets partial entries for BP-08 (prop interactions: Lau
 
 - Contracts: the node `prop.launch` (`LAUNCH_BONES`, the speed constants, its settings schema), the field kind `dynamicProp`, `DefaultRefs.dynamicPropId`.
 - Session: `LaunchPropEffect` in the `BlueprintEffect` union with its type guard; `physics/launch.ts` (`launchVelocity`, the launch check); the launch list of the session; the launch input and the dropped-launch output of the stage.
-- Desktop: `MeshPhysicsFields.svelte`, `AvatarPhysicsFields.svelte`; the `physics` sections in `sectionsFor`; `EditorModel.setMeshPhysics`, `EditorModel.setAvatarPhysics`; `dynamicPropOptions` and the `dynamicProp` branch of `BlueprintNodeFields.svelte`; `dynamicPropId` in `BlueprintPanel.svelte`.
+- Desktop: `MeshPhysicsFields.svelte`, `AvatarPhysicsFields.svelte`; the `physics` sections in `sectionsFor`; `EditorModel.setMeshPhysics`, `EditorModel.setAvatarPhysics`; the value rules in `apps/desktop/src/editor/physics-fields.ts` (`BODY_OPTIONS`, `SHAPE_OPTIONS`, `PHYSICS_NUMBER_FIELDS`, `DEFAULT_AVATAR_PHYSICS`, `bodyOf`, `meshPhysicsValues`, `withBody`, `withMeshValue`, `shownMeshFields`, `avatarPhysicsOf`, `withCollide`); the physics fields in `property-defaults.ts`; `dynamicPropOptions` and the `dynamicProp` branch of `BlueprintNodeFields.svelte`; `dynamicPropId` in `BlueprintPanel.svelte`.
 - No new contract field of the scene, patch operation, session method, MCP tool, frame field, engine member, or dependency.
 
 ## A — Approach
 
 Inspector part (after slice 2): the model methods, the section list, the two field components, and the UI check with the probe. Launch Prop part (after slice 3): the pure arc with unit tests; the node definition, the evaluator, and the effect with its check; the stage step with the stub engine; one integration test through the session API with the real Rapier WASM (a launch reaches the head body: the two bodies have a contact); then the field kind in the panel, the audit row, the live checks, and the handbook.
 
-The two parts can be two pull requests. The Inspector part owns files in `apps/desktop/src` only.
+The two parts can be two pull requests. The Inspector part owns files in `apps/desktop/src` and `apps/desktop/test` only.
 
 ## S — Structure
 
 - `spdd/analysis/2026-12-23-physics-4-launch-prop-and-inspector.md`, this file; the design when a behavior changes.
-- Inspector part: `apps/desktop/src/editor/inspector-sections.ts`, `apps/desktop/src/editor/model.ts`, `apps/desktop/src/components/Inspector.svelte`, `MeshPhysicsFields.svelte` (new), `AvatarPhysicsFields.svelte` (new), and their tests next to the tests of the nearest section.
+- Inspector part: `apps/desktop/src/editor/inspector-sections.ts`, `apps/desktop/src/editor/model.ts`, `apps/desktop/src/editor/physics-fields.ts` (new), `apps/desktop/src/editor/property-defaults.ts`, `apps/desktop/src/components/Inspector.svelte`, `MeshPhysicsFields.svelte` (new), `AvatarPhysicsFields.svelte` (new), and `apps/desktop/test/physics-inspector.test.ts` (new).
 - Node part: `packages/contracts/src/blueprint-nodes/prop.ts`, `define.ts`, `index.ts`; `packages/session/src/blueprint.ts`, `blueprint-eval/` (the evaluator of the node), `session.ts`, `physics/launch.ts` (new), `physics/stage.ts`; `packages/session/test/physics-launch.test.ts` (new), `physics-launch.integration.test.ts` (new); `apps/desktop/src/blueprints/fields.ts`, `apps/desktop/src/components/BlueprintNodeFields.svelte`, `BlueprintPanel.svelte`; `docs/evaluation/blueprint-node-audit.json`.
 - `docs/handbook/` (the page for props, `characters.md`, `blueprints.md`); `docs/evaluation/rigid-body-physics.md`; `docs/warudo-parity.md`; `ARCHITECTURE.md` (the launch in the physics path).
 
