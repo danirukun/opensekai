@@ -1,0 +1,32 @@
+# scene_patch: 16 Dynamic props, at 1797997051306
+{"ok":true,"data":{"revision":16}}
+poll 1 at 1797997051693 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.2833333333333333,"max":4},"resets":0,"skipped":[]}}
+poll 2 at 1797997052018 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.38333333333333336,"max":4},"resets":0,"skipped":[]}}
+poll 3 at 1797997052375 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.4166666666666667,"max":1},"resets":0,"skipped":[]}}
+poll 4 at 1797997052707 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.5,"max":1},"resets":0,"skipped":[]}}
+poll 5 at 1797997053043 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.6166666666666667,"max":2},"resets":0,"skipped":[]}}
+poll 6 at 1797997053383 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":0,"stageMs":{"mean":0.6833333333333333,"max":2},"resets":0,"skipped":[]}}
+poll 7 at 1797997053708 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.75,"max":2},"resets":0,"skipped":[]}}
+poll 8 at 1797997054061 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.7,"max":2},"resets":0,"skipped":[]}}
+poll 9 at 1797997054385 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":0,"stageMs":{"mean":0.6,"max":2},"resets":0,"skipped":[]}}
+poll 10 at 1797997054738 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.5333333333333333,"max":2},"resets":0,"skipped":[]}}
+poll 11 at 1797997055071 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.5,"max":2},"resets":0,"skipped":[]}}
+poll 12 at 1797997055404 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.55,"max":1},"resets":0,"skipped":[]}}
+poll 13 at 1797997055760 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.5166666666666667,"max":1},"resets":0,"skipped":[]}}
+poll 14 at 1797997056092 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":0,"stageMs":{"mean":0.4166666666666667,"max":1},"resets":0,"skipped":[]}}
+farthest prop from the origin in the last frame (m): 12.53
+lowest centre height in the last frame (m): 0.1249
+{"frames":838,"firstTick":14437,"lastTick":15277,"ticksWithoutFrame":108}
+# probe at the end
+{"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.48333333333333334,"max":1},"resets":0,"skipped":[]}}
+[{"outputId":"output_main","connected":false,"lastFrame":null},{"outputId":"preview_main","connected":true,"lastFrame":{"outputId":"preview_main","sessionId":"cb85fc32-99b1-4e25-bd01-2a11caf25b89","sequence":15302,"tick":15317,"revision":16,"cameraId":"camera_main","backend":"webgpu","cpuMs":3,"gpuMs":0.330417,"warnings":[],"qualityProfile":"preview_v1"},"videoDecoder":"supported","gpuTimer":"supported"}]
+# check7-16: speed of each prop from 2 frames that are 6 ticks apart (0.1 s); a prop moves when its speed is above 0.01 m/s
+0.5 s after the first frame of revision 16: 16 of 16 move, largest speed 5.91 m/s
+1 s after the first frame of revision 16: 16 of 16 move, largest speed 5.96 m/s
+2 s after the first frame of revision 16: 12 of 16 move, largest speed 3.96 m/s
+3 s after the first frame of revision 16: 8 of 16 move, largest speed 2.31 m/s
+5 s after the first frame of revision 16: 8 of 16 move, largest speed 1.05 m/s
+8 s after the first frame of revision 16: 7 of 16 move, largest speed 0.45 m/s
+11 s after the first frame of revision 16: 5 of 16 move, largest speed 0.19 m/s
+12 s after the first frame of revision 16: 5 of 16 move, largest speed 0.15 m/s
+farthest prop from the origin in the last frame (m): 12.53

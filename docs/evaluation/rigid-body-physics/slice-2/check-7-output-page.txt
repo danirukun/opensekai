@@ -1,0 +1,29 @@
+# fresh app. preview state (the output page connected in the next seconds)
+{"outputId":"preview_main","connected":true,"lastFrame":{"outputId":"preview_main","sessionId":"2a7e8d64-b513-4196-ba6e-576ce55d29c7","sequence":3586,"tick":3587,"revision":0,"cameraId":"camera_main","backend":"webgpu","cpuMs":2,"gpuMs":0.361791,"warnings":[],"qualityProfile":"preview_v1"},"videoDecoder":"supported","gpuTimer":"supported"}
+# probe before
+{"ok":true,"data":{"engine":"off","error":null,"loadMs":null,"props":0,"characterBodies":0,"reacting":[],"steps":0,"stageMs":null,"resets":0,"skipped":[]}}
+# scene_patch: camera to [0,1,6], the floor slab, 16 Dynamic props, at 1797998006010
+{"ok":true,"data":{"revision":1}}
+patch returned at 1797998006414
+poll 1 at 1797998006414 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":2,"stageMs":{"mean":2.4615384615384617,"max":16},"resets":0,"skipped":[]}}
+poll 2 at 1797998006799 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":0,"stageMs":{"mean":1.25,"max":16},"resets":0,"skipped":[]}}
+poll 3 at 1797998007177 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":1.2142857142857142,"max":16},"resets":0,"skipped":[]}}
+poll 4 at 1797998007528 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.85,"max":2},"resets":0,"skipped":[]}}
+poll 5 at 1797998007912 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":0,"stageMs":{"mean":0.8666666666666667,"max":2},"resets":0,"skipped":[]}}
+poll 6 at 1797998008275 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.85,"max":2},"resets":0,"skipped":[]}}
+poll 7 at 1797998008617 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.8833333333333333,"max":2},"resets":0,"skipped":[]}}
+poll 8 at 1797998008994 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":0,"stageMs":{"mean":0.85,"max":2},"resets":0,"skipped":[]}}
+poll 9 at 1797998009333 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.7333333333333333,"max":2},"resets":0,"skipped":[]}}
+poll 10 at 1797998009711 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.7166666666666667,"max":2},"resets":0,"skipped":[]}}
+poll 11 at 1797998010053 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.6833333333333333,"max":2},"resets":0,"skipped":[]}}
+poll 12 at 1797998010414 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.6666666666666666,"max":2},"resets":0,"skipped":[]}}
+poll 13 at 1797998010762 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.6333333333333333,"max":2},"resets":0,"skipped":[]}}
+poll 14 at 1797998011114 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.48333333333333334,"max":1},"resets":0,"skipped":[]}}
+# preview state
+{"outputId":"preview_main","connected":true,"lastFrame":{"outputId":"preview_main","sessionId":"2a7e8d64-b513-4196-ba6e-576ce55d29c7","sequence":4003,"tick":4009,"revision":1,"cameraId":"camera_main","backend":"webgpu","cpuMs":3,"gpuMs":0.905667,"warnings":[],"qualityProfile":"preview_v1"},"videoDecoder":"supported","gpuTimer":"supported"}
+# probe 13 s after the patch
+{"ok":true,"data":{"engine":"ready","error":null,"loadMs":175,"props":16,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.38333333333333336,"max":1},"resets":0,"skipped":[]}}
+# preview state
+{"outputId":"preview_main","connected":true,"lastFrame":{"outputId":"preview_main","sessionId":"2a7e8d64-b513-4196-ba6e-576ce55d29c7","sequence":4527,"tick":4534,"revision":1,"cameraId":"camera_main","backend":"webgpu","cpuMs":2,"gpuMs":1.503042,"warnings":[],"qualityProfile":"preview_v1"},"videoDecoder":"supported","gpuTimer":"supported"}
+# output page state (headless Chrome, not OBS)
+{"outputId":"output_main","connected":true,"lastFrame":{"outputId":"output_main","sessionId":"2a7e8d64-b513-4196-ba6e-576ce55d29c7","sequence":4549,"tick":4556,"revision":1,"cameraId":"camera_main","backend":"webgpu","cpuMs":0.2999999523162842,"gpuMs":1.048576,"warnings":[],"qualityProfile":"production_v1"},"videoDecoder":"supported","gpuTimer":"supported"}

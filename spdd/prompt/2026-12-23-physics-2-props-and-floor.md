@@ -150,6 +150,8 @@ R29. `docs/evaluation/rigid-body-physics.md` gets a section for this slice with 
 6. A show open makes a new world: the props are at their saved places.
 7. The probe values with 16 Dynamic props that move: `engine`, `loadMs`, and `stageMs`. This is the first cost in the WebView worker.
 
+Open after the evidence run of 2026-12-23: check 3 and check 4 with OBS, the drag of check 5, and the Open dialog of check 6. OBS could not show the output in that run. The evidence gives the cause and the related results from the output renderer page.
+
 R30. The parity checklist gets a partial entry for BP-10 that lists only the checks that passed. ADR 0003 has the decision of the owner before this slice merges. The budgets of the design stay proposals; this slice records the measured values next to them.
 
 R31. The slice claims no result that it did not measure. The cost on Windows is unknown.

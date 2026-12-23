@@ -1,0 +1,18 @@
+# scene_patch (create 5 entities) at 1797996897165
+{"ok":true,"data":{"revision":1}}
+poll 1 at 1797996897555 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":4,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":4.222222222222222,"max":19},"resets":0,"skipped":[]}}
+poll 2 at 1797996897923 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":4,"characterBodies":0,"reacting":[],"steps":0,"stageMs":{"mean":1.5806451612903225,"max":19},"resets":0,"skipped":[]}}
+poll 3 at 1797996898282 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":4,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":1.169811320754717,"max":19},"resets":0,"skipped":[]}}
+poll 4 at 1797996898646 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":4,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.5,"max":2},"resets":0,"skipped":[]}}
+poll 5 at 1797996898993 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":4,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.48333333333333334,"max":1},"resets":0,"skipped":[]}}
+poll 6 at 1797996899364 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":4,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.38333333333333336,"max":1},"resets":0,"skipped":[]}}
+poll 7 at 1797996899715 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":4,"characterBodies":0,"reacting":[],"steps":0,"stageMs":{"mean":0.36666666666666664,"max":1},"resets":0,"skipped":[]}}
+poll 8 at 1797996900096 {"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":4,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.2,"max":1},"resets":0,"skipped":[]}}
+# at rest
+{"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":4,"characterBodies":0,"reacting":[],"steps":0,"stageMs":{"mean":0.23333333333333336,"max":1},"resets":0,"skipped":[]}}
+# frames (13 s, the patch 1.5 s after the start)
+{"frames":775,"firstTick":5186,"lastTick":5966,"ticksWithoutFrame":83}
+{"id":"qa_crate","frames":673,"first":[-1,2,0],"last":[-1.0263,0.1999,0.0127],"lastRotation":[0,-0.0096,0,1],"minY":0.1999,"maxY":2,"bounces":2,"peakHeights":[0.3553,0.2047],"movedInLastFrame":0}
+{"id":"qa_ball","frames":673,"first":[0,2,0],"last":[0,0.1499,0],"lastRotation":[0,0,0,1],"minY":0.1499,"maxY":2,"bounces":9,"peakHeights":[1.2702,0.8353,0.545,0.3928,0.2833,0.2179,0.1799,0.1651],"movedInLastFrame":0}
+{"id":"qa_onshelf","frames":673,"first":[1.1,1.5,0],"last":[1.006,0.7997,-0.0377],"lastRotation":[0,-0.0043,0,1],"minY":0.7997,"maxY":1.5,"bounces":2,"peakHeights":[0.8595,0.8033],"movedInLastFrame":0}
+{"id":"qa_shelf","frames":673,"first":[1.1,0.6,0],"last":[1.1,0.6,0],"lastRotation":[0,0,0,1],"minY":0.6,"maxY":0.6,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
