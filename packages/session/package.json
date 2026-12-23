@@ -11,8 +11,9 @@
     "check": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "@opensekai/browser-client": "workspace:*",
     "@opensekai/contracts": "workspace:*",
-    "bitecs": "0.4.0",
-    "@opensekai/browser-client": "workspace:*"
+    "bitecs": "0.4.0"
   }
 }
