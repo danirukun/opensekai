@@ -34,4 +34,5 @@
   {/if}{/each}
  {/if}
 </fieldset>
-<style>.mesh-physics{border:0;padding:0;margin:0;min-width:0;display:grid;gap:10px}</style>
+<!-- A section clips a mark at the left of its fields, so the mark is at the right of the label row, as in Materials. -->
+<style>.mesh-physics{border:0;padding:0;margin:0;min-width:0;display:grid;gap:10px}.mesh-physics>.resettable>:global(.reset-mark){left:auto;right:0}</style>
