@@ -1408,6 +1408,47 @@ The third pass on Windows found that a launch at the head from behind gave a sma
 
 The head bone is in front of the neck bone, so the chain is not the same in the two directions. The largest offset angle is thus not a measure of how far the head moves: from the front the head moves back and stays almost upright, and from behind it moves less and nods more. This trace was not made with the sizes of Catboy, and the look of a hit from behind was not recorded.
 
+### Edge cases in the running app, new code
+
+Raw output: [edge-cases-anchor.txt](rigid-body-physics/slice-5/edge-cases-anchor.txt). Date: 2026-12-23, 16:14 to 16:37 UTC. The app was a release bundle of `54600910` with the separate identity. The lid was closed and the screen was locked. This is a function check: it has no timing result, no OBS, and no Inspector. The web content process of the app had the scheduler priority 4, as in the other runs of this day. The load average was 5.1 to 8.6. `physics_probe` showed `ready`, 0 resets, and no error in each call, and the app wrote no line to its output.
+
+The scene was the scene of gate item 2: Catboy at the origin in its rest pose, one ball of 1 kg, and Launch Prop at Head with 8 m/s, Reaction 1. A launch with no change ("the normal values") gave the values of gate item 2 in each of its 16 runs: neck 21.11°, head 18.96°, 6.35° in one tick at most, each offset below 1° after 20 ticks, and the end rule.
+
+**A change during a reaction (R17, R15).** One MCP session sent the launch and, 520 ms after the answer, the change. The change came 7 or 8 ticks after the first offset, and the last frame before the change had 11.79° or 14.40° on the neck. Each case has 3 runs, from 3 tries.
+
+| Change during the reaction | Frames after the change | Probe after the change | Next launch |
+| --- | --- | --- | --- |
+| Collide off | No offset in the first frame after the change and in the 375 or 376 frames after it | `reacting` empty, 0 character bodies | Collide on: the normal values |
+| Character hidden | No offset (374 or 375 frames) | `reacting` empty, 0 character bodies | Visible again: the normal values |
+| Teleport from `[0, 0, 0]` to `[3, 0, 0]` | No offset (374 to 378 frames). The first frame has the character at the new place | `reacting` empty, 17 character bodies | At the new place: the normal values, 3 of 3 |
+| Scene replace with the same scene | No offset (473 to 475 frames). The ball is at its saved place | `reacting` empty, `ready`, 0 resets | The normal values |
+| Model change (Catboy to the VRM 1 sample avatar) | No offset (375 or 377 frames) | `reacting` empty, 17 character bodies | Catboy again: the normal values |
+| Reaction set to 0 | The offsets go to zero in 11 frames: 14.40° → 10.81°, 7.93°, 5.73°, 4.10°, 2.89°, 2.00°, 1.35°, 0.87°, 0.53°, 0.28°, 0.12°, 0. The largest change in one tick was 3.60° | `reacting` has the character 61 ms after the change and is empty 370 ms after it | Reaction 1 again: the normal values. A launch with Reaction 0: no offset in each frame |
+
+- The product has no command for a world reset. A reset comes only from a value that is not finite. A scene replace makes a new world, and that is the case that ran.
+- In the 5 cases that make the character calm at once, the shown offset goes from 11.79° or 14.40° to zero in one frame. This is the rule of R17. It is more than the 8° in one tick of R13, which is the rule for a reaction that continues. A hidden character, a teleport, a model change, and a scene replace change the picture at that frame for a different reason. With Collide off, the head goes back in one frame.
+
+**A second avatar model.** The VRM 1 sample avatar of the library, 3 launches at Head: neck 25.39°, head 22.86°, chest 1.79°, 7.95° in one tick at most, each offset below 1° after 20 ticks, and the end rule, in each launch.
+
+**A prop of 1000 kg (R28).**
+
+- At 30 m/s at the head, 3 launches: each value was finite, the probe had 0 resets, no bone was above its limit of R13, the largest change in one tick was 1.13°, and the end rule ended each reaction. This agrees with R28. The reaction was small: head 4.24°, neck 2.60°, and each other bone 0.09° at most.
+- One factor at a time, 1 launch each: 1 kg at 30 m/s gave neck 20.16° and head 17.36°. 10 kg, 100 kg, and 1000 kg at 8 m/s each gave the values of 1 kg (21.11° and 18.96°). Thus only 1000 kg together with 30 m/s gave the small reaction. The cause was not examined. A candidate is the limit that R28 names: a prop of about the scaled mass of a body pushes that body while it reacts.
+- At rest: a box of 1000 kg from 1 cm above the head (2 runs), a box from 1 cm above the left arm (1 run), and a sphere on the top of the head (1 run) started no reaction. `reacting` was empty in 22 of 22 probe calls, and no frame had an offset in 11.3 s. Each prop stayed where it came to rest.
+- From 10 cm above the head (1 run), the same box started a reaction: head 29.72°, neck 29.29°, chest 8.90°, 8.00° in one tick, the time limit ended it, no bone was above its limit, and each value was finite. The box was on the head 3 s after the patch and on the floor 4 s after it.
+
+**A character scale that is not 1.** 3 launches at Head for each scale. The ball touched the head body of the scaled character each time.
+
+| Scale | Neck | Head | Largest change in one tick | Each offset below 1° after | End | Speed of the ball at the hit |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.5 | 30.00° (its limit) | 29.55° | 8.00° (the limit) | 22 ticks | Time limit | 6.76 m/s |
+| 1 | 21.11° | 18.96° | 6.35° | 20 ticks | End rule | 5.98 m/s |
+| 1.5 | 4.08° | 3.88° | 1.12° | 13 ticks | End rule | 4.52 m/s |
+
+The size of the reaction changes much with the scale. At 1.5 the ball is also slower at the head, because the head is higher. The contract has no rule for the size of the reaction at a different scale. Two rules have a relation to the scale: a body gets its mass from its volume (slice 3 R4), and the impulse of a hit has the limit `mass × REACTION_SPEED_MAX` (R9). The effect of each rule was not examined. Each launch was finite, with 0 resets.
+
+**Not run in this part:** a world reset from a value that is not finite, a tracked character in these cases, 2 characters, OBS, and the Inspector.
+
 ### Observed limits
 
 - **A hit on a hand or an arm turns the hand far.** A ball of 1 kg that falls on a hand turned it 29.6°, with the limit of one tick active. A ball on the upper arm turned the hand 21.2° and the lower arm 17.4°. A box of 3 kg from 0.3 m turned the hand to its limit of 45° and the lower arm 25.8°. The check with the plan bodies of the contract has 20.6° for a hit on a hand. A hit gives the body a velocity change of 2 m/s at most (R9), and for a small body near its joint that is a large angle. This is a calculation from the contract, not a measurement.
@@ -1422,6 +1463,9 @@ The head bone is in front of the neck bone, so the chain is not the same in the 
 - **The ball is in the face at the contact** in the pictures (simple shapes, a limit of slice 3).
 - **A box does not rest on a hand of Catboy.** The body of the hand is a sphere of radius 3.2 cm, and the box of 0.2 m fell off with no reaction. Thus the case "a prop of 3 kg that rests on a hand stays there through a reaction" (R28) could not be made live.
 - **Only the upper body reacts.** A launch at the hips gave no reaction (V1).
+- **The size of the reaction changes with the scale of the character.** For the same launch, the neck turned 30° (its limit) at scale 0.5, 21.1° at scale 1, and 4.1° at scale 1.5. The contract has no rule for this ([edge cases](#edge-cases-in-the-running-app-new-code)).
+- **A change that makes the character calm at once moves the pose in one frame.** With Collide off during a reaction, the neck went from 14.4° to zero in one frame. This is the rule of R17 ([edge cases](#edge-cases-in-the-running-app-new-code)).
+- **A prop of 1000 kg at 30 m/s gave a small reaction** (head 4.2°), and each of the 2 factors alone gave about 20°. The values agree with R28. The cause was not examined.
 - **Corrected in `54600910`: shoulders that move fast put the arms at their limit.** With the new code, no arm bone had more than 1.98° in 30 launches with this shoulder motion (20 with the arms down, 10 with the arms out to the sides). The text of the first code: with a VMC source that turns the two shoulders by 20° at 1 Hz, the hands were at 45° in 5 of 15 launches and the lower arms in 3 of them, when the shoulders turned up after the hit. When they turned down, no arm bone was above 6.03°. The fade then moved a bone by 3.75° in each tick. The time limit ended each of these reactions, and the neck still had 7.3° to 13.8° when the fade started in 11 of 20 reactions. In these runs the arm bones were in the space `normalized` and the arms were up (see the correction in "A character with a VMC tracking source"). With each bone in the space `raw` and the arms down, the result was the same: the hands and the lower arms were at 45.0° in 2 of 10 launches and in the launch of the video, and no arm bone was above 5.51° when the shoulders turned down (the chest then had 11.84° at most). In the video the two arms swing out to the sides, farther than the tracked motion, and come back in the 12 ticks of the fade. An offset of an arm bone changed by 4.19° in one tick at most on the way out and by 3.87° in the fade. The look of this motion is a part of the decision of the owner ([the videos of the tracked cases](#the-videos-and-the-pictures-for-the-look-decision)). The cause of the difference between the two directions was not examined.
 - **One stall of the session of 2.65 s** came at a hit in a tracked run, with the load average of the Mac at 14.7: one frame had 163 ticks, and that reaction had its last offset 3.28 s after the hit. The cause is unknown. The same case then ran with no such frame.
 
@@ -1434,8 +1478,8 @@ The head bone is in front of the neck bone, so the chain is not the same in the 
 - The preview on macOS, as a picture (the third pass on Windows has 3 pictures of the preview). The Reaction field of the Inspector on macOS: [the check on Windows](rigid-body-physics/slice-5/ui-check-windows.md) has the field.
 - A character that a person moves with a tracker. A scripted VMC sender was the tracking source of the tracked runs ([a character with a VMC tracking source](#a-character-with-a-vmc-tracking-source)); the other runs used the idle animation, a pose preset, and transform patches.
 - A video of a reaction with a tracking source in OBS, and a video of the avatar configuration of the tracked runs (an `animation` object, the arm bones in the space `normalized`, the arms up). The videos of a tracking source, of shoulders that move fast, and of a lost source are from the output page, with each bone in the space `raw` ([the videos of the tracked cases](#the-videos-and-the-pictures-for-the-look-decision)).
-- A prop that rests on a hand through a reaction (R28), a prop of 1000 kg, a launch at 30 m/s with the reaction on, `reaction` set to 0 during a reaction, and Collide off, a hidden character, a teleport, or a reset during a reaction (R17), in the running app. The tests cover them.
-- A character with a scale that is not 1, a second avatar model (the 2 characters of item 4 were 2 Catboys), and a frame with 2 poses of other characters.
+- A prop that rests on a hand through a reaction (R28), and a world reset from a value that is not finite during a reaction (R17), in the running app. The tests cover them. The other cases of R17 and R28 ran in the running app with the new code, with a character in its rest pose and not with a tracked character: [edge cases](#edge-cases-in-the-running-app-new-code).
+- A frame with 2 poses of other characters, and 2 characters of different models in one scene (the 2 characters of item 4 were 2 Catboys). A character at scale 0.5 and 1.5, and a second avatar model, ran with 1 character: [edge cases](#edge-cases-in-the-running-app-new-code).
 - The VMC output and the guest pose of a reaction in the running app (R29). The session test covers them.
 - The cause of the slow single frames. A release bundle on Windows.
 - With the screen unlocked and the app window in front: the scheduler priority of the web content process of the app, the stage time of gate item 4, and the share of ticks with no frame of their own. Each stage time and each frame count of this section is from a Mac with the lid closed, where that process had the background priority. This reading is the first check to make when the screen is unlocked, before OBS adds load.
