@@ -44,9 +44,10 @@ The design applies: approach 1 (kinematic bodies, a reaction on a hit); only the
 3. **The reaction logic is pure.** The states, the spring, the offset formula, the limit, and the weight are functions without the engine. The stage connects them to the engine.
 4. **One weight replaces the separate fade.** Each character has a weight from 0 to 1 that scales the offset angles. It goes up and down at one rate. A hit during the fade thus makes no jump.
 5. **The bodies stay dynamic during the fade.** They become kinematic when the weight is 0.
-6. **An impulse gain is a constant.** The research shows that a light prop turns the head only about 3°. The gain makes the default prop visible. The Reaction setting of the character multiplies it.
+6. **The impulse scale for Reaction 1 is a gain constant.** The design leaves this scale to the builder. In the research, a 0.3 kg prop gave the same peak (2.8° to 3.5°) at 6 m/s and at 12 m/s, so the research cannot separate a light hit from the follow error. The gain aims to make the default prop visible. The Reaction setting of the character multiplies it.
 7. **The Reaction field of the Inspector comes with this slice** (slice 4, decision 1).
 8. **The slice does not merge while the gate fails,** unless the owner accepts the result.
+9. **A hit needs speed, and the impulse has a maximum.** A prop at rest on a body has a contact impulse of `mass · g / 60` in each step: 0.16 N·s for 1 kg, and above the 0.5 N·s threshold from 3 kg. With the impulse threshold only, a heavy prop on a hand restarts the reaction in each step, without end. The stage thus also needs a speed of the prop toward the body. The mass of a prop goes to 1000 kg and the launch speed to 30 m/s, so the applied impulse has a maximum.
 
 ### Interpretations (reversible)
 
@@ -58,6 +59,7 @@ The design applies: approach 1 (kinematic bodies, a reaction on a hit); only the
 | The joint anchors | Set one time at the start of a reaction, from the target skeleton | Moved in each tick |
 | The time limit | 3 s after the last hit that passed the threshold | 3 s after the first hit |
 | `reacting` in the probe | The characters whose weight is above 0 | Only the characters before the fade |
+| A tracked limb that strikes a prop at rest | No reaction. Only the velocity of the prop counts. The limb pushes the prop, as in slice 3 | A reaction from the relative speed, so a hand recoils when it hits a heavy prop |
 
 ## Cost
 
@@ -71,6 +73,7 @@ The design applies: approach 1 (kinematic bodies, a reaction on a hit); only the
 - **The impulse against a kinematic body.** The manifold impulse can be zero or of a different size against a kinematic body. The fallback (the momentum change of the prop) needs only velocities.
 - **The end rule.** The follow error of the spring on a character that moves is above the 1° of the end rule. The 3 s limit then ends each reaction, and the character shows the follow error for 3 s. The candidate fix is a weight that decreases with time after the hit. The spike and gate item 2 measure this.
 - **A second contact.** After the bodies become dynamic, the prop can touch a body again and add a second impulse. The spike counts the contacts of one launch.
+- **A contact that is not a hit.** A prop at rest on a body, and a limb that strikes a prop, both give contact impulses. The trigger rule must reject them. The spike prints both cases, and the contract changes if the rule fails.
 - **Shoulders.** The upper arm joins the chest body, and the shoulder bone between them has no body. A shoulder that moves during a reaction moves the tracked place of the arm away from the joint. The research humanoid has no shoulder bones. The check on Catboy records the error.
 - **The angle limit.** With a strong hit, the shown pose and the bodies differ. A prop can then seem to touch nothing.
 - **Blueprint reads.** A node that reads a pose gets the pose without the reaction.

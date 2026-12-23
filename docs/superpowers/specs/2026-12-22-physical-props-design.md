@@ -1,6 +1,6 @@
 # Physical props and hit reactions (rigid body physics, spec 1)
 
-Date: 2026-12-22. Status: approved by the owner on 2026-12-23. Plan: [dependency plan](../plans/2026-12-23-physical-props-dependency-plan.md), with one contract for each slice. Issues: [#15](https://github.com/danirukun/opensekai/issues/15) (CHR-09), [#90](https://github.com/danirukun/opensekai/issues/90) (BP-10). Parity: CHR-09 (first subset), BP-08 (prop interactions, first subset), BP-10 (physics, first subset). Decision record: [ADR 0003](../../adr/0003-rigid-body-physics-in-the-session.md) (Proposed). Research evidence: [rigid body physics research](../../evaluation/rigid-body-physics/research/README.md).
+Date: 2026-12-22. Status: approved by the owner on 2026-12-23. The design calls C11 to C18 came with the slice contracts on the same date; the owner has not reviewed them. Plan: [dependency plan](../plans/2026-12-23-physical-props-dependency-plan.md), with one contract for each slice. Issues: [#15](https://github.com/danirukun/opensekai/issues/15) (CHR-09), [#90](https://github.com/danirukun/opensekai/issues/90) (BP-10). Parity: CHR-09 (first subset), BP-08 (prop interactions, first subset), BP-10 (physics, first subset). Decision record: [ADR 0003](../../adr/0003-rigid-body-physics-in-the-session.md) (Proposed). Research evidence: [rigid body physics research](../../evaluation/rigid-body-physics/research/README.md).
 
 ## Intent
 
@@ -246,12 +246,12 @@ Never saved: velocities, body states, and reaction state.
 ### Bodies of a character
 
 - Bodies: hips, spine, chest, neck, head, upper arms, lower arms, hands, upper legs, lower legs, feet. That is 17 at most. A rig without a chest has 16.
-- Shapes: a capsule from each limb bone to its child bone; a capsule across the body for the hips, the spine, and the chest; a sphere for the head and for each hand.
+- Shapes: a capsule from each limb bone to its child bone; a capsule across the body for the hips, the spine, and the chest; a sphere for the head and for each hand (C14).
 - Sizes: from the shoulder width, the hip width, the bone lengths, and the top of the bounds, multiplied by the entity scale. One table of ratio constants holds the proportions.
 - The bodies are kinematic. They follow the skeleton in each tick.
 - A teleport (a jump of the entity transform or of the root) moves the bodies without velocity, so a teleport does not hit a prop.
-- A body of a character collides with Dynamic props only. It does not collide with a body of a character, with a Fixed prop, or with the floor.
-- A hidden character, or a character with Collide off, has no bodies.
+- A body of a character collides with Dynamic props only. It does not collide with a body of a character, with a Fixed prop, or with the floor (C15).
+- A hidden character, or a character with Collide off, has no bodies (C16).
 
 ### Hit reaction
 
@@ -266,8 +266,9 @@ Never saved: velocities, body states, and reaction state.
 - `reaction` 0 means that the character collides and never reacts.
 - A calm character has no dynamic body and no joint, so it adds no solver work.
 - A new hit during a reaction adds its impulse and starts the 3 s again.
-- The fade is one weight for each character, from 0 to 1, that scales the offset angles. A hit during the fade moves the weight back up at the same rate, so the offsets do not jump. The bodies stay dynamic until the weight is 0.
-- The stage multiplies the impulse by a gain constant and by `reaction`. The research shows that a light prop turns the head only about 3° without a gain.
+- The fade is one weight for each character, from 0 to 1, that scales the offset angles. A hit during the fade moves the weight back up at the same rate, so the offsets do not jump. The bodies stay dynamic until the weight is 0 (C13).
+- The impulse scale for `reaction` 1 is a gain constant (C11). The research cannot separate a light hit from the follow error, so the start value is an estimate.
+- A contact is a hit only when the prop moves toward the body faster than a threshold. A prop that rests on a body, and a limb that strikes a prop at rest, start no reaction. The impulse that the stage applies has a maximum (C12).
 
 ### The reaction offset
 
@@ -306,13 +307,13 @@ Fields: Prop, Character, Bone (Head, Chest, or Hips), Speed.
 - The node puts the prop at its saved place and gives it a velocity. The velocity makes an arc that reaches the bone. If the speed is too low for the distance, the node throws the prop straight at the bone.
 - The target is the position of the bone at the moment of the launch. The node does not predict the motion of the character.
 - A launch is one effect in the tick budget of the Blueprint runtime.
-- The target point is the centre of the body of the bone. The origin of the head bone is at the bottom of the head.
-- A prop that is not Dynamic, a character without bodies, or an engine that is not ready gives a runtime error on the graph. The run of the graph fails, as for each other effect that fails.
+- The target point is the centre of the body of the bone. The origin of the head bone is at the bottom of the head (C17).
+- A prop that is not Dynamic, a character without bodies, or an engine that is not ready gives a runtime error on the graph. The run of the graph fails, as for each other effect that fails (C17).
 
 ### Editor and MCP surface
 
 - Inspector, prop: a Physics section with Body (Off, Dynamic, Fixed), Shape, Mass, Bounce, Friction. The other fields are hidden when Body is Off.
-- Inspector, character: a Physics section with Collide and Reaction. The Reaction field comes with slice 5, because the setting has no effect before it.
+- Inspector, character: a Physics section with Collide and Reaction. The Reaction field comes with slice 5, because the setting has no effect before it (C18).
 - No helper text. Controls come from `@oshi-connect/ui`. A boolean uses the `visibility-control` checkbox pattern.
 - MCP: `scene_patch` carries `setMeshPhysics` and `setAvatarPhysics`.
 - One new read-only session method, `physicsProbe`, which the router relays as it relays `trackingProbe`. An MCP tool `physics_probe` maps to it. The probe returns the engine state, the number of bodies, the characters that react, the time of the stage, and the reason for each entity that has no body.
@@ -347,6 +348,16 @@ The owner approved the design sections. These details were not discussed one by 
 | C8 | A new hit during a reaction starts the 3 s again | A second ball must not cut the first reaction |
 | C9 | The floor is always on while the world exists | A Dynamic prop without a floor falls without end |
 | C10 | The Inspector shows the saved transform of a Dynamic prop, not the simulated one. A gizmo drag sets a new saved transform | Blueprint overrides already work this way: the saved scene and the shown scene can differ |
+| C11 | The impulse scale for `reaction` 1 is a gain constant, with the start value 4 | In the research, a 0.3 kg prop gave the same peak at 6 m/s and at 12 m/s. A light or default prop must give a visible reaction |
+| C12 | A hit needs a speed of the prop toward the body (start value 1 m/s), and the applied impulse has a maximum (start value 40 N·s) | A prop at rest on a body has a contact impulse in each step, which passes an impulse threshold from about 3 kg. A prop can have 1000 kg |
+| C13 | The fade is one weight that goes up and down at one rate. The bodies stay dynamic until the weight is 0 | A hit during a fade that only goes down makes the offsets jump |
+| C14 | The hips, the spine, and the chest have a capsule across the body. Each hand has a sphere | A capsule along the spine is too thin for a torso. The research humanoid used capsules across the body |
+| C15 | A body of a character does not collide with a Fixed prop or with the floor | A reacting arm must not hit a desk or the floor, which would hold it away from the tracked pose |
+| C16 | A hidden character has no bodies. A hidden prop keeps its body | A character is physical by default. A hidden character that stops a ball is a surprise |
+| C17 | Launch Prop aims at the centre of the body of the bone. A launch that fails makes the run of the graph fail | The head bone is at the bottom of the head. Each other effect that fails makes its run fail |
+| C18 | The Reaction field of the Inspector comes with slice 5, not with slice 4 | A control with no effect misleads the user |
+
+C11 to C18 came with the slice contracts on 2026-12-23, after the owner approved the design sections. The owner has not reviewed them.
 
 ## Left to the builder
 

@@ -10,7 +10,7 @@ The owner approved the design on 2026-12-23. D1 to D9 are integrator decisions o
 | --- | --- | --- |
 | D1 | The stage has the states `off`, `loading`, `ready`, `failed`, `stopped`. A frame passes unchanged in each state except `ready` | A blocking load in `advance()` |
 | D2 | The stage loads the engine file with a dynamic import, and the engine file loads Rapier | Rapier in the main worker bundle |
-| D3 | The engine interface is plain data. Slice 5 adds members; no other slice changes it | Rapier types in the stage |
+| D3 | The engine interface is plain data. It declares the members that slice 5 implements (R23); no other slice changes it | Rapier types in the stage |
 | D4 | The prop `physics` group has 5 required fields. No group means Off | Optional fields with defaults |
 | D5 | The shape comes from `bounds` and the entity scale by the rules R9 | A shape editor |
 | D6 | The bounce of a contact is the larger value of the two bodies. Friction is the mean | The engine default for both |
@@ -86,7 +86,7 @@ R9. With the bounds `min` and `max`, the absolute entity scale `s`, the extents 
 - the shape sits at the offset `c` from the entity origin, turned with the entity;
 - each half extent and each radius is `PHYSICS_MIN_HALF_EXTENT` at least.
 
-R10. Visibility does not change the plan. A hidden physical prop has a body.
+R10. The visibility of a prop does not change the plan. A hidden physical prop has a body. (A hidden character has no bodies: slice 3.)
 
 ### Stage
 
@@ -118,7 +118,7 @@ R22. No failure of the stage stops a frame. An exception inside the stage is cau
 
 ### Engine
 
-R23. `physics/engine.ts` declares the interface in plain data: make a world (gravity, floor), set the bodies of the world from a list (each body has a class: a `character` body collides only with a dynamic `prop` body), put a body at a transform with zero velocity, set the target of a kinematic body, set the velocity of a body, make one step, read the transform and the velocity of a body, and free the world. It declares, for slice 5 and without an implementation in this slice: change the kind of a body, set spherical joints, apply an impulse at a point, and read the contacts of the last step.
+R23. `physics/engine.ts` declares the interface in plain data: make a world (gravity, floor), set the bodies of the world from a list (each body has a class: a `character` body collides only with a dynamic `prop` body), put a body at a transform with zero velocity, set the target of a kinematic body, set the velocity of a body, make one step, read the transform and the velocity of a body, and free the world. It declares, for slice 5 and without an implementation in this slice: change the kind of a body with a gravity scale, set spherical joints, apply an impulse at a point, and read the contacts of the last step.
 
 R24. `physics/rapier-engine.ts` is the only file that imports `@dimforge/rapier3d-compat`. It exports one asynchronous function that calls `init()` and returns an engine. The stage calls it through a dynamic import. The session entry and the worker entry have no static import path to this file.
 

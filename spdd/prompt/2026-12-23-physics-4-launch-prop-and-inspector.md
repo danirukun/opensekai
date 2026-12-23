@@ -1,6 +1,6 @@
 # REASONS: Launch Prop node and the Inspector sections
 
-Date: 2026-12-23. Scope: slice 4 of the physical props design (#90 BP-10, #15 CHR-09). Analysis: [Launch Prop node and the Inspector sections](../analysis/2026-12-23-physics-4-launch-prop-and-inspector.md). Design: [physical props design](../../docs/superpowers/specs/2026-12-22-physical-props-design.md). Dependency plan: [physical props](../../docs/superpowers/plans/2026-12-23-physical-props-dependency-plan.md). Needs: [slice 2](2026-12-23-physics-2-props-and-floor.md) for the Inspector part, and [slice 3](2026-12-23-physics-3-character-bodies.md) for the Launch Prop part.
+Date: 2026-12-23. Scope: slice 4 of the physical props design (#90 BP-10, #15 CHR-09, and BP-08). Analysis: [Launch Prop node and the Inspector sections](../analysis/2026-12-23-physics-4-launch-prop-and-inspector.md). Design: [physical props design](../../docs/superpowers/specs/2026-12-22-physical-props-design.md). Dependency plan: [physical props](../../docs/superpowers/plans/2026-12-23-physical-props-dependency-plan.md). Needs: [slice 2](2026-12-23-physics-2-props-and-floor.md) for the Inspector part, and [slice 3](2026-12-23-physics-3-character-bodies.md) for the Launch Prop part.
 
 Revise when: slice 3 merges. The owner approved the design on 2026-12-23. D1 to D7 are integrator decisions of the analysis. V1 to V7 are reversible choices of this contract.
 
@@ -81,7 +81,7 @@ R12. The stage does a launch after it made the world equal to the plan and set t
 
 R13. The start point is the centre of the shape of the prop at its input transform. The target is the centre of the body of the bone in this frame (D4): the head body, the chest body (the spine body on a rig without a chest, V3), or the hips body.
 
-R14. `launchVelocity(from, to, speed, gravity)` is a pure function in `physics/launch.ts`. With the horizontal distance `d`, the height difference `h`, the speed `v`, and the gravity `g`:
+R14. `launchVelocity(from, to, speed, gravity)` is a pure function in `physics/launch.ts`. With the horizontal distance `d`, the height difference `h` (the target height minus the start height), the speed `v`, and the gravity `g`:
 - the root term is `v⁴ − g · (g · d² + 2 · h · v²)`;
 - when `d` is `LAUNCH_MIN_DISTANCE` or more and the root term is 0 or more, the throw is the low arc: its angle above the horizontal has the tangent `(v² − √(root term)) / (g · d)`, toward the target;
 - in each other case the throw is straight: the direction from the start point to the target, times `v`;
@@ -108,7 +108,7 @@ R19. `docs/evaluation/rigid-body-physics.md` gets a section for this slice, with
 7. A launch of a prop that is not Dynamic shows the error on the graph, and the other effects of that run do not apply.
 8. The transform fields of a prop that moves (R7).
 
-R20. The parity checklist gets partial entries for BP-10 and CHR-09 that list only the checks that passed.
+R20. The parity checklist gets partial entries for BP-08 (prop interactions: Launch Prop), BP-10, and CHR-09 that list only the checks that passed.
 
 ## E — Entities
 
