@@ -15,6 +15,9 @@ const groupsOf = (spec: BodySpec) => spec.class === 'character' ? groups(CHARACT
     : spec.kind === 'dynamic' ? groups(DYNAMIC_PROP, FLOOR | DYNAMIC_PROP | FIXED_PROP | CHARACTER) : groups(FIXED_PROP, DYNAMIC_PROP);
 // The floor is a thick box with its top at height 0, much wider than the range of the stage.
 const FLOOR_HALF_WIDTH = 1000, FLOOR_HALF_HEIGHT = 1;
+// The engine finds a contact of a dynamic body this far ahead on its path (metres), so a body that lands does not go into the
+// surface first. Without it, a body goes in by as much as its travel in one step. 1 m is the travel of a step at 60 m/s.
+const CONTACT_PREDICTION = 1;
 const ZERO = { x: 0, y: 0, z: 0 };
 const vector = ([x, y, z]: Vec3) => ({ x, y, z });
 const rotationOf = ([x, y, z, w]: Quat) => { const length = Math.hypot(x, y, z, w) || 1; return { x: x / length, y: y / length, z: z / length, w: w / length }; };
@@ -28,7 +31,7 @@ function createWorld(options: WorldOptions): PhysicsWorld {
         .setFriction(options.floor.friction).setRestitution(options.floor.bounce).setRestitutionCombineRule(CoefficientCombineRule.Max).setCollisionGroups(FLOOR_GROUPS));
     const bodies = new Map<string, { key: string; body: RigidBody }>();
     const make = (spec: BodySpec): RigidBody => {
-        const description = spec.kind === 'dynamic' ? RigidBodyDesc.dynamic().setCcdEnabled(true) : RigidBodyDesc.kinematicPositionBased();
+        const description = spec.kind === 'dynamic' ? RigidBodyDesc.dynamic().setCcdEnabled(true).setSoftCcdPrediction(CONTACT_PREDICTION) : RigidBodyDesc.kinematicPositionBased();
         const body = world.createRigidBody(description.setTranslation(...spec.position).setRotation(rotationOf(spec.rotation)));
         const { shape } = spec;
         // A capsule without a half height is a ball.
