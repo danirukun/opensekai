@@ -314,6 +314,16 @@ describe('findHits', () => {
         expect(hitsOf([contact()], toward(3), states({ crate: 0 })).length).toBe(1);
         expect(hitsOf([contact({ bodyId: 'guest:head' })], toward(3), states({ ball: 0 })).length).toBe(1);
     });
+    it('counts the hits of a prop whose ID is a member name of an object as it counts each other prop', () => {
+        const states = (steps: Record<string, number>) => new Map([['hero', calmState(['head'], { hits: steps })]]);
+        for (const propId of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+            const one = [contact({ propId })];
+            expect(hitsOf(one, toward(3, propId), states({})).length).toBe(1);
+            expect(hitsOf(one, toward(3, propId), states({ ball: 0 })).length).toBe(1);
+            expect(hitsOf(one, toward(3, propId), states(Object.fromEntries([[propId, 11]])))).toEqual([]);
+            expect(hitsOf(one, toward(3, propId), states(Object.fromEntries([[propId, 12]]))).length).toBe(1);
+        }
+    });
 });
 
 // A character with a hips body, 7 reacting bodies, and a leg body. The upper chest and the left shoulder have no body.

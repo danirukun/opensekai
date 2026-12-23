@@ -1,4 +1,4 @@
-import { MAX_PHYSICAL_PROPS, PHYSICS_PROBE_LIMITS, rotateByQuaternion, type AssetRecord, type AvatarPose, type Id, type PhysicsEngineState, type PhysicsProbe, type Quat, type SceneView, type Vec3 } from '@opensekai/contracts';
+import { MAX_PHYSICAL_PROPS, PHYSICS_DEFAULTS, PHYSICS_PROBE_LIMITS, rotateByQuaternion, type AssetRecord, type AvatarPose, type Id, type PhysicsEngineState, type PhysicsProbe, type Quat, type SceneView, type Vec3 } from '@opensekai/contracts';
 import { slerpQuat } from '../bone-offsets';
 import { avatarRoot, isTeleport, type RootSample } from '../spring-resets';
 import type { BodyState, EngineLoader, PhysicsEngine, PhysicsWorld } from './engine';
@@ -183,7 +183,7 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
                 if (before && isTeleport(before, root)) teleported.add(entity.id);
                 roots.set(entity.id, root);
                 // Slice 5 R6: a character without a `physics` group has `reaction` 1.
-                characters.set(entity.id, character = { reaction: entity.kind === 'avatar' ? entity.physics?.reaction ?? 1 : 0, specs: [] });
+                characters.set(entity.id, character = { reaction: entity.kind === 'avatar' ? entity.physics?.reaction ?? PHYSICS_DEFAULTS.reaction : 0, specs: [] });
             }
             character.specs.push(spec as BodySpec & { bone: string });
             specs.set(spec.id, spec);

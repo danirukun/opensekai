@@ -200,7 +200,9 @@ export function findHits(contacts: readonly ReactionContact[], reacting: Readonl
     }
     const rehit = stepsIn(REACTION_REHIT_SECONDS, stepSeconds);
     return [...pairs.values()].flatMap(({ entityId, sum, largest }) => {
-        const velocity = velocities.get(largest.propId), last = states.get(entityId)?.hits[largest.propId];
+        // A prop ID can be a member name of an object (`constructor`), so only an own entry is a count.
+        const velocity = velocities.get(largest.propId), counts = states.get(entityId)?.hits;
+        const last = counts && Object.hasOwn(counts, largest.propId) ? counts[largest.propId] : undefined;
         const hit = sum >= REACTION_IMPULSE_MIN && velocity !== undefined && -dot(velocity, largest.normal) >= REACTION_SPEED_MIN && (last === undefined || last >= rehit);
         return hit ? [{ ...largest, entityId, impulse: sum }] : [];
     });
