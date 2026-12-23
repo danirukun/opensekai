@@ -1,0 +1,7 @@
+{"script": "c1.py", "loadAverageAtStart": [9.39, 9.59, 9.06], "maxTickGap": {"check1-head": 2, "check1-shoulder": 2, "check1-hand": 1}}
+{"script": "c2.py", "loadAverageAtStart": [9.8, 9.68, 9.1], "maxTickGap": {"check2-pose": 3, "check2-pose-control": 5}}
+{"script": "c3.py", "loadAverageAtStart": [9.97, 9.74, 9.15], "maxTickGap": {"check3": 11}}
+{"script": "c2.py", "attempt": 2, "loadAverageAtStart": [13.02, 11.45, 9.95], "maxTickGap": {"check2-pose": 7, "check2-pose-control": 4}}
+{"script": "c2.py", "attempt": 3, "loadAverageAtStart": [10.74, 11.04, 9.85], "maxTickGap": {"check2-pose": 2, "check2-pose-control": 1}}
+{"script": "check 3, short form", "attempt": 1, "maxTickGap": {"check3": 6}}
+{"script": "check 3, short form", "attempt": 2, "maxTickGap": {"check3": 2}}

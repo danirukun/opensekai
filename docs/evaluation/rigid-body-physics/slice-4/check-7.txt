@@ -1,0 +1,18 @@
+load average [10.85,10.67,9.27]
+flag [{"ok":true,"data":{"revision":37}}]
+graphs {"ok":true,"data":{"revision":25,"keystrokes":[]}}
+CONTROL, the prop is Dynamic. flag visible before true revision 40
+g7a run {"ok":true,"data":{"revision":41}} flag visible false errors []
+g7b run {"ok":true,"data":{"revision":44}} flag visible true errors []
+THE PROP IS Fixed {"ok":true,"data":{"revision":47}}
+g7a flag visible and revision before [true,47] run {"ok":false,"error":{"code":"INVALID_INPUT","message":"Prop is not Dynamic","ids":["throw"]}} flag visible and revision after [true,47] errors [{"graphId":"g7a","kind":"runtime","error":{"code":"INVALID_INPUT","message":"Prop is not Dynamic","ids":["throw"]}}]
+g7b flag visible and revision before [true,47] run {"ok":false,"error":{"code":"INVALID_INPUT","message":"Prop is not Dynamic","ids":["throw"]}} flag visible and revision after [true,47] errors [{"graphId":"g7b","kind":"runtime","error":{"code":"INVALID_INPUT","message":"Prop is not Dynamic","ids":["throw"]}}]
+ball: frames 361 largest distance from its first place (m) 0.0 max tick gap 1
+THE PROP IS no Body {"ok":true,"data":{"revision":48}}
+g7a flag visible and revision before [true,48] run {"ok":false,"error":{"code":"INVALID_INPUT","message":"Prop is not Dynamic","ids":["throw"]}} flag visible and revision after [true,48] errors [{"graphId":"g7a","kind":"runtime","error":{"code":"INVALID_INPUT","message":"Prop is not Dynamic","ids":["throw"]}}]
+g7b flag visible and revision before [true,48] run {"ok":false,"error":{"code":"INVALID_INPUT","message":"Prop is not Dynamic","ids":["throw"]}} flag visible and revision after [true,48] errors [{"graphId":"g7b","kind":"runtime","error":{"code":"INVALID_INPUT","message":"Prop is not Dynamic","ids":["throw"]}}]
+ball: frames 361 largest distance from its first place (m) 0.0 max tick gap 1
+THE PROP IS Dynamic again {"ok":true,"data":{"revision":49}}
+g7a run {"ok":true,"data":{"revision":50}} flag visible false errors []
+g7b run {"ok":true,"data":{"revision":53}} flag visible true errors []
+remove {"ok":true,"data":{"revision":26,"keystrokes":[]}} [{"ok":true,"data":{"revision":56}}]

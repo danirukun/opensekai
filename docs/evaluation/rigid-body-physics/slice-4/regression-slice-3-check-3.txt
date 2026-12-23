@@ -1,0 +1,11 @@
+# short form of check 3. load average [9.56,10.64,9.78]
+# The character is at x = 0. qa_ball rests on the floor at x = 1. qa_ball2 rests on a Fixed plate at x = 1, centre height 1.22.
+# probe {"engine":"ready","error":null,"loadMs":189,"props":3,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.48333333333333334,"max":1},"resets":0,"skipped":[]}
+# one patch moves the character to x = 2: revision 310
+# the way back to x = 0.8 in 120 patches of 0.01 m, one after the other in one MCP session {"patches":120,"failed":0,"firstFailure":null,"seconds":1.95,"firstRevision":311,"lastRevision":430}
+{"beforeTheMove":{"qa_ball":[1,0.0999,0],"qa_ball2":[1,1.2197,0]},"framesAtRest":145}
+{"framesAfterTheMoveAndBeforeTheWayBack":221,"character":[2,0,0],"largestDistanceFromRestInTheseFrames":{"qa_ball":0.0,"qa_ball2":0.0}}
+{"wayBack":{"frames":118,"largestMoveOfTheCharacterInOneFrame":0.02,"largestTicksInOneFrame":1,"meanSpeed":0.61}}
+{"prop":"qa_ball","movedFromRestAtEnd":1.4026,"peakSpeed":0.62,"characterXAtFirstMove":1.23,"atEnd":[-0.3016,0.0999,-0.5226]}
+{"prop":"qa_ball2","movedFromRestAtEnd":4.2427,"peakSpeed":4.126,"characterXAtFirstMove":1.69,"atEnd":[-1.7911,0.0999,2.9927]}
+{"maxTickGap":2}

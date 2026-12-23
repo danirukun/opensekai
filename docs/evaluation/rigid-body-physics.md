@@ -227,7 +227,7 @@ Renderers:
 | # | Check of the contract (R29) | Result |
 | --- | --- | --- |
 | 1 | A Dynamic box falls and rests. A Dynamic sphere with bounce 0.8 bounces more than one time | Passed, from the frame values. The picture is from the output page, not from OBS |
-| 2 | A Dynamic prop rests on a Fixed prop. A Fixed prop that a transform patch moves pushes the Dynamic prop | Passed, from the frame values |
+| 2 | A Dynamic prop rests on a Fixed prop. A Fixed prop that a transform patch moves pushes the Dynamic prop | Passed at `66854c74`, from the frame values. Since `e6d4962d` a Fixed prop pushes only when its move in one frame is not more than 0.1 m and not more than 30 degrees. See [After the review](#after-the-review) |
 | 3 | The preview and the OBS output show the same place of a prop that rests | Not run with OBS. Related result: the preview and the output page show the same picture (1 pixel of 2,073,600 is different) |
 | 4 | The motion continues in OBS while the editor is minimized | Not run. Related result: with the app hidden, the lid closed, and the screen locked, the frames and the output page continued at 60 frames in each second |
 | 5 | A gizmo drag of a Dynamic prop | The drag: not run, because it needs a person at the screen. The session part passed: a transform patch puts the prop at the new place, the prop falls from there, and the saved transform is the value of the patch |
@@ -299,6 +299,7 @@ Raw output: [check-1-2.txt](rigid-body-physics/slice-2/check-1-2.txt), [check-2-
 - `qa_onshelf` rested with its centre at 0.7997 m: the top of the shelf is at 0.65 m and half of the box is 0.15 m. It moved 10 cm to the side when it landed.
 - `qa_pusher` is a Fixed box. 11 `setTransform` patches moved it from x = −2 to x = −0.9, 0.1 m in each patch, about 0.5 s apart. It pushed `qa_crate` from x = −1.03 to x = 0.22, and the crate fell on its side. The saved transform of the crate stayed `[-1,2,0]`.
 - A patch moves a Fixed prop its full distance in the steps of one frame. 0.1 m in one step is 6 m/s, so each patch was a hard hit, not a slow push.
+- This result is for the code of `66854c74`. Since `e6d4962d` a move of more than 0.1 m in one frame is not a sweep, and a patch of 0.1 m is at that limit. See [After the review](#after-the-review).
 - The crate hit the ball. The ball rolled to x = 16.46 m and stopped there.
 
 ### Check 3: the preview and the output show the same place
@@ -411,7 +412,7 @@ Failed to initialize video.  Your GPU may not be supported, or your graphics dri
 - **A ball rolls far.** The engine has no rolling resistance. The spin loss of R16 (`PROP_ANGULAR_DAMPING`, 1 in each second) stops a ball: one that rolls at 2 m/s stops after 5 m to 7.5 m in the engine test. Before this value, a ball rolled 85 m in the app and did not slow down. With it, the ball that the crate hit in check 2 stopped at 16.5 m, and 5 of the 16 props of check 7 moved 12 s after the drop. The value is a first selection, and the owner has not reviewed it.
 - **A fast and thin contact.** A contact is not fully rigid. In the engine test a ball of radius 2 cm at 300 m/s passes through a Fixed prop of 1 cm. At 40 m/s it stops.
 - **The first frame of a world** costs 4 ms to 19 ms (check 7).
-- **A Fixed prop moves in jumps.** A patch moves it the full distance in one frame, which is a hard hit (check 2). A smooth push needs a tween or many small patches.
+- **A Fixed prop moves in jumps.** A patch moves it the full distance in one frame, which is a hard hit (check 2). A smooth push needs a tween or many small patches. Since `e6d4962d`, a move of more than 0.1 m or 30 degrees in one frame is not a hit: the stage puts the Fixed prop at its place with no sweep ([After the review](#after-the-review)).
 - **The same ID in one patch.** A patch that removes an entity and makes it again with the same ID, the same `physics` group, and the same transform keeps the body and its motion. One run of check 7 did this and dropped nothing. That run is not in this evidence.
 
 ### Not verified
@@ -423,6 +424,15 @@ Failed to initialize video.  Your GPU may not be supported, or your graphics dri
 - The budget with 2 characters. Slice 3 adds the first character bodies.
 - A physical prop of a model with a skin on each mesh (the limit of slice 1 for the TV01 Stage).
 - Windows and the Linux cloud: not checked.
+
+### After the review
+
+The review of slices 1 to 3 changed the stage in commit `e6d4962d`. The contract texts are V11 and V12 of the [props and floor contract](../../spdd/prompt/2026-12-23-physics-2-props-and-floor.md).
+
+- V11: a Fixed prop that moves more than 0.1 m or 30 degrees in one frame goes to its place with no sweep, so it gives no velocity to a prop. The same rule applies to each Fixed prop and each character body in a frame in which more than 4 ticks passed.
+- V12: before a step, the engine wakes each Dynamic prop when a body was made, a body was put at a place, or a Fixed prop or a character body got a new target.
+
+Checks 1 and 2 ran again with the code of `0e310abf`, and they passed. The crate rested at 0.1999 m, the ball bounced 9 times with the same peaks, and the box rested on the shelf at 0.7997 m. The second part of check 2 has a new result: a Fixed prop pushes when each move in one frame is small (110 patches of 0.01 m pushed the crate 0.48 m). One patch of 0.3 m gives no sweep: the crate moved out of the overlap and stopped. The numbers and the raw output are in [the regression of slice 4](#regression-after-the-stage-changes-of-the-review).
 
 ## Slice 3: bodies of characters
 
@@ -613,7 +623,7 @@ No MCP tool gives the pose of a frame, so the frame tap read `avatarPoses` of ea
 
 ### Observed limits
 
-- **A prop at rest reacts one move late to a body that jumps into it.** [rest-on-body.txt](rigid-body-physics/slice-3/rest-on-body.txt): the ball was at rest on the floor at x = 1. A patch moved the character from x = 1.25 to x = 1.2, which puts a foot body about 4 cm into the ball. The ball did not move in 274 frames. A patch of 1 mm then moved the ball 0.11 m. This is also why `qa_ball` of check 3 was hit at x = 1.15: the body list puts a foot body into that ball at x = 1.2. For `qa_ball2` the body list puts the hand and the lower arm about 2 mm above the ball, so that hit can be a touch during the move. A body that a pose moves in each frame does not show this: in check 2 the ball was at rest and the arm pushed it. V12 of the slice 2 contract is the rule for this fault, and its code comes with slice 4.
+- **A prop at rest reacts one move late to a body that jumps into it.** (Corrected in `e6d4962d`: see [the regression of slice 4](#regression-after-the-stage-changes-of-the-review).) [rest-on-body.txt](rigid-body-physics/slice-3/rest-on-body.txt): the ball was at rest on the floor at x = 1. A patch moved the character from x = 1.25 to x = 1.2, which puts a foot body about 4 cm into the ball. The ball did not move in 274 frames. A patch of 1 mm then moved the ball 0.11 m. This is also why `qa_ball` of check 3 was hit at x = 1.15: the body list puts a foot body into that ball at x = 1.2. For `qa_ball2` the body list puts the hand and the lower arm about 2 mm above the ball, so that hit can be a touch during the move. A body that a pose moves in each frame does not show this: in check 2 the ball was at rest and the arm pushed it. V12 of the slice 2 contract is the rule for this fault, and its code comes with slice 4.
 - **A slow series of patches is a series of hits** (check 3).
 - **Simple shapes.** A ball stops as much as 2.4 cm in loose clothes and 2.3 cm above a flat hand. Hair, ears, a hood, and a skirt have no body. On a model with thin bare limbs the bodies of the lower arms and the lower legs are outside the skin.
 - **A ball stays on a round body.** A ball that falls exactly on the middle of the head, or of an arm, can come to rest there (checks 1 and 4).
@@ -627,3 +637,174 @@ No MCP tool gives the pose of a frame, so the frame tap read `avatarPoses` of ea
 - A character that is scaled, a model without a chest or a neck, and a pose with `raw` bones, in the running app. The tests cover them.
 - The stage time in a release bundle.
 - Windows and the Linux cloud: not checked.
+
+## Slice 4: Launch Prop and the Inspector
+
+Date: 2026-12-23. Contract: [Launch Prop and the Inspector](../../spdd/prompt/2026-12-23-physics-4-launch-prop-and-inspector.md). Code commit: `0e310abf` (the stage part of the launch is `b82778d1`, and the stage changes of the review are `e6d4962d`). Each live check on macOS below ran with the code of `0e310abf`. The evidence commit adds this section, the handbook text, and the raw output and the picture in [slice-4](rigid-body-physics/slice-4/). The UI check on Windows is a separate file of that folder; it ran at `1bcaddfd`, before the stage part of the launch.
+
+Platform: macOS 27.2.1 (Darwin 27.2.0), Apple M3 Pro, debug build from the Vite development server, shared Cargo target, Node v26.15.1. The app ran with the separate identity `com.oshi-connect.opensekai.physicsqa` and its own library. During all the live checks the lid of the Mac was closed and its screen was locked. Other work used the Mac at the same time: the 1-minute load average was 5.3 to 16.9.
+
+Renderers:
+
+- Numbers: the frame tap, which is a renderer client of `output_main`. It draws nothing.
+- Pictures: the output renderer page in headless Chrome 159.0.8154.113, backend `webgpu`, quality profile `production_v1`. This is the page that an OBS browser source loads. It is not OBS.
+- Editor preview: connected, backend `webgpu`, quality profile `preview_v1` (from `app_status`). No picture of the preview: the screen was locked, and no tool of the MCP server captures the preview.
+- OBS: not run. The lid was closed. This run did not start OBS.
+
+Assets, in the library of the separate identity only:
+
+- Catboy: `avatar_7b7c689e4e2ad3e6f6fe6cdb615ffad76d81ff788fcf61e7b9473fa73e024373` (VRM 0).
+- VRM 1 sample avatar: `avatar_12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2`. It is the second character of the cost check.
+- QA Ball: `scene_30ff50e18cab07f46ab9bd4ce22ba7445eb024264de1a3e66e810ea4a4f05dbd` (a sphere of radius 0.5 m; a scale of 0.2 gives a radius of 0.1 m).
+
+| Platform | Result |
+| --- | --- |
+| macOS | Checked: checks 4 to 7 of the table below, with the limits that each row gives. The Inspector was not checked on macOS |
+| Windows | Checks 1 to 3 and 8, and the fields of the node: see [the UI check on Windows](rigid-body-physics/slice-4/ui-check-windows.md). The flight of a launched prop was not run on Windows |
+| Linux cloud | Not checked |
+
+| # | Check of the contract (R19) | Result |
+| --- | --- | --- |
+| 1 | Inspector, prop: Body, Shape, Mass, Bounce, Friction, Body Off | In [the UI check on Windows](rigid-body-physics/slice-4/ui-check-windows.md). Not run on macOS: the screen was locked |
+| 2 | Inspector, character: with Collide off, a prop passes through the character | In [the UI check on Windows](rigid-body-physics/slice-4/ui-check-windows.md). Not run on macOS |
+| 3 | A show that is saved and opened again has the same settings. A scene with default values has no `physics` group in the file | In [the UI check on Windows](rigid-body-physics/slice-4/ui-check-windows.md). Not run on macOS |
+| 4 | A graph with a key event and Launch Prop: the prop goes in an arc to the head and hits it, in the preview and in OBS. The same for Chest and Hips | Passed for the session, from the frame values, and for the output page, with a Manual Trigger that MCP ran. The key event: not run, because no key press was possible. The preview: no picture. OBS: not run: OBS, lid closed |
+| 5 | A speed that is too low for the distance gives a straight throw | Passed, from the frame values |
+| 6 | A launch at 30 m/s does not pass through the head | Passed, from the frame values |
+| 7 | A launch of a prop that is not Dynamic shows the error on the graph, and the other effects of that run do not apply | Passed for the session: the error is in the error list of the graph, with the node ID, and the other effect did not apply. The look of the error in the panel: not run on macOS |
+| 8 | The transform fields of a prop that moves | In [the UI check on Windows](rigid-body-physics/slice-4/ui-check-windows.md). Not run on macOS |
+| OBS | The look of each check in OBS | Not run: OBS, lid closed |
+
+### Tests
+
+This part of the slice changed no code and no test, so the suites did not run again. The integrator recorded these results at `0e310abf`: `pnpm test:unit` 3671 passed and 1 skipped, `pnpm check` 0 errors, `pnpm test:integration` 164 passed and 9 skipped.
+
+### Method
+
+- All scene changes went through the MCP server of the app (`scene_patch`). The app started with an empty scene (`scene_smoke`, revision 0).
+- The graph: MCP `blueprint_edit` made each graph with one `createGraph` operation: a Manual Trigger (`event.manual`) with a wire from its `flow` output to the `flow` input of a Launch Prop node (`prop.launch`). MCP `blueprint_run` with `{graphId, triggerNodeId}` ran it. This is the session command that the Run button of the Blueprints panel sends. Each launch run had a new graph, so an error of an earlier run could not show for it.
+- The errors of a graph: MCP `blueprint_inspect` gives the list `errors`. The Blueprints panel shows the text of this list next to its title; the UI check on Windows has a picture of such a text for this node.
+- Two calls in one frame: one MCP session sent the calls one after the other with no new process between them (about 1 ms to 10 ms apart).
+- The scene of the launches: Catboy at the origin in its rest pose (a T-pose). The ball (radius 0.1 m, mass 1 kg, bounce 0.3) was at rest on the floor at `[0, 0.1, 2.5]`, 2.5 m in front of the character.
+- The places of the bodies of Catboy are the rest bodies of [bodies.json](rigid-body-physics/slice-3/bodies.json) (`finalRatios`): the head is a sphere of radius 0.1182 m at `[0, 1.6088, -0.0252]`, the chest is a capsule of radius 0.1039 m at height 1.2641 m, and the hips are a capsule of radius 0.1117 m at height 0.97 m.
+- The start speed is from the first frame after the launch. The free path of the ball fits a start speed of 8.00 m/s when gravity acts in 4 equal parts of each tick; with 1 part for each tick the fit gives 8.05 m/s. Each number below uses the fit with 4 parts.
+- "The hit" is the first frame in which the ball is more than 1 cm off that free path. The check then finds the nearest of the 17 bodies of Catboy.
+- Ticks in a frame: a frame in which more than 4 ticks passed drops ticks and changes what a Fixed prop and a character body do (V11). Each run below has at most 4 ticks between 2 frames of its tap. A run with more was done again: the first run of the Chest launch had 4 and stays in the raw output; 8 runs of the regression and 1 round of the cost check had 5 to 11 and are not used. The file [regression-slice-3-gaps.txt](rigid-body-physics/slice-4/regression-slice-3-gaps.txt) and each raw file give the value of each run.
+
+### Check 4: a launch at the head, the chest, and the hips
+
+Raw output: [check-launch.txt](rigid-body-physics/slice-4/check-launch.txt) (each path), [launch-summary.txt](rigid-body-physics/slice-4/launch-summary.txt), [pictures.txt](rigid-body-physics/slice-4/pictures.txt).
+
+| Bone | Distance to the centre of the body | Start speed | Angle above the horizontal | Angle above the straight line to the target | The hit, in ticks after the launch | Nearest body at the hit, and the gap to it | Closest distance of the centres, and the sum of the radii | Speed before and after the hit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Head | 2.94 m | 8.00 m/s | 44.3° | 13.4° | 25 | head, 0.000 m | 0.2182 m, 0.2182 m | 5.98 m/s, 1.83 m/s |
+| Chest | 2.76 m | 8.00 m/s | 37.7° | 12.8° | 22 | chest, 0.000 m | 0.2039 m, 0.2039 m | 6.51 m/s, 1.98 m/s |
+| Hips | 2.64 m | 8.00 m/s | 31.5° | 12.2° | 21 | hips, 0.000 m | 0.2118 m, 0.2117 m | 6.89 m/s, 2.10 m/s |
+
+- Each run returned `ok`, and the graph had no error. The revision of the scene did not change with a run.
+- The ball went up in an arc above the straight line to the target, touched the body that the node names, and bounced back. In each run the nearest body at the hit was the target, and the next 2 bodies were 2 cm to 14 cm away.
+- The ball did not go behind the body: the lowest z of its centre in the flight was 0.18 m to 0.22 m, and the centre of each body is at z −0.03 m to 0.01 m.
+- No frame of these 3 runs had more than 2 ticks.
+
+![Four rows of 6 pictures. Rows 1 and 2: the ball leaves the floor, goes in an arc to the head of Catboy, touches it, and comes back. Rows 3 and 4: at 3 m/s the ball goes up a little in the direction of the head and comes down on the floor](rigid-body-physics/slice-4/launch-sheet.jpg)
+
+The sheet shows the output page from the side (camera at `[4.5, 1.0, 1.2]`), one picture each 50 ms. The first 12 pictures are a launch at the head at 8 m/s, and the next 12 are a launch at 3 m/s (check 5). The pictures are from the output page, not from OBS.
+
+### Check 5: a speed that is too low
+
+- A launch at the head at 3 m/s from the same place. The root term of R14 is negative for this distance (2.53 m along the floor, 1.51 m up).
+- The start speed was 3.00 m/s. The start direction was 0.08° from the straight line to the centre of the head (30.9° above the horizontal).
+- The ball went up to a centre height of 0.22 m and came down on the floor 19 ticks after the launch, 0.81 m from its start. It touched no body: the nearest body at that frame was 1.49 m away.
+- The raw output has `graph false` for this run. The graph of an earlier run of the script, with the same ID and the same settings, was still there, so `createGraph` was refused and the run used that graph.
+
+### Check 6: a launch at 30 m/s
+
+At 30 m/s the ball moves 0.5 m in one tick. The head body and the ball are together 0.44 m thick, so a ball without continuous collision could pass in one tick.
+
+| Launch | Start speed | The hit, in ticks after the launch | Nearest body at the hit, and the gap to it | Closest distance of the centres | Speed before and after the hit | Lowest z of the centre of the ball |
+| --- | --- | --- | --- | --- | --- | --- |
+| Head, from 2.5 m | 30.00 m/s | 6 | head, 0.005 m | 0.2233 m | 29.6 m/s, 11.6 m/s | 0.185 m |
+| Head, from 6 m | 30.00 m/s | 13 | head, 0.000 m | 0.2184 m | 29.5 m/s, 8.9 m/s | 0.186 m |
+| Chest, from 2.5 m | 30.00 m/s | 6 | chest, 0.227 m (the ball was on its way back) | 0.2792 m | 29.7 m/s, 13.9 m/s | 0.247 m |
+
+- In each run the ball came back to the side of the launch. No frame had the ball behind the body.
+- The frames had at most 1, 4, and 3 ticks.
+
+### Check 7: a prop that is not Dynamic
+
+Raw output: [check-7.txt](rigid-body-physics/slice-4/check-7.txt).
+
+Two graphs had a second effect, Toggle Visibility of a box `qa_flag`: graph `g7a` before the launch node, and graph `g7b` after it.
+
+| State of the ball | Run | Result |
+| --- | --- | --- |
+| Dynamic (control) | `g7a`, then `g7b` | Each run returned `ok`. The box changed its visibility with each run, and the revision changed. The graph had no error |
+| Fixed | `g7a`, then `g7b` | Each run returned `INVALID_INPUT`, "Prop is not Dynamic", with the node ID `throw`. The error list had the same error for the graph, kind `runtime`. The visibility of the box and the revision did not change. The ball did not move (0.0 m in 361 frames) |
+| No Body | `g7a`, then `g7b` | The same result as for Fixed |
+| Dynamic again | `g7a`, then `g7b` | Each run returned `ok`, the box changed its visibility, and the error of the graph went away |
+
+### A launch that the session refuses, and a launch that the stage drops
+
+Raw output: [check-not-ready.txt](rigid-body-physics/slice-4/check-not-ready.txt), [check-dropped.txt](rigid-body-physics/slice-4/check-dropped.txt).
+
+- **"Physics is not ready".** The scene had no physical prop, so the stage was `off`. One patch gave the ball the Body Dynamic, and the run went out when the answer of the patch arrived (9 ms after the patch went out). The run returned `INVALID_INPUT`, "Physics is not ready", with the node ID, and the error list of the graph had that error. A probe that went out after the answer of the run gave `ready` 9 ms later. In a first try the two calls went out at the same moment, the run arrived before the patch that made the prop, and the message was "Prop not found". The next run of that graph, 3 s later, returned `ok` and removed the error.
+- **A dropped launch.** The run and a patch that takes the Body from the ball went out at the same moment. The run returned `ok` after 9 ms (the session accepted the launch), and the patch returned `ok` after 10 ms. The stage dropped the launch in its next frame: the error list of the graph had `INVALID_INPUT`, "Prop is not Dynamic", with the node ID, and the ball moved 0.0001 m in 301 frames. The first try gave this result.
+
+### Regression after the stage changes of the review
+
+The checks below ran again with the code of `0e310abf`, after V11 and V12 (`e6d4962d`).
+
+Raw output: [regression-slice-2.txt](rigid-body-physics/slice-4/regression-slice-2.txt), [regression-v11-shelf.txt](rigid-body-physics/slice-4/regression-v11-shelf.txt), [regression-slice-3-check-1.txt](rigid-body-physics/slice-4/regression-slice-3-check-1.txt), [regression-slice-3-check-2.txt](rigid-body-physics/slice-4/regression-slice-3-check-2.txt), [regression-slice-3-check-3.txt](rigid-body-physics/slice-4/regression-slice-3-check-3.txt), [regression-v12-rest.txt](rigid-body-physics/slice-4/regression-v12-rest.txt).
+
+| Check | Result with the code of `0e310abf` | Result of the first evidence |
+| --- | --- | --- |
+| Slice 2, check 1 | Passed. The crate (0.4 m) rested at 0.1999 m after 2 bounces (peaks 0.3558 m and 0.2047 m). The ball (bounce 0.8) bounced 9 times; the first peaks were 1.2702 m, 0.8355 m, and 0.545 m | 0.1999 m; 0.3553 m and 0.2047 m; 9 bounces; 1.2702 m, 0.8353 m, and 0.545 m |
+| Slice 2, check 2, rest on a Fixed prop | Passed. A box of 0.2 m rested with its centre at 0.7997 m on a Fixed shelf with its top at 0.7 m | 0.7997 m, with a shelf top at 0.65 m and a box of 0.3 m |
+| Slice 2, check 2, push | Passed for small moves; see the list below | 11 patches of 0.1 m |
+| Slice 3, check 1 | Passed. Head, shoulder, hand: the bottom of the ball at the contact less the top of the body was 0.000 m, 0.000 m, and −0.0001 m. The next peak of the centre was 1.9342 m, 1.6841 m, and 1.6744 m | 0.0228 m (the tap of that run has no frame for the tick of the contact), 0.000 m, −0.0001 m; 1.9342 m, 1.6831 m, 1.6744 m |
+| Slice 3, check 2 | Passed. The arm moved the ball 35 ticks after the pose change, and the ball went 1.94 m. With `collide` off the ball moved 0.0 m | 39 ticks, 1.73 m; 0.0 m |
+| Slice 3, check 3 | Passed. One patch moved the character 2 m: the 2 balls moved 0.0 m in 221 frames. Then 120 patches of 0.01 m moved the character back at 0.61 m/s: the leg pushed the ball on the floor 1.40 m (peak 0.62 m/s), and the arm pushed the ball on the plate off the plate | 0.0 m; patches of 0.05 m, each one a hit |
+
+The push of a Fixed prop (V11). The pusher is a Fixed box of 0.3 m × 0.5 m × 0.6 m, and the crate is a Dynamic box of 0.4 m at rest:
+
+- **Small moves push.** 110 patches of 0.01 m, one after the other in one MCP session, moved the pusher 1.1 m in 1.75 s (0.62 m/s; 0.02 m in one frame at most). The pusher got to the crate and pushed it 0.48 m, from x = −1 to x = −0.52. The peak speed of the crate was 1.21 m/s, and the crate stayed flat.
+- **One move of 0.3 m does not sweep.** The pusher was 1 mm from the crate. One patch moved it 0.3 m, which put it 0.3 m into the crate. The crate moved 0.2988 m, out of the overlap, with a peak speed of 2.36 m/s, and stopped there. A sweep of 0.3 m in one tick is 18 m/s.
+- **A prop on a shelf shows the difference.** A box was at rest on the Fixed shelf. One patch raised the shelf 0.09 m (below the limit): the box got 5.38 m/s, went 1.52 m above its rest height on the raised shelf, and came down on the floor. One patch raised the shelf 0.3 m (above the limit): the box did not go up. The shelf was then around the box, the box moved out of it, and it fell to the floor.
+- **One move of 0.09 m with no contact before it.** The pusher was 1 mm from the crate, and one patch moved it 0.09 m. The crate moved 0.0887 m with a peak speed of 0.71 m/s.
+- The 0.1 m patches of the first evidence are at the limit: the rule is "more than 0.1 m", and the difference of two positions that are 0.1 m apart is not always more than 0.1 m after rounding. This run did not use that step size.
+
+A prop at rest and a body that arrives (V12): the ball was at rest on the floor at x = 1, and one patch moved the character from x = 1.25 to x = 1.2, which puts a foot body into the ball. The ball moved in the first tick after the patch, 0.042 m, with a peak speed of 0.35 m/s. In the slice 3 evidence the ball did not move in 274 frames.
+
+### The stage time after V12
+
+Raw output: [cost.txt](rigid-body-physics/slice-4/cost.txt), [cost-poses.txt](rigid-body-physics/slice-4/cost-poses.txt).
+
+V12 keeps the props awake while a Fixed prop or a character body moves. The scene had 2 characters (34 bodies) and 16 Dynamic props at rest on and around them (8 spheres, 8 boxes). Each cell has the range of `stageMs.mean` of the probe calls, and the range of `stageMs.max`. This is app timing in a debug build. OBS timing: not measured.
+
+| State | Round 1 | Round 2 | Round 3 | 1-minute load average |
+| --- | --- | --- | --- | --- |
+| At rest (8 probe calls) | 0.42 to 0.80; max 1 to 2 | 0.48 to 0.67; max 1 to 2 | 0.48 to 0.63; max 1 to 2 | 6.1 to 6.3 |
+| Catboy moves, the props are at rest (6 probe calls in a pose change of 5 s) | 0.97 to 1.12; max 2 | 1.02 to 1.12; max 2 | Not used: a frame of this round had 7 ticks | 6.3 to 6.5 |
+
+- The pose change was the pose preset `controller` with a transition of 5 s. The pose of Catboy was different in each of the 300 frames of the transition. No prop moved more than 1 cm.
+- The change back to the rest pose is immediate (no frame had a different pose than the frame before it), so that window is a rest window: 0.47 ms to 0.68 ms.
+- A character that moves next to 16 props at rest costs 0.4 ms to 0.5 ms more than the rest state. The mean is then at the budget proposal of 1 ms, or as much as 0.12 ms above it, in this debug build. This state was not measured before V12, so the part of V12 in this cost is unknown. The time in a release build is unknown.
+
+### Observed limits
+
+- **One move below the limit is a sweep in one frame.** A Fixed prop that one patch moves 0.09 m gives 5.4 m/s to a prop that rests on it (the shelf above). V11 stops this only above 0.1 m or 30 degrees. A smooth move needs many small moves.
+- **A prop on a Fixed prop that jumps does not stay on it.** After a jump of 0.3 m up, the shelf was around the box, and the box fell to the floor.
+- **The node aims one time.** The target is the place of the body in the frame of the launch. The checks used a character that did not move.
+- **The first launch can come too early.** A run in the first frames after the first physical prop gets its Body fails with "Physics is not ready" (the engine loads in about 0.19 s). The error stays on the graph until the next run that applies.
+- **A fast ball goes far after the hit.** After the launch at 30 m/s the ball came back and rolled to z = 17.5 m. The engine has no rolling resistance (a limit of slice 2).
+
+### Not verified
+
+- OBS output: the picture of this section is from the output page in headless Chrome.
+- The key event of check 4, and each key event: no key press was possible. The trigger of each run was a Manual Trigger through MCP.
+- The preview, as a picture.
+- The Inspector sections and the Blueprints panel on macOS. The UI check on Windows has them, at a commit before the stage part of the launch; no launch flew on Windows.
+- A launch at a character that moves, a launch at a character with live tracking, and a launch with 2 characters.
+- The messages "Prop not found" (as a planned case), "Character not found", "Prop has no physics body", and "Character has no physics bodies" in the running app. The tests cover them.
+- The stage time in a release bundle, and the stage time of a moving character before V12.
+- The Linux cloud: not checked.

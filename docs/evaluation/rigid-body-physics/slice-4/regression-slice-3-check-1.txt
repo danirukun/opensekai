@@ -1,0 +1,10 @@
+# probe
+{"engine": "ready", "error": null, "loadMs": 189, "props": 1, "characterBodies": 17, "reacting": [], "steps": 1, "stageMs": {"mean": 0.3333333333333333, "max": 5}, "resets": 0, "skipped": []}
+{"case":"head","body":"head","bodyTop":1.7269,"dropFrom":2.3,"lowestCentreAtFirstContact":1.8269,"lowestBottom":1.7269,"bottomLessBodyTop":-0.0,"ticksToContact":18,"nextPeakCentre":1.9342,"placeAtPeak":[0,1.9342,-0.0244],"lowestCentreInTap":1.8261,"last":[0,1.8261,-0.0093]}
+samples around the contact [[57786,1.9458],[57787,1.9004],[57788,1.8524],[57789,1.8269],[57790,1.8497],[57791,1.8698],[57792,1.8872]]
+{"case":"shoulder","body":"leftUpperArm","bodyTop":1.392,"dropFrom":2.3,"lowestCentreAtFirstContact":1.492,"lowestBottom":1.392,"bottomLessBodyTop":0.0,"ticksToContact":24,"nextPeakCentre":1.6841,"placeAtPeak":[0.24,1.6841,-0.0275],"lowestCentreInTap":1.4671,"last":[0.24,1.4671,-0.1081]}
+samples around the contact [[58083,1.6331],[58084,1.5714],[58085,1.507],[58086,1.492],[58087,1.523],[58088,1.5513],[58089,1.5768]]
+{"case":"hand","body":"leftHand","bodyTop":1.3824,"dropFrom":2.3,"lowestCentreAtFirstContact":1.4823,"lowestBottom":1.3823,"bottomLessBodyTop":-0.0001,"ticksToContact":24,"nextPeakCentre":1.6744,"placeAtPeak":[0.6765,1.6744,-0.0235],"lowestCentreInTap":0.1878,"last":[0.759,0.1878,0.3968]}
+samples around the contact [[58370,1.6331],[58371,1.5714],[58372,1.507],[58373,1.4823],[58374,1.5133],[58375,1.5416],[58376,1.5672]]
+# probe
+{"engine": "ready", "error": null, "loadMs": 189, "props": 1, "characterBodies": 17, "reacting": [], "steps": 1, "stageMs": {"mean": 0.2833333333333333, "max": 1}, "resets": 0, "skipped": []}
