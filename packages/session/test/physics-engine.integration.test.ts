@@ -110,6 +110,58 @@ it('a prop at rest falls when its Fixed support is removed or moves away (Rapier
     moved.free();
 });
 
+// V12: a body at rest sleeps, and a body that only arrives does not wake it. Without the wake rule of the engine, the crate of
+// these three cases stayed at x 0, inside the wall.
+it('a prop at rest moves out of a Fixed body that arrives in one step, is put into it, or is made in it (Rapier WASM boundary)', () => {
+    const crate = body('crate', box([0.2, 0.2, 0.2]), [0, 0.2, 0]), wall = body('wall', box([0.2, 0.5, 0.5]), [-2, 0.5, 0], { kind: 'kinematic' });
+    // At this place the wall is 0.2 m inside the crate: its right face is at x 0.
+    const inside: Vec3 = [-0.2, 0.5, 0];
+    const cases: Record<string, (world: PhysicsWorld) => void> = {
+        target: world => world.setTarget('wall', inside, UPRIGHT),
+        place: world => world.place('wall', inside, UPRIGHT),
+        made: world => world.setBodies([crate, { ...wall, id: 'second', position: inside }]),
+    };
+    for (const [name, disturb] of Object.entries(cases)) {
+        const world = worldOf(crate, wall);
+        run(world, 120);
+        expect(world.read('crate')!.linear, name).toEqual([0, 0, 0]);
+        disturb(world);
+        let fastest = 0;
+        run(world, 120, () => { fastest = Math.max(fastest, speed(world, 'crate')); });
+        // The crate is out of the wall after 2 s, and the engine did not throw it: its largest speed is 0.19 m/s to 0.2 m/s.
+        expect(world.read('crate')!.position[0], name).toBeGreaterThan(0.195);
+        expect(world.read('crate')!.position[0], name).toBeLessThan(0.25);
+        expect(fastest, name).toBeLessThan(0.5);
+        world.free();
+    }
+});
+
+// Slice 3 saw a prop at rest that moved one frame late when a patch moved a character into it.
+it('a ball at rest moves in the first step after a character body is put into it (Rapier WASM boundary)', () => {
+    const world = worldOf(body('ball', ball(0.1), [0, 0.1, 0]), body('hand', ball(0.2), [5, 0.1, 0], { class: 'character', kind: 'kinematic' }));
+    run(world, 120);
+    expect(world.read('ball')!.position[0]).toBe(0);
+    // The centres are 0.2 m apart, and the sum of the radii is 0.3 m.
+    world.place('hand', [0.2, 0.1, 0], UPRIGHT);
+    // The first step moves the ball 1.3 cm away from the hand.
+    world.step();
+    expect(world.read('ball')!.position[0]).toBeLessThan(-0.01);
+    run(world, 120);
+    expect(world.read('ball')!.position[0]).toBeLessThan(-0.099);
+    world.free();
+});
+
+it('a prop at rest stays at rest when no body is made, put at a place, or moved (Rapier WASM boundary)', () => {
+    const world = worldOf(body('crate', box([0.2, 0.2, 0.2]), [0, 0.2, 0]), body('shelf', box([1, 0.1, 1]), [3, 1, 0], { kind: 'kinematic' }));
+    run(world, 120);
+    const rest = world.read('crate')!;
+    expect(rest.linear).toEqual([0, 0, 0]);
+    // A target that is the place of the body is not a move.
+    run(world, 120, () => world.setTarget('shelf', [3, 1, 0], UPRIGHT));
+    expect(world.read('crate')).toEqual(rest);
+    world.free();
+});
+
 it('friction of a contact is the mean of the two bodies (Rapier WASM boundary)', () => {
     // Prop friction 0 and floor friction 0.8 give 0.4: the box loses 0.4 g of speed in each second.
     const world = worldOf(body('crate', box([0.2, 0.2, 0.2]), [0, 0.2, 0], { friction: 0 }));

@@ -47,8 +47,12 @@ export interface StageOptions {
 
 const loadRapier: EngineLoader = () => import('./rapier-engine').then(module => module.loadRapierEngine());
 const RESET_TICKS = PHYSICS_RESET_LIMIT.seconds / PHYSICS_STEP_SECONDS;
-const textOf = (error: unknown) => {
-    const text = (error instanceof Error ? error.message : String(error)).slice(0, PHYSICS_PROBE_LIMITS.errorLength);
+/** The probe text of a failure. R22: it cannot throw, and a value without a text form gives "Unknown error". */
+const textOf = (error: unknown): string => {
+    let full: unknown;
+    try { full = error instanceof Error ? error.message : String(error); } catch { full = null; }
+    if (typeof full !== 'string') return 'Unknown error';
+    const text = full.slice(0, PHYSICS_PROBE_LIMITS.errorLength);
     // The cut must not leave the first half of a surrogate pair: the host rejects that text.
     const last = text.charCodeAt(text.length - 1);
     return last >= 0xd800 && last <= 0xdbff ? text.slice(0, -1) : text;
@@ -78,7 +82,12 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
     let skipped: BodyPlan['skipped'] = [];
     let logged = false;
 
-    const logOnce = (failure: unknown) => { if (!logged) log(failure); logged = true; };
+    // R22: a log function that throws does not stop the frame.
+    const logOnce = (failure: unknown) => {
+        if (logged) return;
+        logged = true;
+        try { log(failure); } catch { /* The failure is in the probe. */ }
+    };
     const freeWorld = () => {
         try { world?.free(); } catch (failure) { logOnce(failure); }
         world = null;
@@ -122,6 +131,8 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
         sync(current, plan);
         // R14: one step for each tick since the last frame, and one step in the first frame of a world.
         steps = lastTick === null ? 1 : Math.max(0, Math.min(tick - lastTick, PHYSICS_MAX_STEPS));
+        // V11: the stage dropped ticks of this frame. A sweep would give the move of all the ticks the speed of the steps.
+        const late = lastTick !== null && tick - lastTick > PHYSICS_MAX_STEPS;
         lastTick = tick;
         // Slice 3 R8: a character whose root made a teleport since the last frame. Its bodies go to their places with no sweep.
         const last = roots, teleported = new Set<Id>();
@@ -138,7 +149,10 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
         for (const spec of plan) {
             const body = bodies.get(spec.id)!;
             if (same(body.position, spec.position) && same(body.rotation, spec.rotation)) continue;
-            if (spec.kind === 'kinematic' && !teleported.has(spec.entityId)) {
+            // V11: a Fixed prop that goes more than the teleport limits in one frame has no sweep, as a character that makes a teleport.
+            const jump = late || (spec.class === 'character' ? teleported.has(spec.entityId)
+                : isTeleport({ position: body.position, rotation: body.rotation, scale: 1 }, { position: spec.position, rotation: spec.rotation, scale: 1 }));
+            if (spec.kind === 'kinematic' && !jump) {
                 // R13 and D7: the target of a Fixed prop, and of a character body (slice 3 R7), goes to the new input in equal parts over the steps.
                 if (steps > 0) moving.push({ spec, from: { position: body.position, rotation: body.rotation } });
                 else continue;
@@ -177,6 +191,13 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
             try { plan = planBodies(input.scene, record, input.poses); } catch (failure) { logOnce(failure); return unchanged; }
             skipped = plan.skipped;
             if (state === 'failed') return unchanged;
+            if (state === 'stopped') {
+                // R19: only a new revision ends `stopped`, also when the plan has no body.
+                if (input.revision === stoppedRevision) return unchanged;
+                resetTicks = [];
+                error = null;
+                stoppedRevision = null;
+            }
             if (plan.bodies.length === 0) {
                 // R17: no body, so no world. A load that is in work continues.
                 if (world) freeWorld();
@@ -186,11 +207,6 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
             if (!engine) {
                 if (state !== 'loading') startLoad();
                 return unchanged;
-            }
-            if (state === 'stopped') {
-                if (input.revision === stoppedRevision) return unchanged;
-                resetTicks = [];
-                error = null;
             }
             state = 'ready';
             let output = unchanged;

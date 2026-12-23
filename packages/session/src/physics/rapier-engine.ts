@@ -29,7 +29,12 @@ function createWorld(options: WorldOptions): PhysicsWorld {
     world.timestep = options.stepSeconds;
     world.createCollider(ColliderDesc.cuboid(FLOOR_HALF_WIDTH, FLOOR_HALF_HEIGHT, FLOOR_HALF_WIDTH).setTranslation(0, -FLOOR_HALF_HEIGHT, 0)
         .setFriction(options.floor.friction).setRestitution(options.floor.bounce).setRestitutionCombineRule(CoefficientCombineRule.Max).setCollisionGroups(FLOOR_GROUPS));
-    const bodies = new Map<string, { key: string; body: RigidBody }>();
+    // `position` and `rotation`: the last place or target that the world got for the body.
+    const bodies = new Map<string, { key: string; body: RigidBody; position: Vec3; rotation: Quat }>();
+    // V12: a body at rest sleeps, and a body that only arrives in its place does not wake it. So a body that was made, a body
+    // that was put at a place, and a kinematic body with a new target wake each dynamic body before the next step.
+    let disturbed = false;
+    const same = (a: readonly number[], b: readonly number[]) => a.every((value, index) => value === b[index]);
     const make = (spec: BodySpec): RigidBody => {
         const description = spec.kind === 'dynamic' ? RigidBodyDesc.dynamic().setCcdEnabled(true).setSoftCcdPrediction(CONTACT_PREDICTION) : RigidBodyDesc.kinematicPositionBased();
         const body = world.createRigidBody(description.setAngularDamping(spec.angularDamping).setTranslation(...spec.position).setRotation(rotationOf(spec.rotation)));
@@ -50,11 +55,19 @@ function createWorld(options: WorldOptions): PhysicsWorld {
                 world.removeRigidBody(entry.body);
                 bodies.delete(id);
             }
-            for (const spec of specs) if (!bodies.has(spec.id)) bodies.set(spec.id, { key: wanted.get(spec.id)!, body: make(spec) });
+            for (const spec of specs) {
+                if (bodies.has(spec.id)) continue;
+                bodies.set(spec.id, { key: wanted.get(spec.id)!, body: make(spec), position: spec.position, rotation: spec.rotation });
+                disturbed = true;
+            }
         },
         place(id, position, rotation) {
-            const body = find(id);
-            if (!body) return;
+            const entry = bodies.get(id);
+            if (!entry) return;
+            const { body } = entry;
+            entry.position = position;
+            entry.rotation = rotation;
+            disturbed = true;
             body.setTranslation(vector(position), true);
             body.setRotation(rotationOf(rotation), true);
             if (body.isKinematic()) { body.setNextKinematicTranslation(vector(position)); body.setNextKinematicRotation(rotationOf(rotation)); return; }
@@ -62,8 +75,13 @@ function createWorld(options: WorldOptions): PhysicsWorld {
             body.setAngvel(ZERO, true);
         },
         setTarget(id, position, rotation) {
-            const body = find(id);
-            if (!body?.isKinematic()) return;
+            const entry = bodies.get(id);
+            if (!entry?.body.isKinematic()) return;
+            const { body } = entry;
+            // A target that is the place of the body is not a move.
+            if (!same(entry.position, position) || !same(entry.rotation, rotation)) disturbed = true;
+            entry.position = position;
+            entry.rotation = rotation;
             body.setNextKinematicTranslation(vector(position));
             body.setNextKinematicRotation(rotationOf(rotation));
         },
@@ -73,7 +91,11 @@ function createWorld(options: WorldOptions): PhysicsWorld {
             body.setLinvel(vector(linear), true);
             body.setAngvel(vector(angular), true);
         },
-        step: () => world.step(),
+        step() {
+            if (disturbed) for (const { body } of bodies.values()) if (body.isDynamic()) body.wakeUp();
+            disturbed = false;
+            world.step();
+        },
         read(id): BodyState | null {
             const body = find(id);
             if (!body) return null;

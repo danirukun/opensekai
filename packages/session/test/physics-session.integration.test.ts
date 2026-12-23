@@ -84,6 +84,35 @@ it('a transform patch puts a Dynamic prop at its new place, and a Fixed prop tha
     expect(session.probePhysics()).toMatchObject({ engine: 'ready', props: 2, resets: 0 });
 });
 
+// Slice 2 V11 and V12. Before these rules, the same patch threw the crate up at 18.8 m/s.
+it('a Fixed prop that one patch raises by 0.3 m under a prop at rest does not throw it (session API and Rapier WASM boundary)', async () => {
+    const scene = makeSmokeScene();
+    // The shelf is 1 m high with its top at 1 m. The crate of 0.4 m rests on it with its centre at 1.2 m.
+    scene.entities.push(prop('shelf', [0, 0.5, 0], group({ body: 'fixed' }), [2, 1, 2]), prop('crate', [0, 1.2, 0], group(), [0.4, 0.4, 0.4]));
+    const session = createSession(scene, 'physics');
+    const clock = clockOf(session);
+    clock.next();
+    await clock.untilReady();
+    for (let i = 0; i < 120; i++) clock.next();
+    let last = place(clock.next(), 'crate').position;
+    expect(last[1]).toBeCloseTo(1.2, 2);
+    expect(patch(session, [{ kind: 'setTransform', entityId: 'shelf', transform: { position: [0, 0.8, 0], rotation: [0, 0, 0, 1], scale: [2, 1, 2] } }]).ok).toBe(true);
+    let fastest = 0, highest = 0;
+    for (let i = 0; i < 240; i++) {
+        const next = place(clock.next(), 'crate').position;
+        fastest = Math.max(fastest, Math.hypot(next[0] - last[0], next[1] - last[1], next[2] - last[2]) * 60);
+        highest = Math.max(highest, next[1]);
+        last = next;
+    }
+    // The top of the shelf is at 1.3 m: the engine moves the crate out of the shelf, and the crate rests on it.
+    // Measured: the largest speed is 2.3 m/s, the crate does not go above its rest place, and it goes 3.4 cm to the side.
+    expect(fastest).toBeLessThan(4);
+    expect(highest).toBeLessThan(1.52);
+    expect(last[1]).toBeCloseTo(1.5, 2);
+    expect(Math.hypot(last[0], last[2])).toBeLessThan(0.1);
+    expect(session.probePhysics()).toMatchObject({ engine: 'ready', props: 2, resets: 0 });
+});
+
 it('a scene replace makes a new world with the props at their saved places (session API and Rapier WASM boundary)', async () => {
     const scene = makeSmokeScene();
     scene.entities.push(prop('crate', [0, 3, 0], group()));

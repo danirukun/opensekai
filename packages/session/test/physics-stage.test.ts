@@ -13,7 +13,7 @@ import { createPhysicsStage, FLOOR_BOUNCE, FLOOR_FRICTION, PHYSICS_GRAVITY, PHYS
 interface StubBody { key: string; spec: BodySpec; state: BodyState; target: { position: Vec3; rotation: Quat } | null }
 interface StubWorld extends PhysicsWorld { options: WorldOptions; bodies: Map<string, StubBody>; calls: string[]; targets: Quat[]; steps: number; freed: boolean }
 function harness() {
-    const state = { clock: 0, throwSteps: 0, poison: null as string | null, loads: 0, logs: [] as unknown[], records: [] as AssetRecord[] };
+    const state = { clock: 0, throwSteps: 0, thrown: undefined as unknown, poison: null as string | null, loads: 0, logs: [] as unknown[], records: [] as AssetRecord[] };
     const worlds: StubWorld[] = [];
     const engine: PhysicsEngine = {
         createWorld(options) {
@@ -31,7 +31,7 @@ function harness() {
                 setVelocity(id, linear, angular) { const body = bodies.get(id); if (body) body.state = { ...body.state, linear, angular }; },
                 step() {
                     state.clock += 0.5;
-                    if (state.throwSteps > 0) { state.throwSteps -= 1; throw new Error('step failed'); }
+                    if (state.throwSteps > 0) { state.throwSteps -= 1; throw state.thrown === undefined ? new Error('step failed') : state.thrown; }
                     world.steps += 1;
                     for (const body of bodies.values()) {
                         if (body.spec.kind === 'dynamic') body.state.position[1] -= 1;
@@ -180,29 +180,80 @@ it('keeps the body of a Dynamic prop while its input does not change, and puts i
     const turned = sceneOf(prop('crate', [3, 20, 0], group(), { rotation: [0, 1, 0, 0] }));
     expect(placeOf(frame(h.stage, turned, 5).scene, 'crate')).toMatchObject({ position: [3, 19, 0], rotation: [0, 1, 0, 0] });
 });
-// R13 and D7.
+// R13 and D7. The moves are below the teleport limits (V11).
 it('moves the target of a Fixed prop in equal parts over the steps of a frame, and keeps its input transform in the output', async () => {
     const h = await readyWith(prop('shelf', [0, 1, 0], group({ body: 'fixed' })));
     frame(h.stage, h.scene, 1);
     expect(h.world().calls.filter(call => call.startsWith('target'))).toEqual([]);
-    const moved = sceneOf(prop('shelf', [4, 1, 2], group({ body: 'fixed' })));
+    const moved = sceneOf(prop('shelf', [0.0625, 1, 0.03125], group({ body: 'fixed' })));
     const out = frame(h.stage, moved, 5);
-    expect(h.world().calls.filter(call => call.startsWith('target'))).toEqual(['target shelf 1,1,0.5', 'target shelf 2,1,1', 'target shelf 3,1,1.5', 'target shelf 4,1,2']);
+    expect(h.world().calls.filter(call => call.startsWith('target'))).toEqual(['target shelf 0.015625,1,0.0078125', 'target shelf 0.03125,1,0.015625', 'target shelf 0.046875,1,0.0234375', 'target shelf 0.0625,1,0.03125']);
+    expect(h.world().calls.filter(call => call.startsWith('place'))).toEqual([]);
     expect(out.scene.entities.find(entity => entity.id === 'shelf')).toBe(moved.entities.find(entity => entity.id === 'shelf'));
     // In a frame without a step the target waits for the next frame.
-    const again = sceneOf(prop('shelf', [5, 1, 2], group({ body: 'fixed' })));
+    const again = sceneOf(prop('shelf', [0.125, 1, 0.03125], group({ body: 'fixed' })));
     frame(h.stage, again, 5);
     frame(h.stage, again, 6);
-    expect(h.world().calls.filter(call => call.startsWith('target')).slice(4)).toEqual(['target shelf 5,1,2']);
+    expect(h.world().calls.filter(call => call.startsWith('target')).slice(4)).toEqual(['target shelf 0.125,1,0.03125']);
 });
 it('turns the target of a Fixed prop in equal parts', async () => {
     const h = await readyWith(prop('shelf', [0, 1, 0], group({ body: 'fixed' })));
     frame(h.stage, h.scene, 1);
-    frame(h.stage, sceneOf(prop('shelf', [0, 1, 0], group({ body: 'fixed' }), { rotation: [0, 1, 0, 0] })), 3);
-    // A half turn about Y in two steps: a quarter turn, then the half turn.
+    const turn = (degrees: number): Quat => [0, Math.sin(degrees * Math.PI / 360), 0, Math.cos(degrees * Math.PI / 360)];
+    frame(h.stage, sceneOf(prop('shelf', [0, 1, 0], group({ body: 'fixed' }), { rotation: turn(20) })), 3);
+    // A turn of 20 degrees about Y in two steps: 10 degrees, then 20 degrees.
     expect(h.world().targets.length).toBe(2);
-    h.world().targets[0]!.forEach((value, i) => expect(value).toBeCloseTo([0, Math.SQRT1_2, 0, Math.SQRT1_2][i]!, 9));
-    h.world().targets[1]!.forEach((value, i) => expect(value).toBeCloseTo([0, 1, 0, 0][i]!, 9));
+    h.world().targets[0]!.forEach((value, i) => expect(value).toBeCloseTo(turn(10)[i]!, 9));
+    h.world().targets[1]!.forEach((value, i) => expect(value).toBeCloseTo(turn(20)[i]!, 9));
+    expect(h.world().calls.filter(call => call.startsWith('place'))).toEqual([]);
+});
+// R13 and V11.
+it('puts a Fixed prop at its place, with no sweep, when its input moves more than the teleport limits in one frame', async () => {
+    const h = await readyWith(prop('shelf', [0, 1, 0], group({ body: 'fixed' })));
+    const fixed = (position: Vec3, rotation: Quat = [0, 0, 0, 1]) => sceneOf(prop('shelf', position, group({ body: 'fixed' }), { rotation }));
+    const calls = (kind: string) => h.world().calls.filter(call => call.startsWith(kind));
+    frame(h.stage, h.scene, 1);
+    // 0.3 m in one frame of one step.
+    const out = frame(h.stage, fixed([0, 1.3, 0]), 2);
+    expect(calls('place')).toEqual(['place shelf 0,1.3,0']);
+    expect(calls('target')).toEqual([]);
+    expect(h.world().bodies.get('shelf')!.state.position).toEqual([0, 1.3, 0]);
+    expect(placeOf(out.scene, 'shelf').position).toEqual([0, 1.3, 0]);
+    // The limit is for the move of one frame, also when the frame makes 4 steps.
+    frame(h.stage, fixed([0, 1.3 + TELEPORT_LIMITS.metres * 2, 0]), 6);
+    expect(calls('place').length).toBe(2);
+    expect(calls('target')).toEqual([]);
+    // A turn of 45 degrees about Y.
+    const turned: Quat = [0, Math.sin(Math.PI / 8), 0, Math.cos(Math.PI / 8)];
+    frame(h.stage, fixed([0, 1.3 + TELEPORT_LIMITS.metres * 2, 0], turned), 7);
+    expect(calls('place').length).toBe(3);
+    expect(calls('target')).toEqual([]);
+    // A move below the limits is a sweep again, from the place of the last frame.
+    frame(h.stage, fixed([0, 1.3 + TELEPORT_LIMITS.metres * 2.5, 0], turned), 8);
+    expect(calls('place').length).toBe(3);
+    expect(calls('target')).toEqual([`target shelf 0,${1.3 + TELEPORT_LIMITS.metres * 2.5},0`]);
+    // A jump in a frame that makes no step also puts the body at its place.
+    frame(h.stage, fixed([5, 1, 0], turned), 8);
+    expect(calls('place').at(-1)).toBe('place shelf 5,1,0');
+    expect(calls('place').length).toBe(4);
+    expect(calls('target').length).toBe(1);
+});
+it('puts each kinematic body at its place, with no sweep, in a frame in which more ticks passed than the maximum', async () => {
+    const h = await readyWith(prop('shelf', [0, 1, 0], group({ body: 'fixed' })), prop('crate', [3, 50, 0], group()));
+    const scene = (x: number) => sceneOf(prop('shelf', [x, 1, 0], group({ body: 'fixed' })), prop('crate', [3, 50, 0], group()));
+    const calls = (kind: string) => h.world().calls.filter(call => call.startsWith(kind));
+    frame(h.stage, h.scene, 1);
+    // 0.03125 m in a frame of the maximum of ticks: a sweep.
+    frame(h.stage, scene(0.03125), 1 + PHYSICS_MAX_STEPS);
+    expect(calls('target').length).toBe(PHYSICS_MAX_STEPS);
+    expect(calls('place')).toEqual([]);
+    // The same move in a frame that is one tick later than the maximum: the stage dropped a tick, so the move has no speed.
+    frame(h.stage, scene(0.0625), 2 + 2 * PHYSICS_MAX_STEPS);
+    expect(calls('target').length).toBe(PHYSICS_MAX_STEPS);
+    expect(calls('place')).toEqual(['place shelf 0.0625,1,0']);
+    expect(h.stage.probe().steps).toBe(PHYSICS_MAX_STEPS);
+    // The Dynamic prop is not put at a place: its input did not change.
+    expect(h.world().bodies.get('crate')!.state.position[1]).toBe(50 - 1 - 2 * PHYSICS_MAX_STEPS);
 });
 
 // R12.
@@ -308,6 +359,49 @@ it('does not stop for resets that are more than 10 s apart', async () => {
     // 4 resets, with 601 ticks from the first to the fourth.
     for (const tick of [1, 300, 500, 602]) { h.state.throwSteps = 1; frame(h.stage, h.scene, tick); }
     expect(h.stage.probe()).toMatchObject({ engine: 'ready', resets: 4 });
+});
+
+// R19.
+it('stays stopped, with its error text, when the plan loses its bodies, and ends only when the scene revision changes', async () => {
+    const h = await readyWith(prop('crate', [0, 50, 0], group()));
+    h.state.throwSteps = 100;
+    for (let tick = 1; tick <= PHYSICS_RESET_LIMIT.resets + 1; tick++) frame(h.stage, h.scene, tick);
+    h.state.throwSteps = 0;
+    const stopped = { engine: 'stopped', error: 'step failed', resets: PHYSICS_RESET_LIMIT.resets + 1, props: 0 };
+    expect(h.stage.probe()).toMatchObject(stopped);
+    const worlds = h.worlds.length, empty = sceneOf(prop('crate', [0, 50, 0]));
+    expect(frame(h.stage, empty, 10).scene).toBe(empty);
+    expect(h.stage.probe()).toMatchObject(stopped);
+    // The bodies come back at the same revision: the stage is stopped as before.
+    expect(frame(h.stage, h.scene, 11).scene).toBe(h.scene);
+    expect(h.stage.probe()).toMatchObject(stopped);
+    expect(h.worlds.length).toBe(worlds);
+    // A new revision with an empty plan ends the state: off, with no error text.
+    frame(h.stage, empty, 12, 1);
+    expect(h.stage.probe()).toMatchObject({ engine: 'off', error: null, stageMs: null });
+    // One failure after that is one reset of a new count, not a stop.
+    h.state.throwSteps = 1;
+    frame(h.stage, h.scene, 13, 1);
+    expect(h.stage.probe()).toMatchObject({ engine: 'ready', error: null, resets: PHYSICS_RESET_LIMIT.resets + 2 });
+    expect(placeOf(frame(h.stage, h.scene, 14, 1).scene, 'crate').position).toEqual([0, 49, 0]);
+});
+// R22.
+it('gives "Unknown error" for a failure value that has no text form, and does not throw', async () => {
+    const h = await readyWith(prop('crate', [0, 50, 0], group()));
+    // A value without a prototype has no conversion to a string.
+    h.state.thrown = Object.create(null);
+    h.state.throwSteps = 100;
+    for (let tick = 1; tick <= PHYSICS_RESET_LIMIT.resets + 1; tick++) expect(frame(h.stage, h.scene, tick).scene).toBe(h.scene);
+    expect(h.stage.probe()).toMatchObject({ engine: 'stopped', error: 'Unknown error', resets: PHYSICS_RESET_LIMIT.resets + 1 });
+    expect(PhysicsProbeSchema.safeParse(h.stage.probe()).success).toBe(true);
+    const loading = harness();
+    frame(loading.stage, sceneOf(prop('crate', [0, 5, 0], group())), 0);
+    await loading.fail(Object.create(null));
+    expect(loading.stage.probe()).toMatchObject({ engine: 'failed', error: 'Unknown error' });
+    // A message that is not a string, and a log function that throws.
+    const thrown = createPhysicsStage({ record: () => undefined, load: () => { throw Object.assign(new Error('x'), { message: 5 }); }, log: () => { throw new Error('log failed'); } });
+    expect(frame(thrown, sceneOf(prop('crate', [0, 5, 0], group())), 0).scene).toBeDefined();
+    expect(thrown.probe()).toMatchObject({ engine: 'failed', error: 'Unknown error' });
 });
 
 // R20.
@@ -441,6 +535,16 @@ it('puts each body of a character at its place, with no sweep, when the root of 
     h.run([poseOf()], 4, movedBy(h.scene, 9));
     expect(h.calls('place').length).toBe(3 * 17);
     expect(h.calls('target').length).toBe(17);
+});
+it('puts the bodies of a character at their places, with no sweep, in a frame in which more ticks passed than the maximum (slice 2 V11)', async () => {
+    const h = await readyWithCharacter();
+    h.run([poseOf()], 1);
+    h.run([ARM_TURNED], 2 + PHYSICS_MAX_STEPS);
+    expect(h.calls('place').length).toBe(3);
+    expect(h.calls('target')).toEqual([]);
+    const result = skeletonOf(ARM_TURNED, RIG, { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] });
+    if (!result.ok) throw new Error(result.reason);
+    near(h.world().bodies.get('performer:leftHand')!.state.position, result.skeleton.bones.leftHand!.position);
 });
 it('moves a limb that goes far in one frame as a sweep, when the root does not make a teleport (slice 3 R8)', async () => {
     const h = await readyWithCharacter();
