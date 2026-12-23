@@ -1,0 +1,234 @@
+Slice 5, hit reaction: trace of the hit impulse in Node, with the real engine and the real stage, new code
+Date: 2026-12-23, 17:17 to 17:22 UTC. Commit: 6d07267a. The last commit that changed the engine adapter, the stage, or the reaction module is 54600910 (the anchor rule).
+The worktree had 2 changes of the product code that were not committed at the time of the runs: findHits reads the rehit count only from an own entry of
+its object, and the stage reads the default Reaction from PHYSICS_DEFAULTS (value 1). They change no number here: the prop ID is "ball" and Reaction is 1.
+Earlier runs on the same day at commit 4051c32b, before these 2 changes, had the cases of question 2 and question 3 without the shots at 4.5 m/s, and
+gave the same numbers for them. They had also question 1 at 6 m/s with other start distances (steps of 2.5 mm): the ranges agree within 0.01 degrees.
+The output of those earlier runs was not kept.
+This is a function trace. It is not a timing check. The app, the VM, and OBS were not used. Angles are in degrees. Impulses are in N s.
+
+Rig
+- Node (Vitest, the integration project). The engine is the real adapter (rapier-engine.ts, Rapier 0.21.0). The stage is the real stage
+  (createPhysicsStage). The step is 1/60 s, with one step for each frame.
+- Character: the rig of packages/session/test/physics-reaction.integration.test.ts. It is a VRM 0 record with bone positions that give the bodies of
+  Catboy (docs/evaluation/rigid-body-physics/slice-3/bodies.json), in the rest pose, at the origin, with no input pose. It is not the Catboy asset.
+- Bodies at scale 1: head, a sphere of radius 0.1182 m with its centre at [0, 1.6088, -0.0253], 6.9161 kg. Neck 0.2793 kg. Chest 8.7203 kg.
+- Prop: one sphere of radius 0.1 m with the ID "ball", friction 0.5, Reaction 1. Question 1 has also a box with sides of 0.2 m.
+- Agreement of the rig with the running app (edge-cases-anchor.txt and edge-scale-mass-anchor.txt, Launch Prop at Head from [0, 0.1, 2.5]):
+    case                         this rig, neck / head   running app, neck / head
+    scale 1, 1 kg, 8 m/s         21.09 / 18.93           21.11 / 18.96
+    scale 1.5, 1 kg, 8 m/s        4.07 /  3.87            4.08 /  3.88
+    scale 1.5, 10 kg, 8 m/s      15.22 / 13.98           15.23 / 13.99
+    scale 0.5, 1 kg, 8 m/s       30.00 / 29.51           30.00 / 29.55
+    scale 1, 1000 kg, 30 m/s      2.60 /  4.23            2.60 /  4.24
+  For the last row the ball after the hit step is at [0, 1.5333, 0.1849] with 11.64 m/s on the rig, and the app gave [0, 1.5333, 0.1849] with 11.62 m/s.
+
+Method
+- The trace is one Vitest file that is not in the repository. It puts a wrapper on the world that the engine makes. For each step the wrapper
+  records the velocity of the ball before and after the step, the result of contacts() (bone, impulse, normal, point), the setKind and applyImpulse
+  commands of the stage, and the velocities of the head body and the neck body. The offsets come from boneOffsets of the output pose of each frame.
+- Hit step: the step whose contacts start a reaction (the stage makes the bodies dynamic before the next step).
+- Hit impulse: the sum of the contact impulses of the prop and the character in the hit step. This is the value that findHits gives.
+- Impact sum: the sum of the contact impulses of the steps in a row that have a contact impulse, from the first contact.
+- Used impulse: 4 times the first impulse part that the stage applied. This is the value that hitImpulse gave.
+- Limit: the mass of the hit body times 2 m/s times Reaction.
+- Straight shot: the ball is put in the world with a velocity from launchVelocity to the centre of the target body. Gravity applies, so a slow shot falls.
+- Launch Prop: a launchProp effect at Head goes through advance(). The ball starts from rest at [0, 0.1, 2.5].
+
+Question 1. Does the strength of a reaction change from throw to throw because of the step in which the hit is taken?
+Each set has 48 straight shots that differ only by the start distance. The start distance moves over the travel of one step at the speed of the set
+(for 6 m/s: 0.300 m to 0.398 m from the surface, in steps of 2.1 mm). 28 sets, 1344 launches. "speed" is the speed of the shot at its start.
+"b" is the bounce. "limited" is the number of launches at the limit.
+
+  speed  prop                   hit    steps of    hit impulse        hit impulse    used impulse       limited  neck           head
+  m/s                           body   the impact                     / impact sum
+  6      sphere 0.1 kg, b 0     head   1           0.5979-0.5988      1.000          1.1959-1.1977      0        1.63-1.69      1.57-1.67
+  6      sphere 0.1 kg, b 0.3   head   1           0.7772-0.7784      1.000          1.5544-1.5569      0        2.13-2.21      2.06-2.18
+  6      sphere 0.2 kg, b 0     head   1           1.1959-1.1977      1.000          2.3918-2.3954      0        3.32-3.43      3.20-3.39
+  6      sphere 0.2 kg, b 0.3   head   1           1.5544-1.5569      1.000          3.1089-3.1137      0        4.35-4.50      4.19-4.45
+  6      sphere 0.3 kg, b 0     head   1           1.7938-1.7966      1.000          3.5877-3.5931      0        5.05-5.23      4.86-5.16
+  6      sphere 0.3 kg, b 0.3   head   1           2.3316-2.3353      1.000          4.6633-4.6706      0        6.64-6.88      6.37-6.79
+  6      sphere 1 kg, b 0       head   1           5.9794-5.9885      1.000          11.9589-11.9770    0        17.73-18.41    16.74-17.92
+  6      sphere 1 kg, b 0.3     head   1           7.7722-7.7843      1.000          13.8321            48       20.48-21.23    19.22-20.54
+  3      sphere 0.2 kg, b 0     head   1           0.5680-0.5729      1.000          1.1360-1.1458      0        1.31-1.39      1.24-1.38
+  3      sphere 0.2 kg, b 0.3   head   1           0.7379-0.7447      1.000          1.4757-1.4893      0        1.71-1.82      1.62-1.81
+  3      sphere 1 kg, b 0       head   1           2.8399-2.8645      1.000          5.6799-5.7290      0        7.08-7.57      6.73-7.53
+  3      sphere 1 kg, b 0.3     head   1           3.6893-3.7233      1.000          7.3786-7.4467      0        9.43-10.12     8.95-10.06
+  12     sphere 0.2 kg, b 0     head   1           2.3995-2.3998      1.000          4.7990-4.7997      0        7.09-7.22      6.84-7.10
+  12     sphere 0.2 kg, b 0.3   head   1           3.1193-3.1197      1.000          6.2386-6.2394      0        9.31-9.50      8.96-9.32
+  12     sphere 1 kg, b 0       head   1           11.9976-11.9992    1.000          13.8321            48       20.84-21.33    19.61-20.52
+  12     sphere 1 kg, b 0.3     head   1           15.5966-15.5984    1.000          13.8321            48       20.84-21.33    19.61-20.52
+  20     sphere 0.2 kg, b 0     head   1           3.9998-4.0000      1.000          7.9997-8.0000      0        12.13-12.36    11.66-12.08
+  20     sphere 0.2 kg, b 0.3   head   1           5.1998-5.2000      1.000          10.3995-10.3999    0        15.85-16.16    15.14-15.70
+  20     sphere 1 kg, b 0       head   1           19.9992-19.9999    1.000          13.8321            48       20.94-21.35    19.75-20.51
+  20     sphere 1 kg, b 0.3     head   1           25.9988-25.9998    1.000          13.8321            48       20.94-21.35    19.75-20.51
+  6      sphere 0.2 kg, b 0     chest  1           1.1962-1.1980      1.000          2.3924-2.3960      0        3.57-3.60      2.79-2.81
+  6      sphere 0.2 kg, b 0.3   chest  1           1.5548-1.5572      1.000          3.1096-3.1144      0        4.58-4.62      3.56-3.58
+  6      box 0.2 kg, b 0        head   1 or 2      1.1740-1.2055      0.989-1.000    2.3480-2.4110      0        3.35-3.53      3.13-3.46
+  6      box 0.2 kg, b 0.3      head   1           1.5425-1.5497      1.000          3.0850-3.0993      0        4.34-4.59      4.05-4.50
+  1.5    sphere 0.2 kg, b 0     none   2 or 3      no hit             -              -                  -        0              0
+  1.5    sphere 0.2 kg, b 0.3   chest  1           0.6244-0.6419      1.000          1.2488-1.2838      0        1.91-2.00      1.44-1.49
+  1.5    sphere 1 kg, b 0       chest  1           2.3377-2.4237      1.000          4.6754-4.8473      0        6.72-7.07      4.94-5.11
+  1.5    sphere 1 kg, b 0.3     chest  1           3.1219-3.2096      1.000          6.2438-6.4192      0        8.72-9.10      6.32-6.47
+
+- The shots at 1.5 m/s were aimed at the head. The ball fell and touched the chest with 2.60 m/s (2.34 to 2.40 m/s along the normal).
+- In 1292 of 1344 launches the impact was in one step. In each of these the hit impulse was the full impact sum.
+- The hit impulse against the momentum change of the prop along the normal: 1.000 to 1.001 at 6, 12, and 20 m/s, 1.007 to 1.011 at 3 m/s,
+  1.026 to 1.037 for the slow shots on the chest, and 0.989 to 1.000 for the box without bounce. The cause of the 1% to 4% was not examined.
+- Box, bounce 0: in 4 of 48 launches the impact had 2 steps (for example 1.1740 and then 0.0134). The hit used the first step. The largest loss was 1.1%.
+- Spread of the neck offset in one set, as a part of the largest value: 1.8% to 2.3% at 12 and 20 m/s, 3.2% to 3.7% at 6 m/s (head), 5.8% to 6.8% at
+  3 m/s, 0.8% to 0.9% at the chest at 6 m/s, 4.2% to 5.0% for the slow shots, 5.1% to 5.4% for the box. In degrees: 0.03 to 0.75.
+- The spread is not a spread of the impulse. The used impulse of the sphere changed by 0.00% to 0.16% in a set at 6, 12, and 20 m/s and by 0.9% at 3 m/s.
+  In the 5 sets at the limit the used impulse was the same number (13.8321) in each launch, and the neck still changed by 1.9% to 3.5%.
+- The offset follows the start distance inside the travel of one step. In the set of 1 kg, bounce 0, 6 m/s, the neck went down from 18.41 to 17.73
+  while the start distance went up, with 3 small drops (0.12, 0.21, 0.12) at each quarter of the travel of one step. The contact point moved from
+  y 1.6126 m to 1.6141 m. The sets at 6 m/s have the same hit step (step 3) in each launch.
+- The sets at 3, 12, and 20 m/s go through a change of the hit step (steps 6 and 7, 1 and 2, 0 and 1). At the change the offset goes from its
+  smallest value to a value near its largest value, and the pattern starts again:
+    0.2 kg, b 0, 12 m/s: step 1 to 2, hit impulse 2.3995 to 2.3998, neck 7.09 to 7.22, head 6.84 to 7.10
+    0.2 kg, b 0, 20 m/s: step 0 to 1, hit impulse 3.9999 to 4.0000, neck 12.13 to 12.36, head 11.66 to 12.08
+    1 kg, b 0, 3 m/s:    step 6 to 7, hit impulse 2.8413 to 2.8607, neck 7.08 to 7.43, head 6.73 to 7.48
+  So the offset has one period for each step of travel. The mechanism (why the place of the ball in the step changes the result of the same
+  impulse) was not examined.
+- Each shot of question 1 is aimed at the centre of a body. A hit at the side of a body was not measured.
+- The arc of the launcher: in the 410 launches of the sweeps of question 2 (8 to 30 m/s, bounce 0.3) the impact was in one step in each launch.
+
+At the minimum impulse of a hit (0.5 N s) the step split is a factor. Sphere, bounce 0, shot at 1.5 m/s (it touches the chest with 2.60 m/s), 48 launches
+for each mass. The impact had 2 or 3 steps for 0.19 kg to 0.205 kg and 1 to 3 steps for 0.21 kg and 0.22 kg. The steps after the first had 4.1% of
+the impact sum at most.
+  mass kg   launches with a reaction   first step of the impact   impact sum        launches without a reaction and with an impact sum of 0.5 or more
+  0.19      0 of 48                    0.4442-0.4605              0.4605-0.4750     0
+  0.2       0 of 48                    0.4675-0.4847              0.4847-0.5000     1 (0.5000 after rounding to 4 decimals)
+  0.205     0 of 48                    0.4792-0.4969              0.4968-0.5124     34
+  0.21      20 of 48                   0.4909-0.5090              0.5003-0.5245     28
+  0.22      48 of 48                   0.5143-0.5332              0.5183-0.5493     0
+- At 0.21 kg, 20 launches gave a reaction (neck 1.54 to 1.59) and 28 gave none (first step 0.4909 to 0.4996, impact sum 0.5089 to 0.5191).
+- With a reaction and an impact of 2 or 3 steps, the hit impulse was 0.970 to 1.000 of the impact sum.
+
+Answer 1. For a sphere from 3 m/s to 20 m/s the impact was in one step and the hit used the full impulse. The mechanism "a part in the first step, the
+rest refused" did not show there. It showed in 2 places: a box without bounce (1.1% at most), and a ball without bounce near the minimum impulse,
+where a band of the mass (0.205 kg and 0.21 kg here, not 0.19 kg and not 0.22 kg) has an impact sum above the minimum and no reaction in a part
+of the throws. A spread from throw to throw is there (1% to 7% of the angle, 0.75 degrees at most). It does not come from the amount of the impulse:
+at the limit each launch used 13.8321 N s and the neck still changed by 1.9% to 3.5%. It follows the start distance inside the travel of one step,
+and it starts again at a change of the hit step. So the step does change the strength, by this amount, but not through the impulse. The mechanism
+was not examined.
+
+Question 2. Why does a prop of 1000 kg at 30 m/s at the head give a small reaction?
+Launch Prop at Head from [0, 0.1, 2.5], bounce 0.3, scale 1. "bodies" are the bodies that have a contact impulse with the ball in the hit step.
+
+  mass kg  speed  bodies       hit body  normal of the hit       point of the hit           hit impulse  limit     used     neck   head
+  1        8      head         head      [0, -0.2784, 0.9605]    [0, 1.5756, 0.0882]        7.7076       13.8321   13.8321  21.09  18.93
+  1000     8      head         head      [0, -0.2784, 0.9605]    [0, 1.5756, 0.0882]        7707.59      13.8321   13.8321  21.10  18.94
+  1        30     neck, head   neck      [0, -0.1389, 0.9903]    [0, 1.4731, 0.0447]        39.6795      0.5586    0.5586   2.60   4.22
+  10       30     neck, head   neck      [0, -0.1389, 0.9903]    [0, 1.4731, 0.0447]        396.80       0.5586    0.5586   2.60   4.22
+  100      30     neck, head   neck      [0, -0.1389, 0.9903]    [0, 1.4731, 0.0447]        3967.95      0.5586    0.5586   2.60   4.23
+  1000     30     neck, head   neck      [0, -0.1389, 0.9903]    [0, 1.4731, 0.0447]        39679.47     0.5586    0.5586   2.60   4.23
+
+- 8 m/s: the ball has a speed of 5.964 m/s before the hit step (the same along the normal) and 1.794 m/s after it. One contact, on the head: 7.7076 N s for each kg.
+  The limit of the head applies (2 m/s times 6.9161 kg). The stage applies 4 parts of 3.45803 N s at the head, in the direction [0, 0.2784, -0.9605].
+- 30 m/s: the ball moves 0.5 m in one step. The hit is in step 5 after the launch. The ball has 29.579 m/s before the step and 11.638 m/s after it,
+  at [0, 1.5333, 0.1849]. In this one step the ball has a contact impulse on 2 bodies: the neck with 21.076 N s for each kg (normal
+  [0, -0.1389, 0.9903], point [0, 1.4731, 0.0447]) and the head with 18.603 N s for each kg (normal [0, -0.5054, 0.8629], point [0, 1.5531, 0.0822]).
+- findHits gives the sum of the 2 impulses with the body, the point, and the normal of the largest contact. That contact is on the neck.
+  hitImpulse then uses the mass of the neck body: the limit is 2 m/s times 0.2793 kg = 0.5586 N s, against 13.8321 N s for the head. The stage applies
+  4 parts of 0.13964 N s at the neck, at the point of the neck.
+- Contacts after the bodies became dynamic: no contact impulse of the prop in each of the cases. At 8 m/s the pair ball and head stays in the
+  result of contacts() for 2 steps with impulse 0. At 30 m/s the pair is not in the result (the ball leaves with 11.64 m/s).
+- Angular velocity about the x axis in the 4 steps of the impulse parts, in rad/s:
+    1 kg at 8 m/s:      neck -5.41, -6.64, -5.71, -3.82    head -0.04, -0.15, -0.53, -1.05
+    1000 kg at 8 m/s:   neck -5.46, -6.63, -5.70, -3.81    head -0.04, -0.15, -0.53, -1.05
+    1 kg at 30 m/s:     neck -0.67, -0.81, -0.79, -0.72    head +0.37, +0.45, +0.44, +0.39
+    1000 kg at 30 m/s:  neck -0.77, -0.79, -0.78, -0.72    head +0.37, +0.45, +0.43, +0.39
+- Other bones: 1.90 at most at 8 m/s (the chest) and 0.09 at most at 30 m/s. Largest change of the neck in one tick: 6.33 to 6.35 (8 m/s) and
+  0.68 to 0.70 (30 m/s).
+
+The mass of the prop is not a factor. The same launch with a start that moves along the line to the character (41 start places, z 2.25 m to 2.75 m
+in steps of 12.5 mm, y 0.1) gave the same hit step and the same hit body for 1 kg and for 1000 kg in each place. Numbers of the 1 kg sweeps (1000 kg: the neck
+is the same within 0.14 and the head within 0.39):
+
+  speed  hit body  bodies in the hit step  launches  used      neck           head
+  8      head      head                    41        13.8321   20.76-21.36    18.26-19.56
+  15     head      head                    40        13.8321   20.00-20.55    17.09-17.97
+  15     head      neck, head              1         13.8321   20.08          17.17
+  20     head      head                    23        13.8321   19.95-20.34    16.99-17.59
+  20     head      neck, head              17        13.8321   19.84-20.26    16.79-17.47
+  20     head      chest, head             1         13.8321   19.79          16.71
+  25     head      head                    10        13.8321   19.45-20.41    15.76-17.76
+  25     head      neck, head              27        13.8321   18.07-20.22    12.98-17.40
+  25     neck      neck, head              2         0.5586    2.65-2.69      4.26-4.31
+  25     chest     chest                   2         17.4405   29.21-29.30    13.24-13.26
+  30     head      neck, head              28        13.8321   14.78-20.28    5.65-17.49
+  30     neck      neck, head              9         0.5586    2.60-3.47      4.22-5.29
+  30     chest     chest                   4         17.4405   29.22-29.58    13.23-13.29
+
+- The start places with the neck as the hit body at 30 m/s: z 2.3625, 2.5, 2.5125, 2.525, 2.625, 2.6375, 2.65, 2.6625, 2.675. The chest: z 2.25 to 2.2875.
+- The order in which the engine got the bodies does not change the result at 30 m/s from z 2.5. 8 variants (the character before the ball or after it;
+  the ball made with 1 kg, with 1000 kg, with 1 kg and then made again with 1000 kg, and the opposite) each gave the neck as the hit body, 2.60 / 4.22 to 4.23.
+
+Answer 2. The cause is the choice of the hit body, with the limit by the mass of that body. From 15 m/s the ball can have a contact impulse on
+2 bodies in the hit step (1 of 41 launches at 15 m/s, 18 at 20 m/s, 29 at 25 m/s, 37 at 30 m/s). The neck was the hit body only at 25 m/s (2 of 41)
+and at 30 m/s (9 of 41). When the largest contact is on the neck, the limit is that of the neck body (0.5586 N s, 4% of the limit of the head), and
+the reaction is small. The mass of the prop and the amount of the hit impulse have no effect, because each of these hits is at the limit. From the same launcher at
+30 m/s, a start change of 12.5 mm gives a neck offset of 2.6, of 14.8 to 20.3, or of 29.6.
+Not shown: the running app gave 20.16 / 17.36 for 1 kg at 30 m/s, with the ball at [0, 1.4968, 0.1622] and 8.93 m/s after the hit. That is a hit
+on the head only. The rig gives the neck for 1 kg from z 2.5, and no launch of the 30 m/s sweep had a contact on the head only, so the start
+distance alone does not give that result. The cause of the difference is unknown.
+
+Question 3. What makes the reaction change with the character scale?
+Bodies of the head and the neck, and the limit of the head (2 m/s times the mass):
+  scale  head mass kg  neck mass kg  head radius m  head centre                 limit of the head
+  0.5    0.8645        0.0349        0.0591         [0, 0.8044, -0.0126]        1.7290
+  1      6.9161        0.2793        0.1182         [0, 1.6088, -0.0253]        13.8321
+  1.3    15.1946       0.6136        0.1537         [0, 2.0914, -0.0329]        30.3891
+  1.5    23.3417       0.9426        0.1773         [0, 2.4132, -0.0379]        46.6834
+The mass and the limit go with the third power of the scale.
+
+Straight shots at the head, bounce 0.3, 6 shots for each row from 0.30 m to 0.40 m in front of the surface. The hit body is the head in each shot.
+  scale  mass kg  speed along the normal  hit impulse        used impulse       limited   neck           head
+  0.5    1        5.98-5.99               7.78-7.79          1.7290             6 of 6    30.00          30.77-32.00
+  1      1        5.98                    7.77-7.78          13.8321            6 of 6    20.54-21.23    19.32-20.54
+  1.3    1        5.97-5.98               7.77-7.78          15.54-15.56        0 of 6    7.83-8.06      7.53-7.93
+  1.5    1        5.97-5.98               7.77-7.78          15.53-15.55        0 of 6    4.31-4.42      4.16-4.36
+  0.5    10       5.98-5.99               77.8-77.9          1.7290             6 of 6    30.00          30.76-32.00
+  1      10       5.98                    77.7-77.8          13.8321            6 of 6    20.54-21.23    19.32-20.54
+  1.3    10       5.97-5.98               77.7-77.8          30.3892            6 of 6    15.80-16.27    15.03-15.85
+  1.5    10       5.97-5.98               77.7-77.8          46.6834            6 of 6    13.63-14.01    13.02-13.68
+  0.5    1        4.46-4.47               5.81-5.82          1.7290             6 of 6    30.00          30.94-32.00
+  1      1        4.44-4.46               5.79-5.81          11.58-11.62        0 of 6    16.85-17.65    15.96-17.29
+  1.3    1        4.43-4.45               5.78-5.80          11.56-11.60        0 of 6    5.55-5.76      5.33-5.70
+  1.5    1        4.43-4.45               5.77-5.79          11.54-11.58        0 of 6    3.05-3.16      2.94-3.13
+  0.5    10       4.46-4.47               58.1-58.2          1.7290             6 of 6    30.00          30.94-32.00
+  1      10       4.44-4.46               57.9-58.1          13.8321            6 of 6    20.21-21.09    19.00-20.54
+  1.3    10       4.43-4.45               57.8-58.0          30.3892            6 of 6    15.45-16.05    14.69-15.72
+  1.5    10       4.43-4.45               57.7-57.9          46.6834            6 of 6    13.30-13.77    12.69-13.52
+
+The arc (Launch Prop at Head with 8 m/s from [0, 0.1, 2.5], 1 launch for each row):
+  scale  mass kg  speed along the normal  hit impulse  used impulse  limit     limited  neck   head
+  0.5    1        7.106                   9.2247       1.7290        1.7290    yes      30.00  29.51
+  1      1        5.964                   7.7076       13.8321       13.8321   yes      21.09  18.93
+  1.3    1        5.158                   6.6521       13.3042       30.3891   no       8.19   7.70
+  1.5    1        4.498                   5.7960       11.5921       46.6834   no       4.07   3.87
+  0.5    10       7.106                   92.2471      1.7290        1.7290    yes      30.00  29.51
+  1      10       5.964                   77.0759      13.8321       13.8321   yes      21.09  18.93
+  1.3    10       5.158                   66.5212      30.3892       30.3891   yes      17.15  15.57
+  1.5    10       4.498                   57.9603      46.6834       46.6834   yes      15.22  13.98
+
+Answer 3, for the arc with 1 kg from scale 1 to scale 1.5 (neck 21.09 to 4.07):
+- The part that stays when the limit applies at each scale: 21.09 to 15.22 (the arc with 10 kg). With the limit, the head gets the same speed change
+  (2 m/s) at each scale, and the angle goes with 1 divided by the scale: straight shots with 10 kg give 20.5 to 21.2, 15.8 to 16.3, and 13.6 to 14.0
+  at scale 1, 1.3, and 1.5 (0.77 and 0.66 of scale 1; 1 divided by the scale is 0.77 and 0.67).
+- The part from the limit by mass: 15.22 to 4.07. The hit of a ball of 1 kg times the gain 2 is 11.6 to 15.6 N s. That is above the limit at scale 0.5
+  (1.73) and scale 1 (13.83, only for a hit of 6.92 N s or more) and below it at scale 1.3 (30.39) and scale 1.5 (46.68). Below the limit the head gets
+  a smaller speed change (0.50 m/s at scale 1.5 for the arc), and the angle for the same used impulse goes down much faster than the scale: the straight
+  shots with 11.5 to 11.6 N s give 16.85 to 17.65, 5.55 to 5.76, and 3.05 to 3.16 (0.33 and 0.18 of scale 1; 1 divided by the fourth power of the scale is
+  0.35 and 0.20).
+- The part from the hit speed of the arc, which is in the second part: the ball reaches a higher head with less speed (5.964, 5.158, and 4.498 m/s
+  along the normal at scale 1, 1.3, and 1.5; 7.106 m/s at scale 0.5). At scale 1.5 the straight shots with 1 kg give 4.31 to 4.42 at 5.97 m/s and
+  3.05 to 3.16 at 4.44 m/s, a factor of 0.71 for a speed factor of 0.74. With the limit (10 kg) the same speed change gives 13.6 to 14.0 and
+  13.3 to 13.8, so the speed has almost no effect when the limit applies.
+- The arc and the straight shot do not give the same angle for the same used impulse (scale 1.5, 1 kg: 4.07 for 11.59 N s on the arc, 3.05 to 3.16 for
+  11.54 to 11.58 N s on the straight shot). The direction and the point of the hit are different. A split of the second part into a number of degrees
+  for the limit and a number for the arc speed was not measured for the arc alone. Calculated, not measured: if the arc at scale 1.5 had the speed
+  of the arc at scale 1 (5.964 against 4.498 m/s) and the angle went with the speed as in the straight shots, the neck would be about 5.4. Then
+  the limit by mass gives 15.22 to about 5.4, and the arc speed gives about 5.4 to 4.07.
+- Scale 0.5: the limit applies (1.73 N s) and the neck is at its largest angle of 30. The head goes to 29.5 to 32.0.
