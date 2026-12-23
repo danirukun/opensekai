@@ -1,5 +1,7 @@
 # The change of the pictures of the 2 recordings (2026-12-23)
 
+Note, added with media-run-4.txt: this record is of the first code, before the anchor rule of V4 (commit 54600910). Each video and picture that this record names now holds the recording of media-run-4.txt, under the same file name. The first-code files of those names are in the Git history.
+
 A rough measure. The value is the mean absolute difference of the gray values (0 to 255) of 2 pictures, in the area of the head
 (300 x 310 pixels at x 560, y 20 of the picture of 1280 x 720). ffmpeg: crop, format=gray, blend=all_mode=difference, signalstats (YAVG).
 The ball is in this area in the pictures of the contact. The hair of the avatar has spring bones, and they are in this area.
