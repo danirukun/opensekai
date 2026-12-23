@@ -63,6 +63,7 @@ These limits apply:
 - The reaction has a maximum. A part of the body turns 30° at most (spine, chest, and neck) or 45° at most (head, arms, and hands). For a hit on the head, a ball of 1 kg at 8 m/s is near the maximum: a heavier or a faster prop gives about the same reaction, and a lighter prop gives less.
 - A hit on a hand or on an arm turns the hand far, because the hand is small: about 30° for a ball of 1 kg.
 - A ball that bounces on the character can hit it two times.
+- When the shoulders move fast at a hit, the arms and the hands can turn far, up to their maximum.
 - While the character reacts, a very heavy prop that lies on an arm pushes the arm down. In a test, a box of 1000 kg (the maximum of Mass) did this, and a box of 3 kg did not.
 - A Blueprint that reads the pose of the character gets the pose without the reaction.
 - A character collides only with Dynamic props. It does not collide with a Fixed prop or with the floor.

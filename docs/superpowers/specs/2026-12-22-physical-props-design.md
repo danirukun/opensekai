@@ -302,6 +302,7 @@ The gate runs of slice 5 on Catboy (2026-12-23, [evidence](../../evaluation/rigi
 - The reaction of the head is near its maximum for a ball of 1 kg at 8 m/s (C12): the neck turned 21.1° and the head 19.0°. A heavier or a faster prop gives about the same reaction, and a lighter prop gives less.
 - A hit on a hand or on an arm turns the hand far: 29.6° for a ball of 1 kg. The velocity change of a hit is the same for each body, and for a small body near its joint that is a large angle.
 - Reaction 2 is at the limits for that ball: the neck at 30°, and 8° in one tick.
+- Shoulders that turn fast put the arms at their limit. With a VMC source that turned the two shoulders by 20° at 1 Hz, with the arms down, the hands were at 45° in 5 of 15 launches at the head, when the shoulders turned up after the hit. The time limit ended each reaction, and the fade moved a bone at its limit by 3.75° in each tick. The cause of the difference between the two directions of the shoulders was not examined.
 - A ball that bounces on a body can hit it two times.
 - A prop of about the scaled mass of a body still pushes a body that reacts. In the session test, a box of 1000 kg on a hand pushed the arm to its limit during a reaction.
 - A frame of the session can have 2 ticks. The output then shows the change of 2 ticks in one picture: 12° at most with Reaction 1 on a Mac under load.
