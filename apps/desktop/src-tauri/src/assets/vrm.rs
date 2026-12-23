@@ -312,7 +312,7 @@ fn humanoid_nodes(json: &Value) -> Option<Vec<(String, usize)>> {
         .collect()
 }
 const IDENTITY_EPSILON: f64 = 1e-5;
-fn numbers<const N: usize>(value: Option<&Value>) -> Option<[f64; N]> {
+pub(super) fn numbers<const N: usize>(value: Option<&Value>) -> Option<[f64; N]> {
     let list = value?.as_array()?;
     if list.len() != N {
         return None;
@@ -363,6 +363,8 @@ fn node_rest(node: &Value, unit_scale: bool) -> Option<([f64; 3], bool)> {
 /// each humanoid bone node, and `identityRest`. `identityRest` is true only when each humanoid
 /// bone node has an identity rest rotation and each ancestor node of `hips` has an identity
 /// rotation and a scale of 1. None when the document has no readable humanoid.
+/// `model_positions` has the translation of the rest world transform of each humanoid bone node
+/// (physics slice 1 R6). It is None when one of these transforms cannot be read.
 pub(super) fn vrm_rig(json: &Value) -> Option<AvatarRig> {
     let nodes = json.get("nodes")?.as_array()?;
     let bones = humanoid_nodes(json)?;
@@ -398,6 +400,18 @@ pub(super) fn vrm_rig(json: &Value) -> Option<AvatarRig> {
         identity_rest &= node_rest(&nodes[index], true)?.1;
         parent = parents[index];
     }
+    // Physics slice 1 R6: the position of each bone in the model at rest, in the frame of the file.
+    let model_positions = bones
+        .iter()
+        .map(|(name, index)| {
+            let world = super::bounds::world_matrix(nodes, &parents, *index)?;
+            let position = [world[12], world[13], world[14]];
+            position
+                .iter()
+                .all(|n| n.is_finite())
+                .then(|| (name.clone(), position))
+        })
+        .collect();
     Some(AvatarRig {
         meta_version: if json.pointer("/extensions/VRMC_vrm").is_some() {
             RigMetaVersion::V1
@@ -406,7 +420,7 @@ pub(super) fn vrm_rig(json: &Value) -> Option<AvatarRig> {
         },
         rest_positions,
         identity_rest,
-        model_positions: None,
+        model_positions,
     })
 }
 
@@ -627,6 +641,61 @@ mod tests {
             assert_eq!(rig.rest_positions["leftThumbMetacarpal"], translation(node));
         }
         assert!(thumb("leftThumbIntermediate").is_some() || thumb("leftThumbProximal").is_some());
+    }
+    fn near(a: [f64; 3], b: [f64; 3]) -> bool {
+        a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 1e-9)
+    }
+    #[test]
+    fn rig_gives_the_model_position_of_each_bone() {
+        let rig = vrm_rig(&vrm1()).unwrap();
+        let positions = rig.model_positions.as_ref().unwrap();
+        assert_eq!(positions.len(), rig.rest_positions.len());
+        assert!(near(positions["hips"], [0., 1., 0.]));
+        assert!(near(positions["head"], [0., 1.7, 0.]));
+        assert!(near(positions["leftFoot"], [-0.1, 0.1, 0.1]));
+        assert!(near(positions["rightHand"], [0.7, 1.55, 0.]));
+        // VRM 0: the values stay in the frame of the file, and the thumb has its VRM 1 name.
+        let rig = vrm_rig(&vrm0()).unwrap();
+        let positions = rig.model_positions.as_ref().unwrap();
+        assert!(near(positions["leftHand"], [-0.7, 1.55, 0.]));
+        assert!(near(positions["leftThumbProximal"], [-0.72, 1.55, 0.01]));
+        assert!(!positions.contains_key("leftThumbIntermediate"));
+    }
+    #[test]
+    fn model_positions_include_each_ancestor_transform() {
+        let plain = vrm_rig(&vrm1()).unwrap();
+        let turn = std::f64::consts::FRAC_1_SQRT_2;
+        // An armature above the hips: a move of 1 on X, a quarter turn about Y, and a scale of 0.5.
+        // The turn changes (x, y, z) to (z, y, -x).
+        for armature in [
+            serde_json::json!({"children": [0], "translation": [1., 0., 0.], "rotation": [0., turn, 0., turn], "scale": [0.5, 0.5, 0.5]}),
+            serde_json::json!({"children": [0], "matrix": [0., 0., -0.5, 0., 0., 0.5, 0., 0., 0.5, 0., 0., 0., 1., 0., 0., 1.]}),
+        ] {
+            let mut parented = vrm1();
+            parented["nodes"].as_array_mut().unwrap().push(armature);
+            let rig = vrm_rig(&parented).unwrap();
+            let positions = rig.model_positions.as_ref().unwrap();
+            assert!(near(positions["hips"], [1., 0.5, 0.]), "{positions:?}");
+            assert!(near(positions["leftHand"], [1., 0.775, 0.35]), "{positions:?}");
+            assert!(near(positions["leftFoot"], [1.05, 0.05, 0.05]), "{positions:?}");
+            // The local translations and the rest rule do not change (B21 R6).
+            assert_eq!(rig.rest_positions, plain.rest_positions);
+            assert!(!rig.identity_rest);
+        }
+        // A node that is not a humanoid bone, between the lower arm and the hand.
+        let mut split = vrm1();
+        let nodes = split["nodes"].as_array_mut().unwrap();
+        nodes.push(serde_json::json!({"name": "twist", "translation": [0., 0.05, 0.], "children": [12]}));
+        nodes[11]["children"] = serde_json::json!([16]);
+        let rig = vrm_rig(&split).unwrap();
+        assert!(near(rig.model_positions.as_ref().unwrap()["leftHand"], [-0.7, 1.6, 0.]));
+        assert_eq!(rig.rest_positions, plain.rest_positions);
+        assert!(rig.identity_rest);
+        // A transform between two bones that cannot be read: the rig stays, without the positions.
+        split["nodes"][16]["translation"] = serde_json::json!([0., "a", 0.]);
+        let rig = vrm_rig(&split).unwrap();
+        assert!(rig.model_positions.is_none());
+        assert_eq!(rig.rest_positions, plain.rest_positions);
     }
     #[test]
     fn rig_without_chest_and_rotated_rest_poses() {

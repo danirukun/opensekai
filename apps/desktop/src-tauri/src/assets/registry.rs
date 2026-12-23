@@ -129,10 +129,18 @@ impl AssetRegistry {
                     .to_owned();
                 let materialless =
                     matches!(format.as_str(), "vrm" | "glb") && value.get("materials").is_none();
+                // Records from before physics slice 1 have no bounds, and their rig has no model positions.
+                let boundless =
+                    matches!(format.as_str(), "vrm" | "glb") && value.get("bounds").is_none();
+                let positionless = format == "vrm"
+                    && value
+                        .get("rig")
+                        .is_some_and(|rig| rig.is_object() && rig.get("modelPositions").is_none());
                 let named = value.is_object()
                     && (value.get("name").is_none() || value.get("expressions").is_none() || stale);
-                let mut backfilled =
-                    named || (value.is_object() && (rigless || meshless || materialless));
+                let mut backfilled = named
+                    || (value.is_object()
+                        && (rigless || meshless || materialless || boundless || positionless));
                 if backfilled {
                     // Each field has its own flag: a field that cannot be read does not cause a write.
                     let mut written = named;
@@ -172,20 +180,51 @@ impl AssetRegistry {
                             written = true;
                         }
                     }
+                    // The JSON chunk of the stored model, for the fields that a scene and an avatar share.
+                    let glb = (format == "glb" && (materialless || boundless))
+                        .then(|| stored_glb(&p.with_extension("glb")))
+                        .flatten();
+                    let model = match format.as_str() {
+                        "vrm" => vrm.as_ref().map(|(json, _)| json),
+                        _ => glb.as_ref(),
+                    };
                     if materialless {
-                        let json = match format.as_str() {
-                            "vrm" => vrm.as_ref().map(|(json, _)| json.clone()),
-                            _ => stored_glb(&p.with_extension("glb")),
-                        };
-                        match json {
+                        match model {
                             Some(json) => {
                                 value["materials"] =
-                                    serde_json::to_value(super::materials::model_materials(&json))
+                                    serde_json::to_value(super::materials::model_materials(json))
                                         .unwrap_or_default();
                                 written = true;
                             }
                             None => eprintln!(
                                 "OpenSekai cannot read the materials of asset {}",
+                                value["id"].as_str().unwrap_or("")
+                            ),
+                        }
+                    }
+                    // Physics slice 1 R7. A model that gives no value adds nothing, and nothing is written.
+                    if boundless || positionless {
+                        match model {
+                            Some(json) => {
+                                let bounds = boundless
+                                    .then(|| super::bounds::model_bounds(json))
+                                    .flatten();
+                                if let Some(bounds) = bounds {
+                                    value["bounds"] =
+                                        serde_json::to_value(bounds).unwrap_or_default();
+                                    written = true;
+                                }
+                                let positions = positionless
+                                    .then(|| super::vrm::vrm_rig(json)?.model_positions)
+                                    .flatten();
+                                if let Some(positions) = positions {
+                                    value["rig"]["modelPositions"] =
+                                        serde_json::to_value(positions).unwrap_or_default();
+                                    written = true;
+                                }
+                            }
+                            None => eprintln!(
+                                "OpenSekai cannot read the geometry of asset {}",
                                 value["id"].as_str().unwrap_or("")
                             ),
                         }
@@ -353,6 +392,44 @@ impl AssetRegistry {
                             "materials".into(),
                             serde_json::to_value(super::materials::model_materials(&json))
                                 .unwrap_or_default(),
+                        );
+                    }
+                }
+                // Fixture models get the bounds and the model positions in memory only (physics slice 1 R7).
+                let format = record.get("format").and_then(Value::as_str);
+                let boundless =
+                    matches!(format, Some("vrm" | "glb")) && !record.contains_key("bounds");
+                let positionless = format == Some("vrm")
+                    && record
+                        .get("rig")
+                        .is_some_and(|rig| rig.is_object() && rig.get("modelPositions").is_none());
+                if boundless || positionless {
+                    let json = match (format, &path) {
+                        (Some("vrm"), Some(path)) => stored_vrm(path).map(|(json, _)| json),
+                        (Some("glb"), Some(path)) => stored_glb(path),
+                        _ => None,
+                    };
+                    let bounds = json
+                        .as_ref()
+                        .filter(|_| boundless)
+                        .and_then(super::bounds::model_bounds);
+                    if let Some(bounds) = bounds {
+                        record.insert(
+                            "bounds".into(),
+                            serde_json::to_value(bounds).unwrap_or_default(),
+                        );
+                    }
+                    let positions = json
+                        .as_ref()
+                        .filter(|_| positionless)
+                        .and_then(|json| super::vrm::vrm_rig(json)?.model_positions);
+                    if let (Some(positions), Some(rig)) = (
+                        positions,
+                        record.get_mut("rig").and_then(Value::as_object_mut),
+                    ) {
+                        rig.insert(
+                            "modelPositions".into(),
+                            serde_json::to_value(positions).unwrap_or_default(),
                         );
                     }
                 }
@@ -864,6 +941,7 @@ fn record_file(
 pub fn prepare_scene(packed: PackedScene) -> Result<PreparedScene, AppError> {
     let json = validate_glb(&packed.glb)?;
     let materials = Some(super::materials::model_materials(&json));
+    let bounds = super::bounds::model_bounds(&json);
     let sha256 = hex(&Sha256::digest(&packed.glb));
     let id = format!("scene_{sha256}");
     let credits = packed.credits;
@@ -894,7 +972,7 @@ pub fn prepare_scene(packed: PackedScene) -> Result<PreparedScene, AppError> {
         rig: None,
         meshes: None,
         materials,
-        bounds: None,
+        bounds,
         image: None,
         video: None,
         animation: None,
@@ -1007,7 +1085,7 @@ fn avatar_record(
         rig: super::vrm::vrm_rig(json),
         meshes: Some(super::vrm::vrm_meshes(json)),
         materials: Some(super::materials::model_materials(json)),
-        bounds: None,
+        bounds: super::bounds::model_bounds(json),
         image: None,
         video: None,
         animation: None,
@@ -1306,6 +1384,66 @@ mod boundary_tests {
             std::fs::read_to_string(&json_path).unwrap(),
             old.to_string()
         );
+    }
+    // Physics slice 1 R7, at the file boundary, for a scene model.
+    #[test]
+    fn a_stored_scene_and_an_old_scene_record_get_the_bounds() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut registry = AssetRegistry::empty(dir.path()).unwrap();
+        // The node moves the mesh by 10 on X and has a scale of 2: x 8..12, y 0..4, z -1..1.
+        let bytes = glb_of(
+            r#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
+            "nodes":[{"mesh":0,"translation":[10,0,0],"scale":[2,2,2]}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+            "accessors":[{"min":[-1,0,-0.5],"max":[1,2,0.5]}]}"#,
+        );
+        let record = registry.store_scene(packed(None, bytes)).unwrap().record;
+        assert_eq!(
+            record.bounds,
+            Some(opensekai_contracts::AssetBounds {
+                min: [8., 0., -1.],
+                max: [12., 4., 1.]
+            })
+        );
+        // A record from before the slice gets the bounds from its stored GLB, and the library writes it one time.
+        let json_path = registry.library().join(format!("{}.json", record.id));
+        let new: Value = serde_json::from_slice(&std::fs::read(&json_path).unwrap()).unwrap();
+        assert_eq!(new["bounds"]["min"][0], 8.0);
+        let mut old = new.clone();
+        old.as_object_mut().unwrap().remove("bounds");
+        std::fs::write(&json_path, old.to_string()).unwrap();
+        let reopened = AssetRegistry::empty(dir.path()).unwrap();
+        assert_eq!(reopened.records(), vec![record.clone()]);
+        let written: Value = serde_json::from_slice(&std::fs::read(&json_path).unwrap()).unwrap();
+        assert_eq!(written, new);
+        // A record that has the bounds is not written again.
+        let pretty = serde_json::to_string_pretty(&written).unwrap();
+        std::fs::write(&json_path, &pretty).unwrap();
+        AssetRegistry::empty(dir.path()).unwrap();
+        assert_eq!(std::fs::read_to_string(&json_path).unwrap(), pretty);
+        // A stored GLB that cannot be read leaves the record without bounds and does not write it.
+        std::fs::write(&json_path, old.to_string()).unwrap();
+        std::fs::write(
+            registry.library().join(format!("{}.glb", record.id)),
+            b"broken",
+        )
+        .unwrap();
+        let broken = AssetRegistry::empty(dir.path()).unwrap();
+        assert_eq!(broken.records().len(), 1);
+        assert!(broken.records()[0].bounds.is_none());
+        assert_eq!(
+            std::fs::read_to_string(&json_path).unwrap(),
+            old.to_string()
+        );
+        // A scene without mesh limits has no bounds, and a load does not write its record.
+        let plain = registry.store_scene(packed(None, glb())).unwrap().record;
+        assert!(plain.bounds.is_none());
+        let plain_path = registry.library().join(format!("{}.json", plain.id));
+        let before = std::fs::read_to_string(&plain_path).unwrap();
+        let pretty = serde_json::to_string_pretty(&serde_json::from_str::<Value>(&before).unwrap()).unwrap();
+        std::fs::write(&plain_path, &pretty).unwrap();
+        AssetRegistry::empty(dir.path()).unwrap();
+        assert_eq!(std::fs::read_to_string(&plain_path).unwrap(), pretty);
     }
     #[test]
     fn stages_an_image_deduplicates_and_reloads_it() {
@@ -1953,6 +2091,144 @@ mod import_tests {
             .find(|r| r.id == "fixture_meshes")
             .unwrap();
         assert_eq!(mesh_names(&record).map(|m| m.len()), Some(3));
+        assert_eq!(std::fs::read_to_string(&manifest).unwrap(), text);
+    }
+    /// The minimal VRM 1 document with a skinned body mesh. Its limits are x -0.75..0.75, y 0..1.75, z -0.25..0.25.
+    fn with_geometry() -> String {
+        let mut json: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/minimal-vrm1.json")).unwrap();
+        json["nodes"].as_array_mut().unwrap().push(
+            serde_json::json!({"name": "Body", "mesh": 0, "skin": 0, "translation": [9., 9., 9.]}),
+        );
+        json["scenes"][0]["nodes"] = serde_json::json!([0, 16]);
+        json["meshes"] = serde_json::json!([{"primitives": [{"attributes": {"POSITION": 0}}]}]);
+        json["accessors"] =
+            serde_json::json!([{"min": [-0.75, 0., -0.25], "max": [0.75, 1.75, 0.25]}]);
+        json.to_string()
+    }
+    // Physics slice 1 R7, at the file boundary: the import writes the two fields, and a library load fills them
+    // in a record from before the slice.
+    #[test]
+    fn import_and_library_load_fill_the_bounds_and_the_model_positions() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("geometry.vrm");
+        std::fs::write(&path, vrm(&with_geometry())).unwrap();
+        let managed = dir.path().join("managed");
+        let mut r = AssetRegistry::empty(&managed).unwrap();
+        let imported = r.import_avatar(&path).unwrap().record;
+        assert_eq!(
+            imported.bounds,
+            Some(opensekai_contracts::AssetBounds {
+                min: [-0.75, 0., -0.25],
+                max: [0.75, 1.75, 0.25]
+            })
+        );
+        let positions = imported.rig.as_ref().unwrap().model_positions.as_ref();
+        assert_eq!(positions.map(|p| p.len()), Some(16));
+        assert_eq!(positions.unwrap()["hips"], [0., 1., 0.]);
+        let json_path = r.library().join(format!("{}.json", imported.id));
+        let stored_record =
+            || serde_json::from_slice::<Value>(&std::fs::read(&json_path).unwrap()).unwrap();
+        let new = stored_record();
+        assert_eq!(new["bounds"]["max"][1], 1.75);
+        assert_eq!(new["rig"]["modelPositions"]["hips"][1], 1.0);
+        // Each field has its own flag: a record without one field, or without the two, gets what it lacks
+        // from its stored file, and the library writes it.
+        let without = |fields: &[&str]| {
+            let mut old = new.clone();
+            if fields.contains(&"bounds") {
+                old.as_object_mut().unwrap().remove("bounds");
+            }
+            if fields.contains(&"modelPositions") {
+                old["rig"].as_object_mut().unwrap().remove("modelPositions");
+            }
+            old
+        };
+        for fields in [
+            &["bounds", "modelPositions"][..],
+            &["bounds"][..],
+            &["modelPositions"][..],
+        ] {
+            std::fs::write(&json_path, without(fields).to_string()).unwrap();
+            let reopened = AssetRegistry::empty(&managed).unwrap();
+            assert_eq!(reopened.records(), vec![imported.clone()], "{fields:?}");
+            assert_eq!(stored_record(), new, "{fields:?}");
+        }
+        // A second load writes nothing. A copy of the record with other white space keeps its bytes.
+        let pretty = serde_json::to_string_pretty(&new).unwrap();
+        std::fs::write(&json_path, &pretty).unwrap();
+        let again = AssetRegistry::empty(&managed).unwrap();
+        assert_eq!(again.records(), vec![imported.clone()]);
+        assert_eq!(std::fs::read_to_string(&json_path).unwrap(), pretty);
+        // A stored file that cannot be read changes nothing.
+        let old = without(&["bounds", "modelPositions"]);
+        std::fs::write(&json_path, old.to_string()).unwrap();
+        std::fs::write(
+            r.library().join(format!("{}.vrm", imported.id)),
+            b"broken",
+        )
+        .unwrap();
+        let broken = AssetRegistry::empty(&managed).unwrap();
+        assert_eq!(broken.records().len(), 1);
+        assert!(broken.records()[0].bounds.is_none());
+        let rig = broken.records()[0].rig.clone().unwrap();
+        assert!(rig.model_positions.is_none());
+        assert_eq!(rig.rest_positions, imported.rig.as_ref().unwrap().rest_positions);
+        assert_eq!(
+            std::fs::read_to_string(&json_path).unwrap(),
+            old.to_string()
+        );
+    }
+    #[test]
+    fn a_model_without_mesh_limits_gets_no_bounds_and_is_not_written_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("meshes.vrm");
+        std::fs::write(&path, vrm(&with_meshes(false))).unwrap();
+        let managed = dir.path().join("managed");
+        let mut r = AssetRegistry::empty(&managed).unwrap();
+        let imported = r.import_avatar(&path).unwrap().record;
+        assert!(imported.bounds.is_none());
+        assert!(imported.rig.as_ref().unwrap().model_positions.is_some());
+        let json_path = r.library().join(format!("{}.json", imported.id));
+        let written: Value = serde_json::from_slice(&std::fs::read(&json_path).unwrap()).unwrap();
+        assert!(written.get("bounds").is_none());
+        let pretty = serde_json::to_string_pretty(&written).unwrap();
+        std::fs::write(&json_path, &pretty).unwrap();
+        let reopened = AssetRegistry::empty(&managed).unwrap();
+        assert_eq!(reopened.records(), vec![imported]);
+        assert_eq!(std::fs::read_to_string(&json_path).unwrap(), pretty);
+    }
+    #[test]
+    fn fixture_manifest_records_get_the_bounds_and_the_model_positions_in_memory() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("fixture.vrm");
+        let bytes = vrm(&with_geometry());
+        std::fs::write(&path, &bytes).unwrap();
+        let sha256 = hex(&Sha256::digest(&bytes));
+        let manifest = dir.path().join("manifest.json");
+        // The second record has a rig from before the slice: it gets the model positions also.
+        let old_rig = serde_json::json!({"metaVersion": "1", "restPositions": {"hips": [0., 1., 0.]}, "identityRest": true});
+        let text = serde_json::json!({"schemaVersion": 1, "fixtureId": "smoke_v1", "assets": [
+            {"path": path, "record": {
+                "id": "fixture_geometry", "format": "vrm", "sha256": sha256, "bytes": bytes.len(), "sourceUrl": null,
+                "licenseLabel": "Test", "importerVersion": 1, "name": "Geometry", "expressions": []}},
+            {"path": path, "record": {
+                "id": "fixture_old_rig", "format": "vrm", "sha256": sha256, "bytes": bytes.len(), "sourceUrl": null,
+                "licenseLabel": "Test", "importerVersion": 1, "name": "Old rig", "expressions": [], "rig": old_rig}}]})
+        .to_string();
+        std::fs::write(&manifest, &text).unwrap();
+        let registry = AssetRegistry::load(&manifest).unwrap();
+        for id in ["fixture_geometry", "fixture_old_rig"] {
+            let record = registry
+                .fixture_records()
+                .into_iter()
+                .find(|r| r.id == id)
+                .unwrap();
+            assert_eq!(record.bounds.as_ref().map(|b| b.max), Some([0.75, 1.75, 0.25]), "{id}");
+            let rig = record.rig.as_ref().unwrap();
+            assert_eq!(rig.model_positions.as_ref().map(|p| p["hips"]), Some([0., 1., 0.]), "{id}");
+            assert_eq!(rig.model_positions.as_ref().map(|p| p.len()), Some(16), "{id}");
+        }
         assert_eq!(std::fs::read_to_string(&manifest).unwrap(), text);
     }
     /// The minimal VRM 1 document with an MToon material that has an outline and a blended glTF material.
