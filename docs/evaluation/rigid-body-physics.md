@@ -1445,7 +1445,23 @@ The scene was the scene of gate item 2: Catboy at the origin in its rest pose, o
 | 1 | 21.11° | 18.96° | 6.35° | 20 ticks | End rule | 5.98 m/s |
 | 1.5 | 4.08° | 3.88° | 1.12° | 13 ticks | End rule | 4.52 m/s |
 
-The size of the reaction changes much with the scale. At 1.5 the ball is also slower at the head, because the head is higher. The contract has no rule for the size of the reaction at a different scale. Two rules have a relation to the scale: a body gets its mass from its volume (slice 3 R4), and the impulse of a hit has the limit `mass × REACTION_SPEED_MAX` (R9). The effect of each rule was not examined. Each launch was finite, with 0 resets.
+The size of the reaction changes much with the scale. A second run with other prop masses, at 17:12 to 17:16 UTC with the same bundle and 1 launch for each row, shows 2 effects. Raw output: [edge-scale-mass-anchor.txt](rigid-body-physics/slice-5/edge-scale-mass-anchor.txt).
+
+| Scale | Mass of the prop | Neck | Head | Speed of the ball at the hit |
+| --- | --- | --- | --- | --- |
+| 0.5 | 0.1 kg | 30.00° (its limit) | 29.55° | 6.76 m/s |
+| 0.5 | 1 kg | 30.00° (its limit) | 29.55° | 6.76 m/s |
+| 1 | 0.1 kg | 2.72° | 2.60° | 5.98 m/s |
+| 1 | 0.3 kg | 8.04° | 7.63° | 5.98 m/s |
+| 1 | 1 kg | 21.11° | 18.96° | 5.98 m/s |
+| 1.5 | 1 kg | 4.08° | 3.88° | 4.52 m/s |
+| 1.5 | 10 kg | 15.23° | 13.99° | 4.52 m/s |
+| 1.5 | 100 kg | 15.23° | 13.99° | 4.52 m/s |
+
+- **The mass at which a hit is at its maximum changes with the scale.** The impulse of a hit has the limit `mass × REACTION_SPEED_MAX` (R9), where the mass is that of the hit body, and a body gets its mass from its volume (slice 3 R4). At scale 1 a ball of 1 kg is at the maximum (10 kg, 100 kg, and 1000 kg gave the same values), and 0.3 kg is below it. At scale 1.5 a ball of 1 kg is below the maximum, and 10 kg and 100 kg are at it. At scale 0.5 a ball of 0.1 kg already gives the limit of 30°. Thus the 4.1° at scale 1.5 is the reaction to a ball that is light for a large character. The lower speed of the ball at the higher head is a part of it.
+- **The maximum also changes with the scale:** 15.2° on the neck at scale 1.5, 21.1° at scale 1, and the limit of 30° at scale 0.5. `REACTION_SPEED_MAX` is the same speed for each scale. The relation of that fact to the angles was not examined in the code.
+
+The contract has no rule for the size of the reaction at a different scale. Its stage proof has one value, in Node on the test rig: neck 16.6° at scale 1.3. Each launch was finite, with 0 resets.
 
 **Not run in this part:** a world reset from a value that is not finite, a tracked character in these cases, 2 characters, OBS, and the Inspector.
 
@@ -1463,7 +1479,7 @@ The size of the reaction changes much with the scale. At 1.5 the ball is also sl
 - **The ball is in the face at the contact** in the pictures (simple shapes, a limit of slice 3).
 - **A box does not rest on a hand of Catboy.** The body of the hand is a sphere of radius 3.2 cm, and the box of 0.2 m fell off with no reaction. Thus the case "a prop of 3 kg that rests on a hand stays there through a reaction" (R28) could not be made live.
 - **Only the upper body reacts.** A launch at the hips gave no reaction (V1).
-- **The size of the reaction changes with the scale of the character.** For the same launch, the neck turned 30° (its limit) at scale 0.5, 21.1° at scale 1, and 4.1° at scale 1.5. The contract has no rule for this ([edge cases](#edge-cases-in-the-running-app-new-code)).
+- **The size of the reaction changes with the scale of the character.** For a ball of 1 kg at 8 m/s, the neck turned 30° (its limit) at scale 0.5, 21.1° at scale 1, and 4.1° at scale 1.5. A ball of 1 kg is light for a character at scale 1.5: 10 kg and 100 kg gave 15.2°, which is the maximum there. At scale 0.5, a ball of 0.1 kg gave the limit of 30°. The contract has no rule for this ([edge cases](#edge-cases-in-the-running-app-new-code)).
 - **A change that makes the character calm at once moves the pose in one frame.** With Collide off during a reaction, the neck went from 14.4° to zero in one frame. This is the rule of R17 ([edge cases](#edge-cases-in-the-running-app-new-code)).
 - **A prop of 1000 kg at 30 m/s gave a small reaction** (head 4.2°), and each of the 2 factors alone gave about 20°. The values agree with R28. The cause was not examined.
 - **Corrected in `54600910`: shoulders that move fast put the arms at their limit.** With the new code, no arm bone had more than 1.98° in 30 launches with this shoulder motion (20 with the arms down, 10 with the arms out to the sides). The text of the first code: with a VMC source that turns the two shoulders by 20° at 1 Hz, the hands were at 45° in 5 of 15 launches and the lower arms in 3 of them, when the shoulders turned up after the hit. When they turned down, no arm bone was above 6.03°. The fade then moved a bone by 3.75° in each tick. The time limit ended each of these reactions, and the neck still had 7.3° to 13.8° when the fade started in 11 of 20 reactions. In these runs the arm bones were in the space `normalized` and the arms were up (see the correction in "A character with a VMC tracking source"). With each bone in the space `raw` and the arms down, the result was the same: the hands and the lower arms were at 45.0° in 2 of 10 launches and in the launch of the video, and no arm bone was above 5.51° when the shoulders turned down (the chest then had 11.84° at most). In the video the two arms swing out to the sides, farther than the tracked motion, and come back in the 12 ticks of the fade. An offset of an arm bone changed by 4.19° in one tick at most on the way out and by 3.87° in the fade. The look of this motion is a part of the decision of the owner ([the videos of the tracked cases](#the-videos-and-the-pictures-for-the-look-decision)). The cause of the difference between the two directions was not examined.
