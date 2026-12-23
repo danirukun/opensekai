@@ -1,0 +1,39 @@
+# The reaction while the app is hidden, on the code after the anchor change (2026-12-23, 15:15 to 15:21 UTC).
+# Release bundle of the tree of HEAD (the physics code of 54600910), built at 14:38 UTC, binary sha256 a51981c3e610768e..., the separate identity.
+# Before the run: osascript -e 'tell application "System Events" to count processes' answered 211 with exit code 0, with the lid closed and the screen locked.
+# The script and the 3 parts are those of gate-3-hidden.txt (the first code). After the run the app was shown (visible: true) and was stopped.
+# state of the Mac
+lid (AppleClamshellState): "AppleClamshellState" = Yes
+screen locked (CGSSessionScreenIsLocked): "CGSSessionScreenIsLocked"=Yes
+Online: Yes |           Display Asleep: Yes
+windows of the app that System Events can see: 0
+bundle identifier of the app: com.oshi-connect.opensekai.physicsqa
+[{"ok":true,"data":{"revision":1}},{"ok":true,"data":{"revision":2}}]
+# Catboy with the idle animation, one ball of 1 kg (bounce 0.3). One launch at the head at 8 m/s each 2 s, from the saved place of the ball.
+## hidden-a-shown: 60 s, 30 launches. visible: true
+start: load average [5.94,6.3,6.3] probe {"engine":"ready","error":null,"loadMs":323,"props":1,"characterBodies":17,"reacting":[],"steps":0,"stageMs":{"mean":0.75,"max":2},"resets":0,"skipped":[]} time 1798038955553
+end: load average [6.24,6.37,6.33] probe {"engine":"ready","error":null,"loadMs":323,"props":1,"characterBodies":17,"reacting":[],"steps":0,"stageMs":{"mean":0.48333333333333334,"max":2},"resets":0,"skipped":[]} errors [] visible: true
+{"launchesSent":30,"launchesThatReturnedOk":30,"meanGapMs":2000}
+{"framesReceived":4075,"framesWithANewTick":3609,"firstTick":1454,"lastTick":5534,"ticks":4081,"ticksWithoutAFrame":472,"maxTickGap":4,"framesWithMoreThan4Ticks":0,"notFinite":0}
+{"reactionStarts":30,"reactionEnds":30,"largestAngle":[19.76,21.14],"largestBones":["neck"],"head":[17.01,19.15],"changePerTickMax":6.35,"belowOneAfterTicks":[19,21],"listedTicks":[40,42],"ends":["end rule","time limit"]}
+reactions with more than 42 ticks, or with a largest angle that is not on the neck []
+{"probeCalls":120,"stageMsMeanOfTheCalls":0.837,"stageMsMaxOfTheCalls":16,"resets":[0],"engine":["ready"]}
+# hide the app (System Events: set visible to false)
+## hidden-b-hidden: 180 s, 90 launches. visible: false
+start: load average [5.98,6.31,6.31] probe {"engine":"ready","error":null,"loadMs":323,"props":1,"characterBodies":17,"reacting":[],"steps":2,"stageMs":{"mean":0.6333333333333333,"max":2},"resets":0,"skipped":[]} time 1798039027587
+end: load average [6.55,6.38,6.33] probe {"engine":"ready","error":null,"loadMs":323,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.5666666666666667,"max":1},"resets":0,"skipped":[]} errors [] visible: false
+{"launchesSent":90,"launchesThatReturnedOk":90,"meanGapMs":1998}
+{"framesReceived":11268,"framesWithANewTick":9762,"firstTick":5776,"lastTick":17056,"ticks":11281,"ticksWithoutAFrame":1519,"maxTickGap":3,"framesWithMoreThan4Ticks":0,"notFinite":0}
+{"reactionStarts":90,"reactionEnds":90,"largestAngle":[19.76,21.14],"largestBones":["neck"],"head":[17.0,19.16],"changePerTickMax":6.35,"belowOneAfterTicks":[19,21],"listedTicks":[40,42],"ends":["end rule","time limit"]}
+reactions with more than 42 ticks, or with a largest angle that is not on the neck []
+{"probeCalls":360,"stageMsMeanOfTheCalls":0.716,"stageMsMaxOfTheCalls":12,"resets":[0],"engine":["ready"]}
+# show the app again
+## hidden-c-shown-again: 20 s, 10 launches. visible: true
+start: load average [6.43,6.36,6.32] probe {"engine":"ready","error":null,"loadMs":323,"props":1,"characterBodies":17,"reacting":[],"steps":0,"stageMs":{"mean":0.4666666666666667,"max":1},"resets":0,"skipped":[]} time 1798039219810
+end: load average [6.62,6.43,6.35] probe {"engine":"ready","error":null,"loadMs":323,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.48333333333333334,"max":1},"resets":0,"skipped":[]} errors [] visible: true
+{"launchesSent":10,"launchesThatReturnedOk":10,"meanGapMs":2000}
+{"framesReceived":1680,"framesWithANewTick":1466,"firstTick":17308,"lastTick":18989,"ticks":1682,"ticksWithoutAFrame":216,"maxTickGap":2,"framesWithMoreThan4Ticks":0,"notFinite":0}
+{"reactionStarts":10,"reactionEnds":10,"largestAngle":[19.76,21.13],"largestBones":["neck"],"head":[17.0,19.14],"changePerTickMax":6.35,"belowOneAfterTicks":[20,21],"listedTicks":[40,42],"ends":["end rule","time limit"]}
+reactions with more than 42 ticks, or with a largest angle that is not on the neck []
+{"probeCalls":40,"stageMsMeanOfTheCalls":0.746,"stageMsMaxOfTheCalls":3,"resets":[0],"engine":["ready"]}
+# the last probe call {"engine":"ready","error":null,"loadMs":323,"props":1,"characterBodies":17,"reacting":[],"steps":0,"stageMs":{"mean":0.5333333333333333,"max":2},"resets":0,"skipped":[]}
