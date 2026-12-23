@@ -102,7 +102,7 @@ Each number is from the frames of the session or from `physicsProbe`. The pictur
 | Item | Value |
 | --- | --- |
 | Date | 2026-12-23, 09:12 UTC to 09:41 UTC |
-| Commit | `c5bf1c186750bb25ef78b84d039dd1bfb1e88d2b`. From the commit of the first two passes (`ce69fabe`) to this commit, only `packages/session/src/physics/` and tests of the session changed in `packages` and `apps`. |
+| Commit | `c5bf1c186750bb25ef78b84d039dd1bfb1e88d2b`. From the commit of the second pass (`ce69fabe`) to this commit, only `packages/session/src/physics/` and tests of the session changed in `packages` and `apps`. |
 | Machine, app identifier | The same as above: VMPal VM "Windows VM 1 QA", Windows 11 24H2 ARM64, `com.oshi-connect.opensekai.physicsqa` |
 | App | `opensekai-desktop.exe`, dev profile (not optimized), WebView2, `OPENSEKAI_EVALUATION=1`, started with the script of the second pass |
 | Renderer backend | `webgl2` (preview, from `appStatus`) |
@@ -112,7 +112,7 @@ Each number is from the frames of the session or from `physicsProbe`. The pictur
 | Frontend | Built on the Mac from this commit. The page in the VM loaded `assets/index-BwgkVRkA.js`, which is the script name of that build. |
 | Sources in the VM | All items of the tree but `target` were removed. Then the tar file of this commit was extracted into the tree. `tar` gave exit code 1 with 21 error lines for links below `.claude/skills`. The build does not use them. |
 | Build | 32.08 s (`cargo` reported "Finished" in 32.08 s). |
-| App starts | 3. `loadMs` of the engine was 1299.6, 452.6, and 254.9. The error output of the app was empty. |
+| App starts | 3. `loadMs` of the engine was 1299.6, 452.6, and 254.9. The error output of the app was empty in the second and the third start. The start script writes that file again at each start, and the file of the first start was not read. |
 | Load | The VM ran on the Mac while a release build of a different worktree and other work used the Mac. The 1-minute load average of the Mac was 6.0 to 11.4. The load in the VM was not read. |
 | Output | `output_main` had only the frame tap as a client. OBS was not used. OBS timing: not measured. |
 | Usual data folder | `%LOCALAPPDATA%\com.oshi-connect.opensekai\` had 371 files, and its newest file had the time 2026-12-23T05:45:42.12 UTC, before the first start and after the last stop of the app (569,004,815 bytes after the stop). |
@@ -135,7 +135,7 @@ The numbers of each record are in [windows-pass-3.txt](windows-pass-3.txt). The 
 | # | Check | Windows | macOS | Result |
 | --- | --- | --- | --- | --- |
 | 1 | A calm character, with a Dynamic ball at rest in the scene | 2 runs of 10 s (543 and 600 frames): no frame had a bone offset. `reacting` was empty in each of the 98 probe calls. | No frame with an offset in 1620 frames | Passed |
-| 2 | A launch at Head, 8 m/s, Reaction 1 | 8 launches in 2 runs, and 90 launches in check 5. Each launch gave one reaction, and the probe listed `qa_cat` in `reacting` during each reaction. In each of the 8: neck 21.11°, head 18.96°, chest 1.88° at most, the arm bones 1.19° at most. Each offset was below 1° after 20 or 21 ticks. The largest change was 6.35° in one tick, and 9.66° in a frame with 2 ticks. The length was 41 ticks in each of the 6 reactions that had frames with 1 tick at the two ends. The hit came 25 ticks after the launch (the first launch of each run; the tap does not give this for a later launch). | Neck 21.11°, head 18.96°, chest 1.88°, arm bones 1.19°. Below 1° after 20 ticks. 6.35° in one tick. 41 ticks. The hit 25 ticks after the launch | Passed. The values are equal |
+| 2 | A launch at Head, 8 m/s, Reaction 1 | 8 launches in 2 runs, and 90 launches in check 5. Each launch gave one reaction, and for each reaction at least one probe call listed `qa_cat` in `reacting` (also for each of the 90 of check 5, where no call listed it outside a reaction). In each of the 8: neck 21.11°, head 18.96°, chest 1.88° at most, the arm bones 1.19° at most. Each offset was below 1° after 20 or 21 ticks. The largest change was 6.35° in one tick, and 9.66° in a frame with 2 ticks. The length was 41 ticks in each of the 6 reactions that had frames with 1 tick at the two ends. The hit came 25 ticks after the launch (the first launch of each run; the tap does not give this for a later launch). | Neck 21.11°, head 18.96°, chest 1.88°, arm bones 1.19°. Below 1° after 20 ticks. 6.35° in one tick. 41 ticks. The hit 25 ticks after the launch | Passed. The values are equal |
 | 2 | A launch at Hips | 4 launches in 2 app starts: the ball turned at `[0, 0.9381, 0.2205]`, 21 ticks after the first frame after the launch call. No frame had an offset, and `reacting` stayed empty. | The hit 21 ticks after the launch. No reaction | Passed |
 | 3 | Reaction 0.25, typed in the Inspector | The scene had `{"collide":true,"reaction":0.25}`. 3 launches: neck 6.05° and head 5.76° in 2 of them, 1.66° in one tick, each offset below 1° after 15 to 17 ticks, length 35 to 37 ticks. In the third launch the tick of the largest offset had no frame (5.39° and 5.06°). No reaction of this run had frames with 1 tick at the two ends. | Neck 6.05°, head 5.76°, 1.66° in one tick, below 1° after 14 or 15 ticks, 36 ticks | Passed. The values are equal, inside the error of the method |
 | 3 | Reaction 2, typed in the Inspector | The scene had `{"collide":true,"reaction":2}`. 3 launches: neck 30.00° in each, head 24.00° in 1 launch and 24.47° in 2 launches, 8.00° in one tick at most, 16.0° in a frame with 2 ticks, each offset below 1° after 20 or 21 ticks, length 41 or 42 ticks. See finding 1 for the 2 launches with 24.47°. | Neck 30.0° (its limit), head 24.0°, 8.0° in one tick (the limit), 16.0° in a frame with 2 ticks, below 1° after 20 ticks, 41 ticks | Passed, with finding 1 |
@@ -208,4 +208,4 @@ What the pictures show, as the agent that made them sees it. This is not the dec
 
 ### State of the VM after the third pass
 
-The app is stopped, and no helper process runs. The source tree with its `target`, the data folder of the app identifier, and the helper scripts and the records in the `physics` folder of the VM Agent folder stay. The tar file was deleted from the Agent folder.
+The app is stopped, no WebView2 process of the app is left, and no helper process runs. The source tree with its `target`, the data folder of the app identifier, and the helper scripts and the records in the `physics` folder of the VM Agent folder stay. The tar file was deleted from the Agent folder.
