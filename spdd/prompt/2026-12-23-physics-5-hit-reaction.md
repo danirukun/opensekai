@@ -2,9 +2,9 @@
 
 Date: 2026-12-23. Scope: slice 5 of the physical props design (#15 CHR-09). Analysis: [hit reaction](../analysis/2026-12-23-physics-5-hit-reaction.md). Design: [physical props design](../../docs/superpowers/specs/2026-12-22-physical-props-design.md). Dependency plan: [physical props](../../docs/superpowers/plans/2026-12-23-physical-props-dependency-plan.md). Needs: [slice 3](2026-12-23-physics-3-character-bodies.md) and [slice 4](2026-12-23-physics-4-launch-prop-and-inspector.md). Operation 1 needs no other slice.
 
-Revise when: slice 4 merges. The spike of operation 1 ran on 2026-12-23, and its result is in this contract ("Spike result"). R5 to R30 follow that result. The constants stay start values until the checks on Catboy.
+Revised on 2026-12-23 against the plan, the stage, and the engine interface that slices 2 to 4 built: V8 to V10, R5 to R9, R11, R13, R20, R23, R24, and the Norms changed. The spike of operation 1 ran on 2026-12-23, and its result is in this contract ("Spike result"). R5 to R30 follow that result. The constants stay start values until the checks on Catboy.
 
-The owner approved the design on 2026-12-23. D1 to D12 are integrator decisions of the analysis. V1 to V7 are reversible choices of this contract.
+The owner approved the design on 2026-12-23. D1 to D12 are integrator decisions of the analysis. V1 to V10 are reversible choices of this contract.
 
 ## Decisions
 
@@ -34,6 +34,9 @@ The owner approved the design on 2026-12-23. D1 to D12 are integrator decisions 
 | V5 | The time limit counts from the last hit that passed the threshold (R14) | From the first hit |
 | V6 | The probe lists a character while its weight is above 0 (R19) | Only before the fade |
 | V7 | Only the velocity of the prop counts for the speed rule. A tracked limb that strikes a prop at rest starts no reaction (R6) | The relative speed of the prop and the body |
+| V8 | The plan keeps the kind `kinematic` for each character body. The stage changes the kind of a reacting body in the world (`setKind`) and keeps the list of reacting bodies itself (R7) | A plan that changes with the reaction, which makes each body again |
+| V9 | In a frame that drops ticks (slice 2 V11), a reaction continues: the pose spring moves the reacting bodies to the new targets, and the limit of R13 applies to the shown offsets | The character becomes calm at once |
+| V10 | The mass of a reacting body is the mass of the plan (density times volume). If the mass ratio of two joined bodies makes the chain unstable on Catboy, the builder sets the masses of the reacting bodies from a table and records it here | Masses from a table from the start |
 
 ## Constants
 
@@ -90,33 +93,33 @@ R4. Before the plan of this slice is written, the integrator writes into this co
 
 ### Engine
 
-R5. `rapier-engine.ts` implements the 4 members that slice 2 declared: change the kind of a body between kinematic and dynamic, with a gravity scale; set and remove spherical joints between two bodies with an anchor in each body; apply an impulse to a body at a world point; and read the contacts of the last step. A contact has the two bodies, a world point, a normal, and an impulse. The interface stays plain data.
+R5. `rapier-engine.ts` implements the 4 members that slice 2 declared in `engine.ts`: `setKind(id, kind, gravityScale)` changes the kind of a body between kinematic and dynamic and keeps its mass and its collision class; `setJoints(joints)` makes the spherical joints of the world equal to a list, each with an anchor in the frame of each body, and the two bodies of a joint do not collide; `applyImpulse(id, impulse, point)` applies an impulse to a body at a world point; `contacts()` gives the contacts of the last step between a Dynamic prop body and a character body. A `Contact` has `propId`, `bodyId`, a world `point`, a unit `normal` from the centre of the character body toward the prop (turned with geometry, as the spike found), and the summed `impulse` of the pair. The interface stays plain data. A body whose kind changed stays in the wake rule of slice 2 (V12).
 
 ### Trigger and start
 
-R6. After each step, the stage reads the contacts between a Dynamic prop and the reacting bodies of each character whose `reaction` is above 0 (V1). For one prop and one character, the stage takes the contacts of the step together: the impulse is the sum, and the body and the point are those of the contact with the largest impulse. This is a hit when each of these is true (D9, D12):
+R6. After each step, the stage reads the contacts (`contacts()`) between a Dynamic prop and the reacting bodies of each character whose `reaction` is above 0 (V1). A character without a `physics` group has `reaction` 1. The stage finds the bone of a body with the `bone` field of the plan. For one prop and one character, the stage takes the contacts of the step together: the impulse is the sum, and the body and the point are those of the contact with the largest impulse. This is a hit when each of these is true (D9, D12):
 - the impulse is `REACTION_IMPULSE_MIN` or more;
 - before the step, the velocity of the prop had a part toward the body, along the contact normal, of `REACTION_SPEED_MIN` or more (V7). The stage keeps the velocity of each Dynamic prop from before each step;
 - the same prop gave no hit on this character in the last `REACTION_REHIT_SECONDS`.
 A prop that rests on a body has a contact impulse of `mass · g / 60` in each step, which is above the impulse threshold for a prop of 3 kg or more. The speed rule stops that case.
 
-R7. A hit on a calm character starts a reaction: each reacting body of that character becomes dynamic with gravity scale 0. Each body gets the linear and angular velocity of its tracked motion, from the last two target skeletons. After a teleport or on the first frame, that velocity is zero.
+R7. A hit on a calm character starts a reaction: each reacting body of that character becomes dynamic with gravity scale 0 (`setKind`; the plan does not change, V8). Each body gets the linear and angular velocity of its tracked motion (`setVelocity`), from the last two targets of the body. A target is the input transform of the body in the plan: the frame of its bone. After a teleport or on the first frame, that velocity is zero. While a body reacts, the stage does not set a kinematic target for it and does not put it at a place, except for R17.
 
-R8. The stage joins each reacting body to the nearest ancestor body with a spherical joint. The anchor is the origin of the bone of the child body in the target skeleton at the start (V4). The hips body stays kinematic and holds the chain.
+R8. The stage joins each reacting body to the nearest ancestor body with a spherical joint (`setJoints`). The nearest ancestor body is the body of the nearest ancestor bone that has a body (`HUMANOID_PARENTS`; a shoulder has no body, so an upper arm joins the chest, or the spine on a rig without a chest). The frame of a body is the frame of its bone, so the anchor in the child body is the zero vector, and the anchor in the parent body is the origin of the child bone in the frame of the parent body, from the targets at the start (V4). The hips body stays kinematic and holds the chain. When the reaction ends, the joint list is empty again.
 
-R9. The impulse of a hit on the body of the contact is `−normal × min(impulse × REACTION_GAIN × reaction, mass of the body × REACTION_SPEED_MAX × reaction)`, at the contact point. The normal points from the body to the prop. The stage applies it in `REACTION_IMPULSE_STEPS` equal parts, one in each of the next steps, each part after the pose spring of that step (D10). The point of a later part moves with the body.
+R9. The impulse of a hit on the body of the contact is `−normal × min(impulse × REACTION_GAIN × reaction, mass of the body × REACTION_SPEED_MAX × reaction)`, at the contact point (`applyImpulse`). The mass is the mass that the engine reads for the body (V10). The normal points from the body to the prop. The stage applies it in `REACTION_IMPULSE_STEPS` equal parts, one in each of the next steps, each part after the pose spring of that step (D10). The point of a later part moves with the body.
 
 R10. A hit on a character that reacts or fades applies its impulse (R9), sets the target of the weight to 1, and starts the time limit again (design call C8).
 
 ### While it reacts
 
-R11. Before each step, for each reacting body, the stage sets the velocities with the pose spring, and then applies the impulse parts that are due (R9): `dw = (wn² · e_r + 2 · wn · (w_t − w)) · dt` and `dv = (wn² · e_p + 2 · wn · (v_t − v)) · dt`. `e_r` is the rotation from the body to its target as an axis times an angle in radians. `e_p` is the position difference. `w_t` and `v_t` are the tracked velocities. The targets of a frame with more than 1 step move in equal parts, as kinematic targets do.
+R11. Before each step, for each reacting body, the stage sets the velocities with the pose spring, and then applies the impulse parts that are due (R9): `dw = (wn² · e_r + 2 · wn · (w_t − w)) · dt` and `dv = (wn² · e_p + 2 · wn · (v_t − v)) · dt`. `e_r` is the rotation from the body to its target as an axis times an angle in radians. `e_p` is the position difference. `w_t` and `v_t` are the tracked velocities. The targets of a frame with more than 1 step move in equal parts, as kinematic targets do. In a frame that drops ticks, the targets go to the new places over the steps of the frame in the same way, and the reaction continues (V9).
 
 R12. The hips, legs, and feet bodies stay kinematic. A reacting body collides with Dynamic props only, as before.
 
 ### Output
 
-R13. For each reacting bone `b`, the physics offset is `O_b = conj(T_p) · conj(D_a) · D_b · T_p`, with `D_b = S_b · conj(T_b)`, as the design defines `T`, `S`, `a`, and `p`. The stage keeps the axis of `O_b`, limits its angle to `REACTION_MAX_ANGLE`, and multiplies the angle by the weight. The shown offset of a bone then moves toward this value by `REACTION_MAX_STEP` at most in one tick (D12). The stage writes `O_b · B_b`, with the shown offset as `O_b`, to `boneOffsets[b]` of the pose that leaves the stage, where `B_b` is the offset that came in. Only rotations go out.
+R13. For each reacting bone `b`, the physics offset is `O_b = conj(T_p) · conj(D_a) · D_b · T_p`, with `D_b = S_b · conj(T_b)`, as the design defines `T`, `S`, `a`, and `p`. The stage keeps the axis of `O_b`, limits its angle to `REACTION_MAX_ANGLE`, and multiplies the angle by the weight. The shown offset of a bone then moves toward this value by `REACTION_MAX_STEP` at most in one tick (D12). The stage writes `O_b · B_b`, with the shown offset as `O_b`, to `boneOffsets[b]` of the pose that leaves the stage, where `B_b` is the offset that came in. Only rotations go out. The proof of the formula is a test with `skeletonOf`: with the weight 1 and below the limits, `skeletonOf` of the pose that leaves the stage gives each reacting bone the rotation of its body, within 0.01°. The stage makes a new pose object for a character that reacts; it does not change the pose that came in.
 
 ### End
 
@@ -134,7 +137,7 @@ R18. The values of a reacting body are part of the reset rule of slice 2: a valu
 
 R19. The probe lists in `reacting` each character whose weight is above 0 (V6). `stageMs` includes the reaction.
 
-R20. `AvatarPhysicsFields.svelte` gets the Reaction field: a number from 0 to 2, default 1, shown when Collide is on, committed on change. The value rules of slice 4 apply (`null` for the default group). No helper text.
+R20. `AvatarPhysicsFields.svelte` gets the Reaction field: the slider field of the Inspector (`SliderField`) with the range 0 to 2 of the contract constants, default 1, shown when Collide is on. It commits as the number fields of a prop do (slice 4 R3): a typed value on change, the slider on release, and no patch for a value out of the range. The value rules of slice 4 apply (`null` for the default group; an edit of Collide keeps the stored reaction, and an edit of Reaction keeps Collide). The field has a reset mark as Collide has. No helper text.
 
 R21. The frame carries the reaction only in `boneOffsets`. This slice changes no renderer file, no relay message, and no code of `guestPoseOf` or `vmcSendPose`.
 
@@ -142,13 +145,13 @@ R22. `ARCHITECTURE.md` (physics path) describes the reaction: the states, what g
 
 ### Gate
 
-R23. The reaction is a candidate until Catboy passes each item in OBS, in the running app on macOS, with the commit, the backend, the quality profile, and the asset IDs in `docs/evaluation/rigid-body-physics.md`:
+R23. The reaction is a candidate until Catboy passes each item in OBS, in the running app on macOS, with the commit, the backend, the quality profile, and the asset IDs in `docs/evaluation/rigid-body-physics.md`. When OBS cannot show the output (the lid of the Mac is closed, as in the evidence runs of slices 2 and 3), the numbers come from the frame tap and the probe, the pictures and a frame series for a video come from the output renderer page, and the evidence names the OBS part of each item as open. The gate is then not complete: it has not passed and it has not failed. The items:
 1. A calm character has no physics offsets in the frame: with physical props in the scene, `boneOffsets` is equal to the value without physics.
 2. A launched prop (a sphere, 1 kg, 8 m/s, at Head) turns the head visibly. The pose is back on tracking within 1 s. No jump shows at the start or at the end. The evidence has an OBS recording and, from frames read through MCP, the largest offset angle, the time until each offset is below 1°, and the largest change in one tick. The check runs with a character at rest and with a character that moves (tracking or an animation). It records how each reaction ended (R14).
 3. A run of 5 minutes with one launch each 2 s stays finite and stable: the probe shows `ready` and 0 resets at the end, each reaction ended, and the stage time of the last minute is recorded next to the first minute. The motion continues with the editor minimized.
 4. The stage time with 2 characters that react is measured and recorded next to the budget proposal of 2 ms.
 
-R24. "Visibly" and "no jump" in item 2 are decisions of the owner on the recording ([quality assurance](../../docs/qa.md), "when a person must decide"). The numbers support the decision; they do not replace it.
+R24. "Visibly" and "no jump" in item 2 are decisions of the owner on the recording ([quality assurance](../../docs/qa.md), "when a person must decide"). The numbers support the decision; they do not replace it. Without an OBS recording, the owner decides on the video from the output renderer page, or on a later OBS recording.
 
 R25. If the gate fails: first change this contract to dynamic bodies before the contact (the prop is near the character), and run the gate again. If that fails, record the result, and the owner decides on approach 2 of the design. That is a new contract.
 
@@ -196,7 +199,7 @@ The spike first, and the contract revision from its result. Then the pure reacti
 
 ## N — Norms
 
-- Unit tests for the spring (it reaches a target at rest without overshoot above a stated tolerance; it follows a target with constant velocity with no steady error), the offset formula (fixed poses, with bones that have no body in the chain; error below 0.001°), the angle limit (the axis stays), the weight, the limit of the change in one tick, the trigger rule (each side of each threshold, and the 0.2 s rule), the maximum and the parts of the impulse, and each state change of R7, R10, and R14 to R17.
+- Unit tests for the spring (it reaches a target at rest without overshoot above a stated tolerance; it follows a target with constant velocity with no steady error), the offset formula (fixed poses, with bones that have no body in the chain; error below 0.001°; and the `skeletonOf` proof of R13 on a VRM 0 rig and a VRM 1 rig), the angle limit (the axis stays), the weight, the limit of the change in one tick, the trigger rule (each side of each threshold, and the 0.2 s rule), the maximum and the parts of the impulse, and each state change of R7, R10, and R14 to R17.
 - Integration tests at the WASM boundary and at the session API boundary. Each test states its boundary. Fixed inputs and injected time.
 - OBS evidence for the gate. A person decides the look (R24).
 - Functional TypeScript and plain data. No new dependency. Long prose is Simplified Technical English.
