@@ -294,9 +294,17 @@ Rules:
 
 ### Limits of the reaction in spec 1
 
-- The first contact is against a kinematic body, which does not move. A heavy prop bounces back more than it would from a body that gives way.
+The gate runs of slice 5 on Catboy (2026-12-23, [evidence](../../evaluation/rigid-body-physics.md#slice-5-hit-reaction)) and the session tests gave the numbers of this list.
+
+- The first contact is against a kinematic body, which does not move. A heavy prop bounces back more than it would from a body that gives way. A prop does not push a body that reacts either, because of the mass scale (C24).
 - A limit of the offset angle means that the shown pose and the body can differ during a strong hit.
-- The end rule can be too strict for a character that moves. In the research, the follow error with no hit is 1.0° to 2.6° RMS at 0.5 Hz, and more at 2 Hz. That is above the 1° of the end rule. The 3 s limit then ends the reaction, and the character shows the follow error until then. Item 2 of the gate tests this. If it fails, the slice contract changes the end rule (the candidate: the weight of the reaction decreases with time after the hit).
+- The end rule does not pass for a character whose arms move fast. On Catboy it passed with the idle animation, with a move of the character at 0.6 m/s, and with arms that turn 16° in a second. It did not pass with arms that turn 41° in a second or more, and the time limit of 0.5 s (C19) ended the reaction. In each case the pose was back on its source 0.67 s to 0.70 s after the hit. The first design had a time limit of 3 s here; the spike changed it.
+- The reaction of the head is near its maximum for a ball of 1 kg at 8 m/s (C12): the neck turned 21.1° and the head 19.0°. A heavier or a faster prop gives about the same reaction, and a lighter prop gives less.
+- A hit on a hand or on an arm turns the hand far: 29.6° for a ball of 1 kg. The velocity change of a hit is the same for each body, and for a small body near its joint that is a large angle.
+- Reaction 2 is at the limits for that ball: the neck at 30°, and 8° in one tick.
+- A ball that bounces on a body can hit it two times.
+- A prop of about the scaled mass of a body still pushes a body that reacts. In the session test, a box of 1000 kg on a hand pushed the arm to its limit during a reaction.
+- A frame of the session can have 2 ticks. The output then shows the change of 2 ticks in one picture: 12° at most with Reaction 1 on a Mac under load.
 - The skeleton ignores `boneScales`. A scaled bone has a body of the size without the scale.
 - A character with `raw` bones on a rig without identity rest rotations has no bodies.
 
@@ -427,10 +435,12 @@ The [dependency plan](../plans/2026-12-23-physical-props-dependency-plan.md) lis
 
 ## Unknown
 
-- The cost of the stage in the WebView worker of the app, on macOS and on Windows.
-- The load time of the 4.1 MB Rapier module in the worker, and its effect on the first frame after a prop becomes physical.
-- The look of a reaction that starts from kinematic bodies at the contact. The spike measured its numbers on a synthetic humanoid, not its look.
-- The spike of 2026-12-23 answered two items for a synthetic humanoid: a reaction that starts at the contact is stable, and the end rule passes at 0.5 Hz and does not pass at 2 Hz (the time limit then ends the reaction). The look on an avatar is still unknown.
-- Body proportions on real avatars. The research used a synthetic humanoid.
+State after the slices (2026-12-23). The numbers are in [the evidence](../../evaluation/rigid-body-physics.md).
+
+- **The gate of the reaction (slice 5) is not complete: it has not passed and it has not failed.** Each gate item has numbers from the frame values of the running app with Catboy, and no number is against a requirement. No OBS recording exists, because the lid of the Mac was closed in each run. The owner has not decided on the look ("visibly", "no jump"); the videos for that decision are from the output renderer page. "The motion continues with the editor minimized" did not run. The decision for or against approach 2 waits for the gate.
+- The cost of the stage is measured on one Mac under load (M3 Pro, load average 6 to 10). With 2 characters that react, the mean is about 1.4 ms with 2 props and 1.8 ms with 16 props in the development build, and 0.9 ms and 1.1 ms in a release bundle. Single frames of 9 ms to 85 ms came in each state, and their cause is unknown. The cost with no load, on a different Mac, and in a release bundle on Windows is unknown. In a debug build in the Windows VM, the mean with 1 character and 1 prop was below 0.3 ms.
+- The load time of the Rapier module was 172 ms to 182 ms in the development build, 433 ms in a release bundle on the Mac under load, and 456 ms in WebView2 in the Windows VM. The first frame of a world had 4 ms to 19 ms, and the first launch after the start of the application had a stage frame of 10 ms to 12 ms.
+- The look of a reaction with live tracking, with shoulders that move fast, and for a hit from behind. The runs used the rest pose, the idle animation, a pose preset, and transform patches.
+- Body proportions on real avatars are measured for Catboy only.
 - Whether an always-on active ragdoll with tuned gains for each joint can hold a tracked pose. The research used one gain for all joints.
 - The place of the session in a later architecture (a worker in the app, or an own runtime process). The engine interface keeps both possible.

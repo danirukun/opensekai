@@ -806,13 +806,13 @@ V12 keeps the props awake while a Fixed prop or a character body moves. The scen
 - The preview, as a picture.
 - The Inspector sections and the Blueprints panel on macOS. The UI check on Windows has them, at a commit before the stage part of the launch; no launch flew on Windows.
 - A launch at a character that moves, a launch at a character with live tracking, and a launch with 2 characters.
-- The messages "Prop not found" (as a planned case), "Character not found", "Prop has no physics body", and "Character has no physics bodies" in the running app. The tests cover them.
+- The messages "Prop not found" (as a planned case), "Character not found", and "Prop has no physics body" in the running app. The tests cover them. "Character has no physics bodies" came in the running app on Windows, in the third pass of the slice 5 check (a launch with Collide off).
 - The stage time in a release bundle, and the stage time of a moving character before V12.
 - The Linux cloud: not checked.
 
 ## Slice 5: hit reaction
 
-Date: 2026-12-23. Contract: [hit reaction, with its gate](../../spdd/prompt/2026-12-23-physics-5-hit-reaction.md). Code commit: `ef80ae47` (the stage part of the reaction is `42a3f453`, and `ef80ae47` adds the mass scale of a reacting body). Each live check on macOS below ran with the code of `ef80ae47`. The evidence commit adds this section, the mode `offsets` of [frame-tap.mjs](rigid-body-physics/frame-tap.mjs), the command `cast` of [output-page.mjs](rigid-body-physics/output-page.mjs), and the raw output, the videos, and the pictures in [slice-5](rigid-body-physics/slice-5/). The UI check of the Reaction field on Windows is a separate file of that folder; it ran at `ce69fabe`, before the stage part of the reaction.
+Date: 2026-12-23. Contract: [hit reaction, with its gate](../../spdd/prompt/2026-12-23-physics-5-hit-reaction.md). Code commit: `ef80ae47` (the stage part of the reaction is `42a3f453`, and `ef80ae47` adds the mass scale of a reacting body). Each live check on macOS below ran with the code of `ef80ae47`. The evidence commit adds this section, the mode `offsets` of [frame-tap.mjs](rigid-body-physics/frame-tap.mjs), the command `cast` of [output-page.mjs](rigid-body-physics/output-page.mjs), and the raw output, the videos, and the pictures in [slice-5](rigid-body-physics/slice-5/). The check on Windows is a separate file of that folder: its second pass has the Reaction field at `ce69fabe`, before the stage part of the reaction, and its third pass has the reaction in the running app at `c5bf1c18`. The release bundle check on macOS ran at `670c0d20`, which has the code of `ef80ae47`.
 
 Platform: macOS 27.2.1 (Darwin 27.2.0), Apple M3 Pro, debug build from the Vite development server, shared Cargo target, Node v26.15.1. The app ran with the separate identity `com.oshi-connect.opensekai.physicsqa` and its own library. During all the live checks the lid of the Mac was closed. Other work used the Mac at the same time: the 1-minute load average was 6.1 to 9.4 in the checks, and 13.3 in the last video recording. Each raw file has the load average of its run.
 
@@ -830,8 +830,8 @@ Assets, in the library of the separate identity only:
 
 | Platform | Result |
 | --- | --- |
-| macOS | Checked: the gate items of the table below, without OBS, and the regression checks |
-| Windows | The Reaction field only: see [the UI check on Windows](rigid-body-physics/slice-5/ui-check-windows.md). No reaction ran on Windows |
+| macOS | Checked: the gate items of the table below, without OBS, and the regression checks, in a debug build. A release bundle: the engine load, a launch at the head, and the stage time ("Release bundle on macOS") |
+| Windows | Checked in the QA VM (debug build, WebView2, `webgl2`): the Reaction field, and a launch at the head with Reaction 0.25, 1, and 2, which gave the numbers of macOS. See [the check on Windows](rigid-body-physics/slice-5/ui-check-windows.md#third-pass-the-reaction) |
 | Linux cloud | Not checked |
 
 The gate of the contract (R23). Each result is from the frame tap and the probe. No row has an OBS result.
@@ -1043,8 +1043,39 @@ Two Catboys with the idle animation at x = −0.6 and x = 0.6 (34 bodies). One g
 - **The cost of the reaction:** about 0.6 ms for a frame in which 2 characters react (1.42 ms against 0.82 ms, and 1.83 ms against 1.22 ms).
 - **Calm characters that can react:** 1.07 ms with 16 props, against the budget proposal of 1 ms for 16 props and 2 calm characters. The slice 4 evidence has 0.97 ms to 1.12 ms for 2 characters, one of which moves, and 16 props at rest. The two values are near each other, but the two scenes are not the same, so the added cost for a calm character that can react is not isolated.
 - **Slow single frames:** values of 9 ms to 85 ms occurred in each state, also in windows without a reaction (up to 26 ms). The cause is unknown; other work used the Mac. The taps had 5 to 11 frames with more than 4 ticks in each state (the largest had 24 ticks in a calm state and 59 ticks in the launch state with 16 props).
-- **In Node** (the session check of the contract): 0.21 ms mean for 2 characters in a reaction and 0.13 ms for 2 calm characters. The time in a release build of the app is unknown.
+- **In Node** (the session check of the contract): 0.21 ms mean for 2 characters in a reaction and 0.13 ms for 2 calm characters. The time in a release bundle of the app is in "Release bundle on macOS".
 - The tap gives lengths of 40 to 42 ticks, except for 5 reactions of each character with 43 to 47 ticks. These 5 were not examined. As in item 3, most of the values 40 and 42 have a frame with 2 ticks at the start or at the end.
+
+### Release bundle on macOS
+
+The bundle was made with `tauri build --bundles app` and the configuration `{"identifier":"com.oshi-connect.opensekai.physicsqa"}`, from `670c0d20`. It has the content security policy of `tauri.conf.json`, and the WebView loads the application from the bundle, not from a development server. On this Mac a release build stops with the error E0463 for each macro crate unless `CARGO_PROFILE_RELEASE_STRIP=false` is set, also on a crate that this branch does not change. The bundle of this check was built with that setting. The cause is in the toolchain of the Mac and is not known.
+
+- **The engine loads.** With Catboy and one Dynamic ball in the scene, the probe gave `ready`, `loadMs` 433, 1 prop, 17 character bodies, and 0 resets. The load average was 7.0. The development build had 172 ms to 182 ms.
+- **A launch at the head** (1 kg, 8 m/s, Reaction 1), [rest pose](rigid-body-physics/slice-5/release-gate-2-rest.txt) and [idle animation](rigid-body-physics/slice-5/release-gate-2-idle.txt), 11 launches: the hit came 25 or 26 ticks after the launch, the neck turned 19.85° to 21.14° and the head 17.10° to 19.16°, each offset was below 1° after 19 to 21 ticks, the largest change in one tick was 6.35°, and each reaction had 40 to 42 ticks. These are the numbers of the debug build.
+- **The stage time** with 2 Catboys and one launch at each head in the same frame each 2 s, 60 s for each state, 240 probe calls for each state, load average 7.9 to 9.7, 1 ms clock ([raw output](rigid-body-physics/slice-5/release-gate-4-stage-time.txt)):
+
+| State | Mean of the probe means | Mean while both characters react | Largest frame |
+| --- | --- | --- | --- |
+| Calm, 2 props | 0.60 ms | — | 24 ms |
+| Launches, 2 props | 0.83 ms | 0.86 ms | 23 ms |
+| Calm, 16 props | 0.86 ms | — | 21 ms |
+| Launches, 16 props | 1.06 ms | 1.08 ms | 20 ms |
+
+The mean with 2 characters in a reaction is below the budget proposal of 2 ms, and the mean of a calm scene with 16 props is below the proposal of 1 ms. Single frames of 9 ms to 24 ms came in each state, as in the debug build, and their cause is unknown. The budgets stay proposals.
+
+Not run with the release bundle: the 5-minute run, a character in motion other than the idle animation, the Inspector, OBS, and Windows.
+
+### A hit from behind
+
+The third pass on Windows found that a launch at the head from behind gave a smaller offset than a launch from the front (neck 7.92° against 21.11° on Catboy). A trace of the bodies in Node, with the VRM 1 rig of the session tests and the code of `ef80ae47`, shows the cause for that rig. The ball hits the head body in both cases, and the impulse of the reaction is the same (4 parts of 0.5 m/s). The offsets are local rotations, and the offsets of the neck and of the head have opposite directions:
+
+| Launch | Neck offset | Head offset | Rotation of the head body in the world | Move of the head body |
+| --- | --- | --- | --- | --- |
+| From the front | 20.3° | 16.3° | 4.0° back | 2.9 cm back |
+| From behind | 14.3° | 7.7° | 8.1° forward | 2.1 cm forward |
+| From the left side | 20.0° | 16.3° | not read | not read |
+
+The head bone is in front of the neck bone, so the chain is not the same in the two directions. The largest offset angle is thus not a measure of how far the head moves: from the front the head moves back and stays almost upright, and from behind it moves less and nods more. This trace was not made with the sizes of Catboy, and the look of a hit from behind was not recorded.
 
 ### Observed limits
 
@@ -1066,11 +1097,11 @@ Two Catboys with the idle animation at x = −0.6 and x = 0.6 (34 bodies). One g
 - The look decision of gate item 2 ("visibly", "no jump"). It is the decision of the owner.
 - "The motion continues with the editor minimized" of gate item 3.
 - The key event: the trigger of each launch was a Manual Trigger through MCP.
-- The preview, as a picture. The Reaction field of the Inspector on macOS: [the UI check on Windows](rigid-body-physics/slice-5/ui-check-windows.md) has the field, at a commit before the stage part of the reaction.
+- The preview on macOS, as a picture (the third pass on Windows has 3 pictures of the preview). The Reaction field of the Inspector on macOS: [the check on Windows](rigid-body-physics/slice-5/ui-check-windows.md) has the field.
 - A character with live tracking. The motion of these runs was the idle animation, a pose preset, and transform patches.
 - Shoulders that move fast (8° in a second at most here).
 - A prop that rests on a hand through a reaction (R28), a prop of 1000 kg, a launch at 30 m/s with the reaction on, `reaction` set to 0 during a reaction, and Collide off, a hidden character, a teleport, or a reset during a reaction (R17), in the running app. The tests cover them.
 - A character with a scale that is not 1, a second avatar model (the 2 characters of item 4 were 2 Catboys), and a frame with 2 poses of other characters.
 - The VMC output and the guest pose of a reaction in the running app (R29). The session test covers them.
-- The stage time in a release bundle. The cause of the slow single frames.
+- The cause of the slow single frames. A release bundle on Windows.
 - Windows: [the third pass of the check on Windows](rigid-body-physics/slice-5/ui-check-windows.md#third-pass-the-reaction) measured the reaction at `c5bf1c18`, in a debug build in WebView2 (`webgl2`) in a VM, with Catboy in its rest pose: a calm character, a launch at Head with Reaction 0.25, 1, and 2, a launch at Hips, a second hit, a run of 3 minutes, and Collide off. With Reaction 1 and Reaction 0.25, the values of a launch from the front are equal to the values of macOS, inside the error of the method. With Reaction 2 the neck was at its limit of 30° as on macOS, and the head showed 24.47° in 2 of 3 launches against 24.0° (finding 1 of that pass, about a frame with 2 ticks). Still unknown on Windows: OBS and the output page, a character that moves, a launch at Chest, 2 characters and the stage time of gate item 4, a release build, and a machine that is not a VM. The Linux cloud: not checked.
