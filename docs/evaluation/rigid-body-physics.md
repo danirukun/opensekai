@@ -1073,4 +1073,4 @@ Two Catboys with the idle animation at x = −0.6 and x = 0.6 (34 bodies). One g
 - A character with a scale that is not 1, a second avatar model (the 2 characters of item 4 were 2 Catboys), and a frame with 2 poses of other characters.
 - The VMC output and the guest pose of a reaction in the running app (R29). The session test covers them.
 - The stage time in a release bundle. The cause of the slow single frames.
-- A reaction on Windows, and the Linux cloud: not checked.
+- Windows: [the third pass of the check on Windows](rigid-body-physics/slice-5/ui-check-windows.md#third-pass-the-reaction) measured the reaction at `c5bf1c18`, in a debug build in WebView2 (`webgl2`) in a VM, with Catboy in its rest pose: a calm character, a launch at Head with Reaction 0.25, 1, and 2, a launch at Hips, a second hit, a run of 3 minutes, and Collide off. The values of a launch from the front are equal to the values of macOS. Still unknown on Windows: OBS and the output page, a character that moves, a launch at Chest, 2 characters and the stage time of gate item 4, a release build, and a machine that is not a VM. The Linux cloud: not checked.
