@@ -10,7 +10,7 @@ import { applyEffects, applyOperations } from './scene-ops';
 import { captureCalibration } from './tracking-calibration';
 import { fitRanges, mergeFit } from './blend-shape-fit';
 import { isBoneOffsetEffect, isCharacterLayerEffect, isDebugEffect, isExpressionEffect, isLaunchEffect, isOneShotEffect, isOrbitEffect, isOverrideEffect, isSceneEffect } from './blueprint';
-import { LAUNCH_PROBLEMS } from './physics/launch';
+import { launchProblem, type LaunchPropEffect } from './physics/launch';
 import { createDebugLog } from './debug-log';
 import { composeBoneOffsets, EMPTY_BONE_OFFSETS, writeBoneOffset, writeBoneScale, writeBoneTranslation, type BoneOffsets } from './bone-offsets';
 import { advanceExpressions, composeExpressions, dropExpressionFades, EMPTY_EXPRESSIONS, expressionOwners, expressionView, reconcileExpressions, setExpression, type ExpressionStates } from './expressions';
@@ -127,6 +127,8 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
     const runtime = createBlueprintRuntime();
     const store = createBlueprintStore(runtime);
     const runtimeErrors = new Map<Id, AppError>();
+    // Physics slice 4 R11: the accepted launches for the next frame of the stage, one for each prop at most.
+    let launches: ReadonlyMap<Id, { effect: LaunchPropEffect; graphId: Id }> = new Map();
     // Log lines, toasts, debug events, and Debug Value values of accepted runs.
     const debugLog = createDebugLog();
     // A failed tween reports here, so a later clean run of its graph does not hide the error. It stays until the graph changes.
@@ -171,14 +173,12 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
         let offsets = boneOffsets;
         let shapes = blendShapes;
         let looks = lookAts;
+        let thrown = launches;
         const env: StepEnv = { held, devices: deviceEnv, scene: () => applyOverrides(working ?? persistent, layer), previousPose: avatarId => previousPoses.get(avatarId) ?? null, trackingStatus: sourceId => { const source = persistent.entities.find(entity => entity.id === sourceId); return source?.kind === 'tracking' ? lastTrackingStatus.find(item => item.sourceId === sourceId && item.generation === source.generation) ?? null : null; }, tickMs: nowMs };
         // `elapsed` is the time of the values that a transition starts from.
         const startMs = transitionStart(nowMs, elapsed);
         const runs = runtime.step(events, nowMs, run => {
             if (run.effects.length === 0) return null;
-            // Physics slice 4 R10, interim: the stage has no launch step before part B of the node, so each launch fails its run.
-            const launch = run.effects.find(isLaunchEffect);
-            if (launch) return { code: 'INVALID_INPUT', message: LAUNCH_PROBLEMS.notReady, ids: [launch.nodeId] };
             const sceneEffects = run.effects.filter(isSceneEffect);
             let scene = working ?? persistent;
             if (sceneEffects.length) { const next = applyEffects(scene, sceneEffects); if (!next.ok) return next.error; scene = next.data; }
@@ -240,8 +240,18 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
                     nextLooks = set.data;
                 }
             }
+            // Physics slice 4 R10: each launch of the run, against the state and the body plan of the last frame of the stage.
+            // The check reads the kind and the Body of an entity, and no override changes them.
+            let nextThrown = thrown;
+            for (const effect of run.effects.filter(isLaunchEffect)) {
+                const problem = launchProblem({ scene, effect, ...physics.view() });
+                if (problem) return { code: 'INVALID_INPUT', message: problem, ids: [effect.nodeId] };
+                // R11 and V4: one launch for each prop. The last one applies.
+                nextThrown = new Map(nextThrown).set(effect.entityId, { effect, graphId: run.graphId });
+            }
             if (sceneEffects.length) working = scene;
             for (const key of keys) writtenKeys.add(key);
+            thrown = nextThrown;
             layer = nextLayers.overrides;
             if (nextLayers.tweens !== moving) tweenErrors.delete(run.graphId);
             moving = nextLayers.tweens;
@@ -261,6 +271,7 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
         boneOffsets = offsets;
         blendShapes = shapes;
         lookAts = looks;
+        launches = thrown;
         for (const run of runs) if (run.error) runtimeErrors.set(run.graphId, run.error); else runtimeErrors.delete(run.graphId);
         const changed = working !== null && JSON.stringify(working) !== JSON.stringify(persistent);
         const committed = changed ? commit(working!) : { ok: true as const, data: { revision: persistent.revision } };
@@ -372,6 +383,7 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
             videoPlayback = reconcilePlayback(new Map(), null, persistent, elapsed);
             snowCover = null;
             physics.clear();
+            launches = new Map();
             return { ok: true, data: structuredClone(persistent) };
         },
         editBlueprints(batch) {
@@ -621,7 +633,14 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
             previousPoses = new Map(animated.poses.map(pose => [pose.avatarId, structuredClone(pose)]));
             const faces = composeBlendShapes(composeExpressions(animated.poses, expressions, persistent, record), blendShapes);
             // Physics slice 2 R11: the stage reads the evaluated scene and the final poses. The readers above see the input transforms.
-            const { scene: staged, poses: avatarPoses } = physics.advance({ scene, poses: composeBoneOffsets(faces, looked.offsets), tick, revision: persistent.revision });
+            const thrown = [...launches.values()];
+            if (thrown.length) launches = new Map();
+            const { scene: staged, poses: avatarPoses, dropped = [] } = physics.advance({ scene, poses: composeBoneOffsets(faces, looked.offsets), tick, revision: persistent.revision, launches: thrown.map(item => item.effect) });
+            // Physics slice 4 R15: a launch that the stage dropped is a runtime error of its graph. The frame continues.
+            for (const { launch, problem } of dropped) {
+                const graphId = thrown.find(item => item.effect === launch)?.graphId;
+                if (graphId !== undefined && store.active(graphId)) runtimeErrors.set(graphId, { code: 'INVALID_INPUT', message: problem, ids: [launch.nodeId] });
+            }
             const springs = advanceSpringResets(springResets, staged, avatarPoses);
             springResets = springs.state;
             const playback = screenPlayback(videoPlayback, persistent, elapsedMs);

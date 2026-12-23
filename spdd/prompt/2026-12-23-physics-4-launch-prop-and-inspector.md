@@ -71,15 +71,15 @@ R10. The evaluator emits one effect `{ kind: 'launchProp', entityId, avatarId, b
 - "Physics is not ready", when the state of the stage is not `ready` (V5);
 - "Prop has no physics body", when the plan skipped the prop;
 - "Character has no physics bodies", when the character has no bodies in the plan, or no body for the bone.
-A failed run applies no effect and no launch, as each failed run does. The check is the pure function `launchProblem` in `physics/launch.ts`. It gets the evaluated scene, the effect, the state of the stage, and the plan of the last frame, and gives the first message that applies in the order of the list above, or nothing. The body of a bone has the ID of the slice 3 contract (R4): the entity ID, a colon, and the bone name (`launchTargetId`).
+A failed run applies no effect and no launch, as each failed run does. The check is the pure function `launchProblem` in `physics/launch.ts`. It gets the evaluated scene, the effect, the state of the stage, and the plan of the last frame, and gives the first message that applies in the order of the list above, or nothing. The stage gives its state and the plan of its last frame through its read member `view()`; the plan has no body before the first frame and after a scene replace. `launchBodies` in the same file gives the body of the prop and the body of the bone, or the message. The check of the session and the launch of the stage use this one function, so they cannot disagree. It finds a body by its class, its entity, and its bone (`launchTarget`), and not by its ID: the ID of the body of a bone can have colons at its end (slice 3 R4), so the ID is not a safe key. Each launch of a run has this check.
 
 R11. The session keeps the accepted launches, one for each prop at most (V4), with the graph ID and the node ID. The next frame of the stage takes them. A scene replace drops them.
 
 ### Launch in the stage
 
-R12. The stage does a launch after it made the world equal to the plan and set the targets of the character bodies, and before the steps of the frame. It puts the body of the prop at its input transform, with zero angular velocity, and sets its linear velocity to the result of R14.
+R12. The stage does a launch after it made the world equal to the plan and put each body that has no sweep at its place, and before the first step of the frame. (The stage sets the target of a body that has a sweep in each step, so the launch cannot come after the targets.) It puts the body of the prop at its input transform, with zero angular velocity, and sets its linear velocity to the result of R14. In a frame that makes no step, the prop is at its input transform in that frame, and the velocity applies from the next step.
 
-R13. The start point is the centre of the shape of the prop at its input transform. The target is the centre of the body of the bone in this frame (D4): the head body, the chest body (the spine body on a rig without a chest, V3), or the hips body.
+R13. The start point is the centre of the shape of the prop at its input transform. The target is the centre of the shape of the body of the bone at its place of this frame (D4), which is the end of its sweep: the head body, the chest body (the spine body on a rig without a chest, V3), or the hips body.
 
 R14. `launchVelocity(from, to, speed, gravity)` is a pure function in `physics/launch.ts`. With the horizontal distance `d`, the height difference `h` (the target height minus the start height), the speed `v`, and the gravity `g`:
 - the root term is `v⁴ − g · (g · d² + 2 · h · v²)`;
@@ -88,7 +88,7 @@ R14. `launchVelocity(from, to, speed, gravity)` is a pure function in `physics/l
 - when the start point is the target, the velocity is zero.
 The length of the result is `v`, except in the last case.
 
-R15. If the stage cannot do a launch in its frame (the state is not `ready`, or the prop or the body of the bone is not in the plan of this frame), it drops the launch and reports it. The session records the error of R10 for the graph in `runtimeErrors`. The frame continues.
+R15. If the stage cannot do a launch in its frame (the state is not `ready`, or the prop or the body of the bone is not in the plan of this frame), it drops the launch and reports it with the message of R10 for the scene and the plan of that frame. A frame that fails (slice 2 R19) drops its launches with "Physics is not ready". The stage does not keep a dropped launch for a later frame. The session records the error of R10 for the graph in `runtimeErrors`, with the node ID. The frame continues. The next run of the graph that applies removes the error, as it does for each runtime error.
 
 R16. A launch changes no saved value, no override, and no revision. The input transform of the prop does not change.
 
@@ -113,7 +113,7 @@ R20. The parity checklist gets partial entries for BP-08 (prop interactions: Lau
 ## E — Entities
 
 - Contracts: the node `prop.launch` (`LAUNCH_BONES`, `LaunchBone`, the speed constants, its settings schema), the field kind `dynamicProp`, `DefaultRefs.dynamicPropId`, and `dynamicProp` as a reference kind of a Blueprint file (`blueprint-file.ts`).
-- Session: `LaunchPropEffect` in the `BlueprintEffect` union with its type guard `isLaunchEffect`; `physics/launch.ts` (`launchVelocity`, `LAUNCH_MIN_DISTANCE`, the launch check `launchProblem` with `LAUNCH_PROBLEMS`, `launchTargetId`, `characterBodyId`); the launch list of the session; the launch input and the dropped-launch output of the stage.
+- Session: `LaunchPropEffect` in the `BlueprintEffect` union with its type guard `isLaunchEffect`; `physics/launch.ts` (`launchVelocity`, `LAUNCH_MIN_DISTANCE`, the launch check `launchProblem` with `LAUNCH_PROBLEMS`, `launchBodies`, `launchTarget`); the launch list of the session; the launch input of the stage (`StageInput.launches`), its dropped-launch output (`StageOutput.dropped`, `DroppedLaunch`), and its read member (`PhysicsStage.view()`, `StageView`).
 - Desktop: `MeshPhysicsFields.svelte`, `AvatarPhysicsFields.svelte`; the `physics` sections in `sectionsFor`; `EditorModel.setMeshPhysics`, `EditorModel.setAvatarPhysics`; the value rules in `apps/desktop/src/editor/physics-fields.ts` (`BODY_OPTIONS`, `SHAPE_OPTIONS`, `PHYSICS_NUMBER_FIELDS`, `DEFAULT_AVATAR_PHYSICS`, `bodyOf`, `meshPhysicsValues`, `withBody`, `withMeshValue`, `shownMeshFields`, `avatarPhysicsOf`, `withCollide`); the physics fields in `property-defaults.ts`; `dynamicPropOptions` and the `dynamicProp` branch of `BlueprintNodeFields.svelte`; `dynamicPropId` in `BlueprintPanel.svelte`.
 - No new contract field of the scene, patch operation, session method, MCP tool, frame field, engine member, or dependency.
 
@@ -136,7 +136,7 @@ The two parts can be two pull requests. The Inspector part owns files in `apps/d
 2. UI check of the Inspector part in the running app (R19, checks 1 to 3 and 8).
 3. The arc function and its unit tests (R14).
 4. The node, the evaluator, the effect, and the check when the run applies (R8 to R11).
-5. The launch in the stage, with the stub engine and with the real engine (R12, R13, R15, R16). Operations 3, 4, and 6 were built before slice 3 was done. Until this operation is done, the session does not call `launchProblem`: each run with a launch fails with "Physics is not ready" and the node ID. This operation replaces those lines in `session.ts` with the check of R10 and the launch list of R11.
+5. The launch in the stage, with the stub engine and with the real engine (R12, R13, R15, R16). Operations 3, 4, and 6 were built before slice 3 was done. Before this operation, the session did not call `launchProblem`: each run with a launch failed with "Physics is not ready" and the node ID. This operation replaced those lines in `session.ts` with the check of R10 and the launch list of R11.
 6. The field kind, the default reference, and the audit row (R9, R17).
 7. Live checks, the handbook, the evidence, and the parity entries (R18 to R20).
 

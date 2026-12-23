@@ -1,12 +1,14 @@
-import { MAX_PHYSICAL_PROPS, PHYSICS_PROBE_LIMITS, type AssetRecord, type AvatarPose, type Id, type PhysicsEngineState, type PhysicsProbe, type Quat, type SceneView, type Vec3 } from '@opensekai/contracts';
+import { MAX_PHYSICAL_PROPS, PHYSICS_PROBE_LIMITS, rotateByQuaternion, type AssetRecord, type AvatarPose, type Id, type PhysicsEngineState, type PhysicsProbe, type Quat, type SceneView, type Vec3 } from '@opensekai/contracts';
 import { slerpQuat } from '../bone-offsets';
 import { avatarRoot, isTeleport, type RootSample } from '../spring-resets';
 import type { EngineLoader, PhysicsEngine, PhysicsWorld } from './engine';
+import { LAUNCH_PROBLEMS, launchBodies, launchProblem, launchVelocity, type LaunchProblem, type LaunchPropEffect } from './launch';
 import { bodyKey, planBodies, type BodyPlan, type BodySpec } from './plan';
 
 // Physics slice 2 R11 to R22, R26, R27: the physics stage of the session tick. It steps one world of rigid bodies and
 // gives the places of the Dynamic props to the frame. It never changes the saved scene, the overrides, or the revision.
 // Slice 3 R7 to R12: the bodies of a character follow the poses that came into the stage. The stage does not change a pose.
+// Slice 4 R12 to R16: the stage does the launches that the session accepted, or drops them and reports them.
 export { PHYSICS_MIN_HALF_EXTENT, PROP_ANGULAR_DAMPING } from './plan';
 export const PHYSICS_STEP_SECONDS = 1 / 60;
 export const PHYSICS_MAX_STEPS = 4;
@@ -27,12 +29,23 @@ export interface StageInput {
     tick: number;
     /** The revision of the saved scene. A change ends the state `stopped`. */
     revision: number;
+    /** Slice 4 R11: the launches that the session accepted since the last frame. The stage does each one in this frame or drops it. */
+    launches?: readonly LaunchPropEffect[];
 }
-/** The scene and the poses for the frame. They are the input objects when the stage changes nothing. */
-export interface StageOutput { scene: SceneView; poses: AvatarPose[] }
+/** A launch that the stage did not do in its frame, with the message of slice 4 R10. */
+export interface DroppedLaunch { launch: LaunchPropEffect; problem: LaunchProblem }
+/**
+ * The scene and the poses for the frame. They are the input objects when the stage changes nothing.
+ * `dropped` is there only when the stage dropped a launch (slice 4 R15).
+ */
+export interface StageOutput { scene: SceneView; poses: AvatarPose[]; dropped?: readonly DroppedLaunch[] }
+/** The state of the stage and the body plan of its last frame. The plan has no body before the first frame and after `clear`. */
+export interface StageView { engine: PhysicsEngineState; plan: BodyPlan }
 export interface PhysicsStage {
     advance(input: StageInput): StageOutput;
     probe(): PhysicsProbe;
+    /** Slice 4 R10: the launch check of the session reads the state and the plan of the last frame. */
+    view(): StageView;
     /** For a scene replace: frees the world and the counts and goes to `off`. The engine stays loaded, and `failed` stays. */
     clear(): void;
 }
@@ -59,6 +72,9 @@ const textOf = (error: unknown): string => {
 };
 const same = (a: readonly number[], b: readonly number[]) => a.every((value, index) => value === b[index]);
 const finite = (values: readonly number[]) => values.every(Number.isFinite);
+const NO_PLAN: BodyPlan = { bodies: [], skipped: [] };
+/** The centre of the shape of a body in the world. */
+const centreOf = (spec: BodySpec): Vec3 => { const [x, y, z] = rotateByQuaternion(spec.offset, spec.rotation); return [spec.position[0] + x, spec.position[1] + y, spec.position[2] + z]; };
 const mix = (from: Vec3, to: Vec3, part: number): Vec3 => [from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part, from[2] + (to[2] - from[2]) * part];
 
 export function createPhysicsStage(options: StageOptions): PhysicsStage {
@@ -80,6 +96,7 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
     let resetTicks: number[] = [];
     let stoppedRevision: number | null = null;
     let skipped: BodyPlan['skipped'] = [];
+    let lastPlan = NO_PLAN;
     let logged = false;
 
     // R22: a log function that throws does not stop the frame.
@@ -127,7 +144,7 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
         }));
         counts = { props: plan.filter(spec => spec.class === 'prop').length, characterBodies: plan.filter(spec => spec.class === 'character').length };
     };
-    const simulate = (current: PhysicsWorld, plan: readonly BodySpec[], { scene, poses, tick }: StageInput): StageOutput => {
+    const simulate = (current: PhysicsWorld, plan: readonly BodySpec[], { scene, poses, tick, launches = [] }: StageInput): StageOutput => {
         sync(current, plan);
         // R14: one step for each tick since the last frame, and one step in the first frame of a world.
         steps = lastTick === null ? 1 : Math.max(0, Math.min(tick - lastTick, PHYSICS_MAX_STEPS));
@@ -160,6 +177,15 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
             body.position = spec.position;
             body.rotation = spec.rotation;
         }
+        // Slice 4 R12 and R13: a launch, after the world is equal to the plan and before the steps. The prop starts at its input
+        // transform, and its arc goes from the centre of its shape to the centre of the body of the bone in this frame.
+        const dropped: DroppedLaunch[] = [];
+        for (const launch of launches) {
+            const found = launchBodies({ scene, effect: launch, engine: 'ready', plan: { bodies: plan, skipped } });
+            if (!found.ok) { dropped.push({ launch, problem: found.problem }); continue; }
+            current.place(found.prop.id, found.prop.position, found.prop.rotation);
+            current.setVelocity(found.prop.id, launchVelocity(centreOf(found.prop), centreOf(found.target), launch.speed, PHYSICS_GRAVITY), [0, 0, 0]);
+        }
         for (let step = 1; step <= steps; step++) {
             for (const { spec, from } of moving) {
                 if (step === steps) current.setTarget(spec.id, spec.position, spec.rotation);
@@ -179,21 +205,25 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
                 places.set(spec.entityId, { position: spec.position, rotation: spec.rotation });
             } else places.set(spec.entityId, { position: read.position, rotation: read.rotation });
         }
-        if (places.size === 0) return { scene, poses };
-        return { scene: { ...scene, entities: scene.entities.map(entity => { const place = places.get(entity.id); return place ? { ...entity, transform: { ...entity.transform, ...place } } : entity; }) }, poses };
+        const staged = places.size === 0 ? scene : { ...scene, entities: scene.entities.map(entity => { const place = places.get(entity.id); return place ? { ...entity, transform: { ...entity.transform, ...place } } : entity; }) };
+        return dropped.length ? { scene: staged, poses, dropped } : { scene: staged, poses };
     };
 
     return {
         advance(input) {
             const started = now();
             const unchanged: StageOutput = { scene: input.scene, poses: input.poses };
+            // Slice 4 R15: a frame that the stage does not simulate drops each launch. The message is for the scene of this frame.
+            const passed = (): StageOutput => !input.launches?.length ? unchanged
+                : { ...unchanged, dropped: input.launches.map(launch => ({ launch, problem: launchProblem({ scene: input.scene, effect: launch, engine: 'off', plan: NO_PLAN }) ?? LAUNCH_PROBLEMS.notReady })) };
             let plan: BodyPlan;
-            try { plan = planBodies(input.scene, record, input.poses); } catch (failure) { logOnce(failure); return unchanged; }
+            try { plan = planBodies(input.scene, record, input.poses); } catch (failure) { logOnce(failure); lastPlan = NO_PLAN; return passed(); }
             skipped = plan.skipped;
-            if (state === 'failed') return unchanged;
+            lastPlan = plan;
+            if (state === 'failed') return passed();
             if (state === 'stopped') {
                 // R19: only a new revision ends `stopped`, also when the plan has no body.
-                if (input.revision === stoppedRevision) return unchanged;
+                if (input.revision === stoppedRevision) return passed();
                 resetTicks = [];
                 error = null;
                 stoppedRevision = null;
@@ -202,20 +232,21 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
                 // R17: no body, so no world. A load that is in work continues.
                 if (world) freeWorld();
                 if (state !== 'off' && (state !== 'loading' || engine)) { state = 'off'; error = null; times = []; }
-                return unchanged;
+                return passed();
             }
             if (!engine) {
                 if (state !== 'loading') startLoad();
-                return unchanged;
+                return passed();
             }
             state = 'ready';
-            let output = unchanged;
+            let output: StageOutput;
             try {
                 world ??= engine.createWorld({ gravity: PHYSICS_GRAVITY, stepSeconds: PHYSICS_STEP_SECONDS, floor: { friction: FLOOR_FRICTION, bounce: FLOOR_BOUNCE } });
                 output = simulate(world, plan.bodies, input);
             } catch (failure) {
                 // R19 and R22: the frame of this tick passes unchanged.
                 reset(failure, input.tick, input.revision);
+                output = passed();
             }
             times = [...times.slice(-(PHYSICS_PROBE_WINDOW - 1)), Math.max(0, now() - started)];
             return output;
@@ -232,6 +263,7 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
             resets,
             skipped: skipped.slice(0, PHYSICS_PROBE_LIMITS.skipped),
         }),
+        view: () => ({ engine: state, plan: lastPlan }),
         clear() {
             freeWorld();
             times = [];
@@ -239,6 +271,7 @@ export function createPhysicsStage(options: StageOptions): PhysicsStage {
             resetTicks = [];
             stoppedRevision = null;
             skipped = [];
+            lastPlan = NO_PLAN;
             if (state === 'failed') return;
             // A load that is in work continues: its engine is for the next scene.
             state = engine || state !== 'loading' ? 'off' : 'loading';

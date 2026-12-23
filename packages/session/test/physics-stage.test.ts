@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { makeSmokeScene, PhysicsProbeSchema, physicsProbeOff, type AssetRecord, type AvatarPose, type AvatarRig, type MeshPhysics, type Quat, type SceneEntity, type SceneView, type Transform, type Vec3 } from '@opensekai/contracts';
+import { makeSmokeScene, PhysicsProbeSchema, physicsProbeOff, rotateByQuaternion, type AssetRecord, type AvatarPose, type AvatarRig, type MeshPhysics, type Quat, type SceneEntity, type SceneView, type Transform, type Vec3 } from '@opensekai/contracts';
 import { skeletonOf } from '../src/skeleton';
 import { TELEPORT_LIMITS } from '../src/spring-resets';
 import type { BodyState, PhysicsEngine, PhysicsWorld, WorldOptions } from '../src/physics/engine';
-import { bodyKey, type BodySpec } from '../src/physics/plan';
+import { launchVelocity, type LaunchPropEffect } from '../src/physics/launch';
+import { bodyKey, bodyOfBone, type BodySpec } from '../src/physics/plan';
 import { createPhysicsStage, FLOOR_BOUNCE, FLOOR_FRICTION, PHYSICS_GRAVITY, PHYSICS_MAX_STEPS, PHYSICS_PROBE_WINDOW, PHYSICS_RANGE, PHYSICS_RESET_LIMIT, PHYSICS_STEP_SECONDS, type PhysicsStage } from '../src/physics/stage';
 
 // Physics slice 2 R11 to R22 and R27: the stage with a stub of the engine interface (D9).
@@ -28,9 +29,10 @@ function harness() {
                 },
                 place(id, position, rotation) { calls.push(`place ${id} ${position.join(',')}`); const body = bodies.get(id); if (body) body.state = { ...body.state, position: [...position], rotation: [...rotation], linear: [0, 0, 0], angular: [0, 0, 0] }; },
                 setTarget(id, position, rotation) { calls.push(`target ${id} ${position.join(',')}`); targets.push(rotation); const body = bodies.get(id); if (body) body.target = { position: [...position], rotation: [...rotation] }; },
-                setVelocity(id, linear, angular) { const body = bodies.get(id); if (body) body.state = { ...body.state, linear, angular }; },
+                setVelocity(id, linear, angular) { calls.push(`velocity ${id}`); const body = bodies.get(id); if (body) body.state = { ...body.state, linear, angular }; },
                 step() {
                     state.clock += 0.5;
+                    calls.push('step');
                     if (state.throwSteps > 0) { state.throwSteps -= 1; throw state.thrown === undefined ? new Error('step failed') : state.thrown; }
                     world.steps += 1;
                     for (const body of bodies.values()) {
@@ -600,4 +602,122 @@ it('keeps the last root of a character for one world only (slice 3 R8)', async (
     expect(h.worlds.length).toBe(2);
     expect([...h.calls('place'), ...h.calls('target')]).toEqual([]);
     expect(h.characterIds().length).toBe(17);
+});
+
+// Physics slice 4 R12, R13, R15, R16: the launch in the stage. The prop is a model with its origin at a corner, so the centre of its shape is not its origin.
+const cornerRecord: AssetRecord = { id: 'asset_corner', format: 'glb', sha256: 'b'.repeat(64), bytes: 1, sourceUrl: null, licenseLabel: 'fixture', importerVersion: 1, name: 'corner', expressions: [], bounds: { min: [0, 0, 0], max: [0.2, 0.4, 0.2] } };
+const QUARTER: Quat = [0, HALF, 0, HALF];
+const thrownBall = (position: Vec3 = [0.5, 1, 3], rotation: Quat = QUARTER): SceneEntity => ({ ...prop('ball', position, group({ shape: 'sphere' }), { rotation }), source: { kind: 'asset', assetId: 'asset_corner' } } as SceneEntity);
+const launchOf = (extra: Partial<LaunchPropEffect> = {}): LaunchPropEffect => ({ kind: 'launchProp', entityId: 'ball', avatarId: 'performer', bone: 'head', speed: 8, nodeId: 'throw', ...extra });
+const centre = (spec: BodySpec): Vec3 => { const [x, y, z] = rotateByQuaternion(spec.offset, spec.rotation); return [spec.position[0] + x, spec.position[1] + y, spec.position[2] + z]; };
+async function readyToLaunch(...props: SceneEntity[]) {
+    const h = harness(), scene = sceneOf(...(props.length ? props : [thrownBall()]));
+    h.state.records = [heroRecord(), cornerRecord];
+    const poses = [poseOf()];
+    const run = (tick: number, launches?: LaunchPropEffect[], next: SceneView = scene) => h.stage.advance({ scene: next, poses, tick, revision: 0, ...(launches ? { launches } : {}) });
+    run(0);
+    await h.ready();
+    return { ...h, scene, poses, run };
+}
+
+it('launches a prop: puts its body at its input transform and gives it the velocity of the arc, before the steps of the frame (slice 4 R12, R13, R16)', async () => {
+    const h = await readyToLaunch();
+    h.run(1);
+    h.run(2);
+    // The stub moved the body of the prop 2 m down.
+    expect(h.world().bodies.get('ball')!.state.position).toEqual([0.5, -1, 3]);
+    const before = structuredClone(h.scene), calls = h.world().calls.length;
+    const out = h.run(4, [launchOf()]);
+    expect(out.dropped).toBeUndefined();
+    expect(h.world().calls.slice(calls)).toEqual(['place ball 0.5,1,3', 'velocity ball', 'step', 'step']);
+    const plan = h.stage.view().plan.bodies, ball = plan.find(spec => spec.id === 'ball')!, head = bodyOfBone(plan, 'performer', 'head')!;
+    // The start point is the centre of the shape, which the rotation of the prop moves, and not the origin of the prop.
+    expect(ball.offset.some(value => value !== 0)).toBe(true);
+    near(centre(ball), [0.5 + ball.offset[2], 1 + ball.offset[1], 3 - ball.offset[0]]);
+    const state = h.world().bodies.get('ball')!.state;
+    near(state.linear, launchVelocity(centre(ball), centre(head), 8, PHYSICS_GRAVITY));
+    expect(Math.hypot(...state.linear)).toBeCloseTo(8, 9);
+    expect(state.angular).toEqual([0, 0, 0]);
+    // The launch starts at the input transform: 2 steps of the stub from there.
+    expect(placeOf(out.scene, 'ball').position).toEqual([0.5, -1, 3]);
+    near(placeOf(out.scene, 'ball').rotation, QUARTER);
+    // R16: the input does not change, and the next frame does not put the prop at its place again.
+    expect(h.scene).toEqual(before);
+    h.run(5);
+    expect(h.world().calls.filter(call => call.startsWith('place') || call.startsWith('velocity')).length).toBe(2);
+    expect(placeOf(h.run(6).scene, 'ball').position).toEqual([0.5, -3, 3]);
+    // A launch in a frame that makes no step: the prop is at its input transform in the frame, and the velocity is for the next step.
+    const still = h.run(6, [launchOf({ bone: 'hips', speed: 3 })]);
+    expect(still.dropped).toBeUndefined();
+    expect(placeOf(still.scene, 'ball').position).toEqual([0.5, 1, 3]);
+    near(h.world().bodies.get('ball')!.state.linear, launchVelocity(centre(ball), centre(bodyOfBone(plan, 'performer', 'hips')!), 3, PHYSICS_GRAVITY));
+});
+
+it('aims a launch at the body of the bone in this frame, also in the first frame of a world (slice 4 R13)', async () => {
+    const h = await readyToLaunch();
+    // The first frame after the load makes the world, and the character is 0.05 m from its last place.
+    const moved = movedBy(h.scene, 0.05);
+    const out = h.run(1, [launchOf({ bone: 'chest' })], moved);
+    expect(out.dropped).toBeUndefined();
+    const plan = h.stage.view().plan.bodies, chest = bodyOfBone(plan, 'performer', 'chest')!;
+    near(chest.position, [RIG.modelPositions!.chest![0] + 0.05, RIG.modelPositions!.chest![1], RIG.modelPositions!.chest![2]]);
+    near(h.world().bodies.get('ball')!.state.linear, launchVelocity(centre(plan.find(spec => spec.id === 'ball')!), centre(chest), 8, PHYSICS_GRAVITY));
+});
+
+it('drops a launch that it cannot do, reports it with the message of the check, and continues the frame (slice 4 R15)', async () => {
+    // While the engine loads.
+    const loading = harness(), scene = sceneOf(thrownBall());
+    loading.state.records = [heroRecord(), cornerRecord];
+    const waits = loading.stage.advance({ scene, poses: [poseOf()], tick: 0, revision: 0, launches: [launchOf()] });
+    expect(waits).toEqual({ scene, poses: [poseOf()], dropped: [{ launch: launchOf(), problem: 'Physics is not ready' }] });
+    expect(waits.scene).toBe(scene);
+
+    const h = await readyToLaunch(thrownBall(), prop('crate', [9, 50, 0], group()));
+    h.run(1);
+    const crate = prop('crate', [9, 50, 0], group());
+    // One launch of the frame works, and the stage drops the other ones: each has its message.
+    const hidden = withPerformer(sceneOf(thrownBall(), crate), entity => ({ ...entity, visible: false }));
+    const mixed = h.run(2, [launchOf({ nodeId: 'a' }), launchOf({ nodeId: 'b', entityId: 'gone' }), launchOf({ nodeId: 'c', avatarId: 'gone' })]);
+    expect(mixed.dropped).toEqual([{ launch: launchOf({ nodeId: 'b', entityId: 'gone' }), problem: 'Prop not found' }, { launch: launchOf({ nodeId: 'c', avatarId: 'gone' }), problem: 'Character not found' }]);
+    expect(h.world().calls.filter(call => call.startsWith('velocity'))).toEqual(['velocity ball']);
+    // The character has no bodies in this frame: no launch, and the prop moves on as before.
+    const none = h.run(3, [launchOf()], hidden);
+    expect(none.dropped).toEqual([{ launch: launchOf(), problem: 'Character has no physics bodies' }]);
+    expect(placeOf(none.scene, 'ball').position).toEqual([0.5, -1, 3]);
+    // The prop is not Dynamic in this frame, or its model has no record.
+    const fixed = sceneOf({ ...thrownBall(), physics: group({ body: 'fixed' }) } as SceneEntity, crate);
+    expect(h.run(4, [launchOf()], fixed).dropped).toEqual([{ launch: launchOf(), problem: 'Prop is not Dynamic' }]);
+    const lost = sceneOf({ ...thrownBall(), source: { kind: 'asset', assetId: 'asset_none' } } as SceneEntity, crate);
+    expect(h.run(5, [launchOf()], lost).dropped).toEqual([{ launch: launchOf(), problem: 'Prop has no physics body' }]);
+    expect(h.world().calls.filter(call => call.startsWith('velocity')).length).toBe(1);
+    // A frame that fails drops its launches, and the launch does not come back in the new world.
+    h.state.throwSteps = 1;
+    const failed = h.run(6, [launchOf()]);
+    expect(failed.scene).toBe(h.scene);
+    expect(failed.dropped).toEqual([{ launch: launchOf(), problem: 'Physics is not ready' }]);
+    expect(h.stage.probe()).toMatchObject({ engine: 'ready', resets: 1 });
+    expect(h.run(7).dropped).toBeUndefined();
+    expect(h.worlds.length).toBe(2);
+    expect(h.world().calls.filter(call => call.startsWith('velocity'))).toEqual([]);
+    // A plan without a body: the message is for the scene of the frame.
+    const empty = sceneOf(prop('ball', [0.5, 1, 3]));
+    expect(h.run(8, [launchOf()], empty).dropped).toEqual([{ launch: launchOf(), problem: 'Prop is not Dynamic' }]);
+    expect(h.run(9, [launchOf()], sceneOf()).dropped).toEqual([{ launch: launchOf(), problem: 'Prop not found' }]);
+});
+
+it('gives its state and the body plan of its last frame, and no body after a clear (slice 4 R10)', async () => {
+    const off = harness();
+    expect(off.stage.view()).toEqual({ engine: 'off', plan: { bodies: [], skipped: [] } });
+    const h = await readyToLaunch(thrownBall(), { ...thrownBall(), id: 'lost', source: { kind: 'asset', assetId: 'asset_none' } } as SceneEntity);
+    // The plan of the frame that started the load.
+    expect(h.stage.view().engine).toBe('loading');
+    expect(h.stage.view().plan.bodies.length).toBe(18);
+    h.run(1);
+    const view = h.stage.view();
+    expect(view.engine).toBe('ready');
+    expect(view.plan.bodies.map(spec => spec.id).slice(0, 2)).toEqual(['ball', 'performer:hips']);
+    expect(view.plan.skipped).toEqual([{ entityId: 'lost', reason: 'noModel' }]);
+    expect(bodyOfBone(view.plan.bodies, 'performer', 'head')).toMatchObject({ class: 'character', kind: 'kinematic' });
+    h.stage.clear();
+    expect(h.stage.view()).toEqual({ engine: 'off', plan: { bodies: [], skipped: [] } });
 });

@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { makeSmokeScene, type SceneEntity, type SceneView, type Vec3 } from '@opensekai/contracts';
-import { LAUNCH_MIN_DISTANCE, LAUNCH_PROBLEMS, launchProblem, launchTargetId, launchVelocity, type LaunchPropEffect } from '../src/physics/launch';
+import { makeSmokeScene, type AssetRecord, type AvatarRig, type SceneEntity, type SceneView, type Vec3 } from '@opensekai/contracts';
+import type { BodyState, PhysicsEngine } from '../src/physics/engine';
+import { LAUNCH_MIN_DISTANCE, LAUNCH_PROBLEMS, launchBodies, launchProblem, launchTarget, launchVelocity, type LaunchBody, type LaunchPropEffect } from '../src/physics/launch';
 import { compileBlueprint, isLaunchEffect, isSceneEffect, runFlow } from '../src/blueprint';
 import { emptyState } from '../src/blueprint-eval';
-import { createSession } from '../src/session';
+import { createSession, type Session } from '../src/session';
 
 const G = 9.81;
 const length = (v: Vec3) => Math.hypot(...v);
@@ -62,7 +65,8 @@ const mesh = (id: string, physics?: object): SceneEntity => ({ id, name: id, vis
 const dynamic = { body: 'dynamic', shape: 'sphere', mass: 1, bounce: 0.3, friction: 0.5 };
 const effect = (extra: Partial<LaunchPropEffect> = {}): LaunchPropEffect => ({ kind: 'launchProp', entityId: 'ball', avatarId: 'performer', bone: 'head', speed: 8, nodeId: 'throw', ...extra });
 const sceneWith = (...entities: SceneEntity[]): SceneView => { const scene = makeSmokeScene(); scene.entities.push(...entities); return scene; };
-const bodies = (...ids: string[]) => ids.map(id => ({ id }));
+// The body of a prop has the ID of the prop. The body of a bone has the entity ID, a colon, and the bone name.
+const bodies = (...ids: string[]): LaunchBody[] => ids.map(id => { const [entityId, bone] = id.split(':'); return bone === undefined ? { id, entityId: id, class: 'prop' } : { id, entityId: entityId!, class: 'character', bone }; });
 const CHARACTER = ['performer:hips', 'performer:spine', 'performer:chest', 'performer:head'];
 const ready = (ids: string[], skipped: { entityId: string }[] = []) => ({ engine: 'ready' as const, plan: { bodies: bodies(...ids), skipped } });
 
@@ -91,16 +95,26 @@ it('gives the message of each launch that cannot work', () => {
 });
 
 it('aims Chest at the spine body of a rig without a chest (V3)', () => {
-    const has = (ids: string[]) => (id: string) => ids.includes(id);
-    expect(launchTargetId('performer', 'chest', has(CHARACTER))).toBe('performer:chest');
-    expect(launchTargetId('performer', 'chest', has(['performer:hips', 'performer:spine', 'performer:head']))).toBe('performer:spine');
-    expect(launchTargetId('performer', 'chest', has(['performer:hips', 'performer:head']))).toBeNull();
-    expect(launchTargetId('performer', 'head', has(CHARACTER))).toBe('performer:head');
-    expect(launchTargetId('performer', 'hips', has(CHARACTER))).toBe('performer:hips');
-    // Only Chest has a second body.
-    expect(launchTargetId('performer', 'head', has(['performer:spine']))).toBeNull();
+    const target = (bone: 'head' | 'chest' | 'hips', ...ids: string[]) => launchTarget(bodies(...ids), 'performer', bone)?.id;
+    expect(target('chest', ...CHARACTER)).toBe('performer:chest');
+    expect(target('chest', 'performer:hips', 'performer:spine', 'performer:head')).toBe('performer:spine');
+    expect(target('chest', 'performer:hips', 'performer:head')).toBeUndefined();
+    expect(target('head', ...CHARACTER)).toBe('performer:head');
+    expect(target('hips', ...CHARACTER)).toBe('performer:hips');
+    // Only Chest has a second body, and the body of another character is not a target.
+    expect(target('head', 'performer:spine')).toBeUndefined();
+    expect(target('head', 'guest:head')).toBeUndefined();
     const scene = sceneWith(mesh('ball', dynamic));
     expect(launchProblem({ scene, effect: effect({ bone: 'chest' }), ...ready(['ball', 'performer:hips', 'performer:spine', 'performer:head']) })).toBeNull();
+});
+
+it('finds the two bodies of a launch by the entity and the bone, also when a body ID has colons at its end', () => {
+    // A prop with the ID `performer:head` takes that body ID, so the head body of the character has a colon more (slice 3 R4).
+    const scene = sceneWith(mesh('performer:head', dynamic));
+    const plan = { bodies: [{ id: 'performer:head', entityId: 'performer:head', class: 'prop' }, { id: 'performer:head:', entityId: 'performer', class: 'character', bone: 'head' }] as LaunchBody[], skipped: [] };
+    expect(launchBodies({ scene, effect: effect({ entityId: 'performer:head' }), engine: 'ready', plan })).toEqual({ ok: true, prop: plan.bodies[0], target: plan.bodies[1] });
+    // A character body is not the body of a prop.
+    expect(launchBodies({ scene, effect: effect({ entityId: 'performer:head' }), engine: 'ready', plan: { ...plan, bodies: [plan.bodies[1]!] } })).toEqual({ ok: false, problem: 'Prop has no physics body' });
 });
 
 // R10: the node emits one effect.
@@ -126,16 +140,139 @@ it('emits one launch effect with the node ID, as one effect of the budget', () =
     expect(short).toMatchObject({ ok: false, error: { message: 'Blueprint run exceeded its operation limit', ids: ['again'] } });
 });
 
-// Part A of the node: the stage has no launch step yet. A launch fails the run, and no effect of the run applies.
-it('fails a run with a launch with "Physics is not ready" and the node ID, and applies no effect of that run', () => {
-    const session = createSession(sceneWith(mesh('ball', dynamic)), 'launch');
-    session.advance(0);
-    const hide = node('hide', 'scene.setVisibility', { entityId: 'ball' });
-    const loaded = session.editBlueprints({ clientId: 't', batchId: 'b', ops: [{ kind: 'replaceAll', graphs: [graph([node('go', 'event.manual'), hide, launch('throw')], [wire('a', 'go', 'flow', 'hide', 'flow'), wire('b', 'hide', 'exit', 'throw', 'flow')])] }] } as never);
-    if (!loaded.ok) throw new Error(loaded.error.message);
-    const revision = session.inspect().revision;
-    expect(session.runBlueprint('g', 'go')).toMatchObject({ ok: false, error: { message: 'Physics is not ready', ids: ['throw'] } });
-    expect(session.inspect().revision).toBe(revision);
-    expect(session.inspect().entities.find(entity => entity.id === 'ball')!.visible).toBe(true);
-    expect(session.inspectBlueprints().errors).toMatchObject([{ graphId: 'g', kind: 'runtime', error: { message: 'Physics is not ready', ids: ['throw'] } }]);
+// R10, R11, R15, R16: the launch through the session. The engine is a stub of the engine interface: a body stays at its place, and
+// the world records each velocity that it gets. The character is `performer` of the smoke scene, with the VRM 1 rig of the skeleton vectors.
+const vectors = JSON.parse(readFileSync(fileURLToPath(new URL('../../../fixtures/pose/skeleton-vectors.json', import.meta.url)), 'utf8')) as { models: Record<string, { rig: AvatarRig }> };
+const RECORD: AssetRecord = { id: 'fixture_vrm_1', format: 'vrm', sha256: 'a'.repeat(64), bytes: 1, sourceUrl: null, licenseLabel: 'fixture', importerVersion: 1, name: 'hero', expressions: [], rig: vectors.models.vrm1!.rig, bounds: { min: [-0.7, 0, -0.2], max: [0.7, 1.63, 0.15] } };
+const TICK = 1000 / 60;
+function stubEngine() {
+    const velocities: { id: string; linear: Vec3; angular: Vec3 }[] = [];
+    const engine: PhysicsEngine = {
+        createWorld() {
+            const states = new Map<string, BodyState>();
+            return {
+                setBodies(specs) {
+                    for (const id of [...states.keys()]) if (!specs.some(spec => spec.id === id)) states.delete(id);
+                    for (const spec of specs) if (!states.has(spec.id)) states.set(spec.id, { position: spec.position, rotation: spec.rotation, linear: [0, 0, 0], angular: [0, 0, 0], mass: spec.mass });
+                },
+                place(id, position, rotation) { const state = states.get(id); if (state) states.set(id, { ...state, position, rotation }); },
+                setTarget() {},
+                setVelocity(id, linear, angular) { velocities.push({ id, linear, angular }); },
+                step() {},
+                read: id => states.get(id) ?? null,
+                free() {},
+                setKind() {}, setJoints() {}, applyImpulse() {}, contacts: () => [],
+            };
+        },
+    };
+    return { engine, velocities };
+}
+// A prop with a model that the session has no record for: the plan skips it.
+const lost = { ...mesh('lost', dynamic), source: { kind: 'asset', assetId: 'asset_none' } } as SceneEntity;
+// A second character without a model: it has no bodies.
+const guestOf = (scene: SceneView) => ({ ...scene.entities.find(entity => entity.kind === 'avatar')!, id: 'guest', name: 'guest', assetId: null }) as SceneEntity;
+function launchSession() {
+    const scene = sceneWith(mesh('ball', dynamic), mesh('shelf', { ...dynamic, body: 'fixed' }), mesh('plain'), lost);
+    scene.entities.push(guestOf(scene));
+    const stub = stubEngine();
+    const session = createSession(scene, 'launch', [RECORD], { loadPhysicsEngine: () => Promise.resolve(stub.engine) });
+    let batch = 0, tick = 0;
+    const next = () => session.advance(++tick * TICK);
+    // One graph: a manual event, a node that hides the ball, and the launch nodes in a row.
+    const load = (...launches: unknown[]) => {
+        const ids = ['go', 'hide', ...launches.map(item => (item as { id: string }).id)];
+        const wires = ids.slice(1).map((id, i) => wire(`w${i}`, ids[i]!, i === 0 ? 'flow' : 'exit', id, 'flow'));
+        const loaded = session.editBlueprints({ clientId: 't', batchId: `b${++batch}`, ops: [{ kind: 'replaceAll', graphs: [graph([node('go', 'event.manual'), node('hide', 'scene.setVisibility', { entityId: 'plain' }), ...launches], wires)] }] } as never);
+        if (!loaded.ok) throw new Error(loaded.error.message);
+    };
+    const untilReady = async () => { next(); await Promise.resolve(); await Promise.resolve(); next(); expect(session.probePhysics()).toMatchObject({ engine: 'ready', props: 2, characterBodies: 17 }); };
+    const hidden = () => !session.inspect().entities.find(entity => entity.id === 'plain')!.visible;
+    return { session, scene, next, load, untilReady, hidden, ...stub };
+}
+const errorsOf = (session: Session) => session.inspectBlueprints().errors;
+
+it('fails a run with the message of the launch check and the node ID, and applies no effect and no launch of that run', async () => {
+    const h = launchSession(), { session } = h;
+    const fails = (message: string, settings: object) => {
+        h.load(launch('throw', settings));
+        const revision = session.inspect().revision;
+        expect(session.runBlueprint('g', 'go'), message).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message, ids: ['throw'] } });
+        expect(session.inspect().revision).toBe(revision);
+        expect(h.hidden()).toBe(false);
+        expect(errorsOf(session)).toMatchObject([{ graphId: 'g', kind: 'runtime', error: { message, ids: ['throw'] } }]);
+    };
+    // V5: before the first frame of the stage, and while the engine loads.
+    fails('Physics is not ready', {});
+    h.next();
+    expect(session.probePhysics().engine).toBe('loading');
+    fails('Physics is not ready', {});
+    await h.untilReady();
+    fails('Prop not found', { entityId: 'gone' });
+    fails('Prop not found', { entityId: 'performer' });
+    fails('Character not found', { avatarId: 'gone' });
+    fails('Character not found', { avatarId: 'shelf' });
+    fails('Prop is not Dynamic', { entityId: 'shelf' });
+    fails('Prop is not Dynamic', { entityId: 'plain' });
+    fails('Prop has no physics body', { entityId: 'lost' });
+    fails('Character has no physics bodies', { avatarId: 'guest' });
+    // The second launch of a run fails the run: the first one does not go to the stage.
+    h.load(launch('first'), launch('throw', { entityId: 'shelf' }));
+    expect(session.runBlueprint('g', 'go')).toMatchObject({ ok: false, error: { message: 'Prop is not Dynamic', ids: ['throw'] } });
+    h.next();
+    h.next();
+    expect(h.velocities).toEqual([]);
+    expect(h.hidden()).toBe(false);
+});
+
+it('accepts a launch and gives it to the next frame of the stage one time: the last launch of a prop applies, and no saved value changes', async () => {
+    const h = launchSession(), { session } = h;
+    await h.untilReady();
+    h.load(launch('throw'), launch('again', { bone: 'hips', speed: 12 }));
+    expect(session.runBlueprint('g', 'go')).toMatchObject({ ok: true });
+    // The other effect of the run applied, and the launch waits for the frame.
+    expect(h.hidden()).toBe(true);
+    expect(h.velocities).toEqual([]);
+    const saved = session.inspect();
+    const frame = h.next();
+    // V4: one launch for the prop, from the last node.
+    expect(h.velocities.length).toBe(1);
+    expect(h.velocities[0]).toMatchObject({ id: 'ball', angular: [0, 0, 0] });
+    expect(Math.hypot(...h.velocities[0]!.linear)).toBeCloseTo(12, 9);
+    // R16: the saved scene, the revision, and the input transform of the prop are as before.
+    expect(session.inspect()).toStrictEqual(saved);
+    expect(frame.scene.entities.find(entity => entity.id === 'ball')!.transform).toEqual(transform);
+    h.next();
+    expect(h.velocities.length).toBe(1);
+    expect(errorsOf(session)).toEqual([]);
+    // R11: a scene replace drops a launch that waits.
+    expect(session.runBlueprint('g', 'go').ok).toBe(true);
+    expect(session.replaceScene(h.scene, session.inspect().revision).ok).toBe(true);
+    h.next();
+    h.next();
+    expect(session.probePhysics()).toMatchObject({ engine: 'ready', characterBodies: 17 });
+    expect(h.velocities.length).toBe(1);
+    expect(errorsOf(session)).toEqual([]);
+});
+
+it('records the error of a launch that the stage dropped for its graph, and the frame continues (R15)', async () => {
+    const h = launchSession(), { session } = h;
+    await h.untilReady();
+    h.load(launch('throw'));
+    expect(session.runBlueprint('g', 'go').ok).toBe(true);
+    // After the run and before the frame, a patch takes the Body from the prop.
+    expect(session.applyPatch({ sceneId: 'scene_smoke', expectedRevision: session.inspect().revision, operations: [{ kind: 'setMeshPhysics', entityId: 'ball', physics: null }] } as never).ok).toBe(true);
+    const frame = h.next();
+    expect(frame.scene.entities.find(entity => entity.id === 'ball')!.transform).toEqual(transform);
+    expect(h.velocities).toEqual([]);
+    expect(errorsOf(session)).toMatchObject([{ graphId: 'g', kind: 'runtime', error: { code: 'INVALID_INPUT', message: 'Prop is not Dynamic', ids: ['throw'] } }]);
+    // The stage does not try the launch again.
+    expect(session.applyPatch({ sceneId: 'scene_smoke', expectedRevision: session.inspect().revision, operations: [{ kind: 'setMeshPhysics', entityId: 'ball', physics: dynamic }] } as never).ok).toBe(true);
+    h.next();
+    h.next();
+    expect(h.velocities).toEqual([]);
+    // The next run that applies removes the error.
+    expect(session.runBlueprint('g', 'go').ok).toBe(true);
+    expect(errorsOf(session)).toEqual([]);
+    h.next();
+    expect(h.velocities.length).toBe(1);
 });

@@ -13,35 +13,51 @@ export const LAUNCH_PROBLEMS = {
     noCharacterBodies: 'Character has no physics bodies',
 } as const;
 export type LaunchProblem = (typeof LAUNCH_PROBLEMS)[keyof typeof LAUNCH_PROBLEMS];
+/** The part of a body that the check reads. A `BodySpec` of the plan fits. */
+export interface LaunchBody { id: string; entityId: Id; class: 'prop' | 'character'; bone?: string }
 /** The part of a body plan that the check reads. A `BodyPlan` of the stage fits. */
-export interface LaunchPlan { bodies: readonly { id: string }[]; skipped: readonly { entityId: Id }[] }
-export interface LaunchCheck {
+export interface LaunchPlan<Body extends LaunchBody = LaunchBody> { bodies: readonly Body[]; skipped: readonly { entityId: Id }[] }
+export interface LaunchCheck<Body extends LaunchBody = LaunchBody> {
     /** The evaluated scene. */
     scene: Pick<SceneView, 'entities'>;
     effect: Pick<LaunchPropEffect, 'entityId' | 'avatarId' | 'bone'>;
     /** The state of the stage and the plan of its last frame. */
     engine: PhysicsEngineState;
-    plan: LaunchPlan;
+    plan: LaunchPlan<Body>;
+}
+export type LaunchBodies<Body extends LaunchBody = LaunchBody> = { ok: true; prop: Body; target: Body } | { ok: false; problem: LaunchProblem };
+
+/**
+ * The body that a launch aims at, or undefined. Chest aims at the spine body on a rig without a chest body (V3).
+ * The search is by the entity and the bone of a body: the ID of a body can have colons at its end (slice 3 R4).
+ */
+export function launchTarget<Body extends LaunchBody>(bodies: readonly Body[], avatarId: Id, bone: LaunchBone): Body | undefined {
+    const names: readonly string[] = bone === 'chest' ? ['chest', 'spine'] : [bone];
+    for (const name of names) {
+        const body = bodies.find(item => item.class === 'character' && item.entityId === avatarId && item.bone === name);
+        if (body) return body;
+    }
+    return undefined;
 }
 
-/** The ID of the body of a bone of a character: the entity ID, a colon, and the bone name (slice 3 R4). */
-export const characterBodyId = (avatarId: Id, bone: string): string => `${avatarId}:${bone}`;
-/** The body that a launch aims at, or null. Chest aims at the spine body on a rig without a chest body (V3). */
-export function launchTargetId(avatarId: Id, bone: LaunchBone, has: (bodyId: string) => boolean): string | null {
-    const bones: readonly string[] = bone === 'chest' ? ['chest', 'spine'] : [bone];
-    return bones.map(name => characterBodyId(avatarId, name)).find(has) ?? null;
+/** The body of the prop and the body that the launch aims at, or the message of R10. The check of the session and the launch of the stage use this one function. */
+export function launchBodies<Body extends LaunchBody>({ scene, effect, engine, plan }: LaunchCheck<Body>): LaunchBodies<Body> {
+    const no = (problem: LaunchProblem) => ({ ok: false as const, problem });
+    const entity = scene.entities.find(item => item.id === effect.entityId);
+    if (entity?.kind !== 'mesh') return no(LAUNCH_PROBLEMS.prop);
+    if (!scene.entities.some(item => item.id === effect.avatarId && item.kind === 'avatar')) return no(LAUNCH_PROBLEMS.character);
+    if (entity.physics?.body !== 'dynamic') return no(LAUNCH_PROBLEMS.notDynamic);
+    if (engine !== 'ready') return no(LAUNCH_PROBLEMS.notReady);
+    const prop = plan.bodies.find(item => item.class === 'prop' && item.entityId === entity.id);
+    if (!prop || plan.skipped.some(entry => entry.entityId === entity.id)) return no(LAUNCH_PROBLEMS.noPropBody);
+    const target = launchTarget(plan.bodies, effect.avatarId, effect.bone);
+    return target ? { ok: true, prop, target } : no(LAUNCH_PROBLEMS.noCharacterBodies);
 }
 
 /** Null for a launch that can work, else the message of R10. */
-export function launchProblem({ scene, effect, engine, plan }: LaunchCheck): LaunchProblem | null {
-    const prop = scene.entities.find(entity => entity.id === effect.entityId);
-    if (prop?.kind !== 'mesh') return LAUNCH_PROBLEMS.prop;
-    if (!scene.entities.some(entity => entity.id === effect.avatarId && entity.kind === 'avatar')) return LAUNCH_PROBLEMS.character;
-    if (prop.physics?.body !== 'dynamic') return LAUNCH_PROBLEMS.notDynamic;
-    if (engine !== 'ready') return LAUNCH_PROBLEMS.notReady;
-    const ids = new Set(plan.bodies.map(body => body.id));
-    if (!ids.has(prop.id) || plan.skipped.some(entry => entry.entityId === prop.id)) return LAUNCH_PROBLEMS.noPropBody;
-    return launchTargetId(effect.avatarId, effect.bone, id => ids.has(id)) === null ? LAUNCH_PROBLEMS.noCharacterBodies : null;
+export function launchProblem(check: LaunchCheck): LaunchProblem | null {
+    const found = launchBodies(check);
+    return found.ok ? null : found.problem;
 }
 
 /**
