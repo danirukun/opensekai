@@ -55,7 +55,7 @@ R4. Character section. Collide is a checkbox in the `visibility-control` pattern
 
 R5. The editor model gets `setMeshPhysics(entityId, physics | null, expectedRevision?)` and `setAvatarPhysics(entityId, physics | null, expectedRevision?)`. Each one parses its value with the contract schema and sends one patch, as `setMeshModel` does. A patch that fails shows in the Inspector as each other failed patch does. For the limit of slice 2 (R3), the alert shows the message "Too many physical props": the editor model keeps `PHYSICAL_PROPS_MESSAGE` as it keeps a light budget message. After a refused change, the Body select shows the scene value again.
 
-R6. The sections have no helper text and no badge. Each control comes from `@oshi-connect/ui` when the kit has it; the builder confirms each import against `.local/ui/dist/index.js`. Reset marks follow the pattern of the nearest section that edits a nullable group (`AvatarLightingFields`). The reset fields are Body (default Off; its reset writes `null`), each other field that shows (defaults of the Constants table), and Collide (default on). Each mark is at the right of the label row, as in the Materials section: a section clips a mark at the left of its fields, which the [character lighting evidence](../../docs/evaluation/character-lighting.md) records for the Lighting section.
+R6. The sections have no helper text and no badge. Each control comes from `@oshi-connect/ui` when the kit has it; the builder confirms each import against `apps/desktop/node_modules/@oshi-connect/ui/dist/index.js`. Reset marks follow the pattern of the nearest section that edits a nullable group (`AvatarLightingFields`). The reset fields are Body (default Off; its reset writes `null`), each other field that shows (defaults of the Constants table), and Collide (default on). Each mark is at the right of the label row, as in the Materials section: a section clips a mark at the left of its fields, which the [character lighting evidence](../../docs/evaluation/character-lighting.md) records for the Lighting section.
 
 R7. The transform fields of a Dynamic prop show the saved transform (design call C10). This slice adds no code for that; the UI check records what the fields show while the prop moves.
 
@@ -152,7 +152,7 @@ The two parts can be two pull requests. The Inspector part owns files in `apps/d
 
 - Do not add helper text, a badge, or an empty-state text to the sections.
 - Do not add a control that has no effect. The Reaction field waits for slice 5.
-- Do not add a second primitive kit. Use an import only after it is confirmed in `.local/ui/dist/index.js`.
+- Do not add a second primitive kit. Use an import only after it is confirmed in `apps/desktop/node_modules/@oshi-connect/ui/dist/index.js`.
 - Do not make the physics patch operations live operations.
 - Do not let a launch change the saved scene, an override, or the revision.
 - Do not change the engine interface or a contract schema of the scene.
