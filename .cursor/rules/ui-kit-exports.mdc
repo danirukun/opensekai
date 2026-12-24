@@ -8,7 +8,7 @@ alwaysApply: false
 
 `@oshi-connect/ui` does **not** export `Checkbox`. Do not invent kit components.
 
-1. Before `import { X } from '@oshi-connect/ui'`, confirm `X` is in `.local/ui/dist/index.js` (or the kit `dist/index.js` ensure-ui snapshots). If it is missing, do not import it.
+1. Before `import { X } from '@oshi-connect/ui'`, confirm `X` is in `apps/desktop/node_modules/@oshi-connect/ui/dist/index.js` (the installed npm package). If it is missing, do not import it.
 2. Editor boolean fields use the existing native pattern — not a kit `Checkbox`:
 
 ```svelte

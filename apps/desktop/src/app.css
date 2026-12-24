@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "@oshi-connect/ui/theme.css";
-@source "../../../.local/ui/dist";
+@source "../node_modules/@oshi-connect/ui/dist";
 :root {
  --ds-color-lime:#d1ffa5;
  --ds-color-navy:#00017f;

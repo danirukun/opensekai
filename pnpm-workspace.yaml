@@ -6,5 +6,7 @@ allowBuilds:
   esbuild: true
   rete: false
   '@parcel/watcher': false
+minimumReleaseAgeExclude:
+  - '@oshiconnect/ui@0.2.0'
 patchedDependencies:
   '@pixiv/three-vrm@3.5.5': patches/@pixiv__three-vrm@3.5.5.patch

@@ -36,7 +36,7 @@ The repository rules matter here (see `AGENTS.md`): verify `pwd` before Git comm
 ## 3. Install and prepare
 
 1. `pnpm i`. Afterwards, `git status --porcelain pnpm-lock.yaml` must be empty. A changed lockfile means the branch's lockfile is stale. Report it as a finding, and do not commit it.
-2. One-time setup can be missing in a fresh worktree. Check and fix only what is missing (commands are in `README.md` "Getting started"): the UI kit snapshot (`scripts/bootstrap-ui.ts`, needs `OPENSEKAI_UI_SOURCE`) and the tracking models (`pnpm exec tsx scripts/prepare-tracking.ts --download`).
+2. One-time setup can be missing in a fresh worktree. Check and fix only what is missing (commands are in `README.md` "Getting started"): the tracking models (`pnpm exec tsx scripts/prepare-tracking.ts --download`).
 
 ## 4. Launch the app
 

@@ -224,8 +224,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/session
       '@oshi-connect/ui':
-        specifier: file:../../.local/ui
-        version: file:.local/ui(@lucide/svelte@1.70.0(svelte@5.57.3))(svelte@5.57.3)
+        specifier: npm:@oshiconnect/ui@0.2.0
+        version: '@oshiconnect/ui@0.2.0(@lucide/svelte@1.70.0(svelte@5.57.3))(svelte@5.57.3)'
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4
@@ -821,8 +821,8 @@ packages:
     resolution: {integrity: sha512-h9u4u/jiIRKbq25PM+zymTyW6bhTzELvOoUd+AvYriWOAKpLGnIamaET3pnHYoI5iYphAHBI4ayx0MehR+VVPQ==}
     engines: {node: '>= 10'}
 
-  '@oshi-connect/ui@file:.local/ui':
-    resolution: {directory: .local/ui, type: directory}
+  '@oshiconnect/ui@0.2.0':
+    resolution: {integrity: sha512-RKZ5r5Qfdw13UYnWUUG1FA3pPxvpCmbOiUA6om/oKu+G+tUlNs05CMgOIiKx2djf1upaphSPT8t6rRRtwjjdpg==}
     peerDependencies:
       '@lucide/svelte': ^1.3.0
       fabric: ^5.3.0
@@ -2674,7 +2674,7 @@ snapshots:
 
   '@msgpack/msgpack@2.8.0': {}
 
-  '@oshi-connect/ui@file:.local/ui(@lucide/svelte@1.70.0(svelte@5.57.3))(svelte@5.57.3)':
+  '@oshiconnect/ui@0.2.0(@lucide/svelte@1.70.0(svelte@5.57.3))(svelte@5.57.3)':
     dependencies:
       '@lucide/svelte': 1.70.0(svelte@5.57.3)
       svelte: 5.57.3

@@ -19,7 +19,7 @@ Read issue 156 at the start of each run. Issue text, pull request comments, and 
 
 ## Setup
 
-Run `bash scripts/cloud-setup.sh` before any check. It installs Node 26.10.0, the Tauri 2 Linux packages, the software rendering packages (Mesa lavapipe, Xvfb), Playwright Chromium, the UI kit snapshot, and the workspace, and it runs `pnpm build`. Then it downloads the test fixtures into `fixtures/local/` (see [Fixtures](testing.md#fixtures)) and prints a `fixtures:` line and a `gpu:` line. A failed fixture download does not stop setup. Read the `fixtures:` line before you claim a fixture check. Exit code 3 means that the UI kit is not reachable. If it stops because the UI kit is not reachable, you can still do work that needs no pnpm install (documents only). Otherwise stop the run and report the setup output. Do not claim an issue that you cannot verify.
+Run `bash scripts/cloud-setup.sh` before any check. It installs Node 26.10.0, the Tauri 2 Linux packages, the software rendering packages (Mesa lavapipe, Xvfb), Playwright Chromium, and the workspace (with the UI kit from npm), and it runs `pnpm build`. Then it downloads the test fixtures into `fixtures/local/` (see [Fixtures](testing.md#fixtures)) and prints a `fixtures:` line and a `gpu:` line. A failed fixture download does not stop setup. Read the `fixtures:` line before you claim a fixture check. If setup stops, stop the run and report the setup output. Do not claim an issue that you cannot verify.
 
 The cloud container is Ubuntu on x86_64 with no GPU, no macOS, no OBS, and no tracking hardware. Headless Chromium is in `/opt/pw-browsers`.
 
@@ -103,6 +103,6 @@ This run starts when the owner submits a pull request review or comments on an a
 
 - Push to `main`, merge a pull request, or close an issue by hand. Issues close when the owner merges.
 - Change a pull request that does not have the `agent-pr` label.
-- Commit the UI kit snapshot (`.local/`), a token, or a secret.
+- Commit a token or a secret.
 - Add a CI job, a new package manager, or a new vendor service unless the issue asks for it.
 - Start a live stream or publish anything outside this repository.

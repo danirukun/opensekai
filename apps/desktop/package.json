@@ -16,7 +16,7 @@
     "@opensekai/contracts": "workspace:*",
     "@opensekai/renderer": "workspace:*",
     "@opensekai/session": "workspace:*",
-    "@oshi-connect/ui": "file:../../.local/ui",
+    "@oshi-connect/ui": "npm:@oshiconnect/ui@0.2.0",
     "@tauri-apps/api": "2.12.4",
     "rete": "2.0.6",
     "rete-area-plugin": "2.3.2",
