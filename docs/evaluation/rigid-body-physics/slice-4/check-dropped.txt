@@ -1,0 +1,8 @@
+attempt 1 load average [11.61279296875,9.09814453125,8.37744140625]
+graph {"ok":true,"data":{"revision":2,"keystrokes":[]}}
+probe {"engine":"ready","error":null,"loadMs":189,"props":1,"characterBodies":17,"reacting":[],"steps":2,"stageMs":{"mean":0.2833333333333333,"max":1},"resets":0,"skipped":[]} errors before []
+call {"tool":"blueprint_run","sentMs":0,"answeredMs":9,"result":{"ok":true,"data":{"revision":6}}}
+call {"tool":"scene_patch","sentMs":0,"answeredMs":10,"result":{"ok":true,"data":{"revision":7}}}
+errors after [{"graphId":"g_drop1","kind":"runtime","error":{"code":"INVALID_INPUT","message":"Prop is not Dynamic","ids":["throw"]}}]
+ball: frames 301 largest distance from its first place (m) 0.0001 max tick gap 2
+RESULT: the run was accepted, the stage dropped the launch, and the graph shows the error

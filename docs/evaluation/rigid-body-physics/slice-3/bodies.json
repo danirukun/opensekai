@@ -1,0 +1,83 @@
+{
+  "note": "The rest bodies in the world for an entity at the origin with scale 1, in metres. A capsule goes halfHeight along its axis to each side of its centre. Made with restBodies of plan.ts from the asset record.",
+  "catboy": {
+    "startRatios": [
+      {"bone":"hips","kind":"capsule","radius":0.1015,"halfHeight":0.0474,"centre":[0.0,0.97,0.0111],"axis":[-1.0,0,0]},
+      {"bone":"spine","kind":"capsule","radius":0.1027,"halfHeight":0.0534,"centre":[0.0,1.0667,0.0204],"axis":[-1.0,0,0]},
+      {"bone":"chest","kind":"capsule","radius":0.1039,"halfHeight":0.0594,"centre":[0.0,1.2641,-0.0068],"axis":[-1.0,0,0]},
+      {"bone":"neck","kind":"capsule","radius":0.0356,"halfHeight":0.0113,"centre":[0.0,1.444,-0.0307],"axis":[0.0,0.9932,0.1161]},
+      {"bone":"head","kind":"sphere","radius":0.139,"halfHeight":0,"centre":[0.0,1.6296,-0.0252],"axis":[0,1,0]},
+      {"bone":"leftUpperArm","kind":"capsule","radius":0.0348,"halfHeight":0.074,"centre":[0.2573,1.3507,-0.0269],"axis":[1.0,0.0,0.0]},
+      {"bone":"leftLowerArm","kind":"capsule","radius":0.0341,"halfHeight":0.0878,"centre":[0.4881,1.3507,-0.0267],"axis":[1.0,0.0,0.0018]},
+      {"bone":"leftHand","kind":"sphere","radius":0.0488,"halfHeight":0,"centre":[0.6589,1.3507,-0.0264],"axis":[0,1,0]},
+      {"bone":"rightUpperArm","kind":"capsule","radius":0.0348,"halfHeight":0.074,"centre":[-0.2573,1.3507,-0.0269],"axis":[-1.0,0.0,0.0]},
+      {"bone":"rightLowerArm","kind":"capsule","radius":0.0341,"halfHeight":0.0878,"centre":[-0.4881,1.3507,-0.0267],"axis":[-1.0,0.0,0.0018]},
+      {"bone":"rightHand","kind":"sphere","radius":0.0488,"halfHeight":0,"centre":[-0.6589,1.3507,-0.0264],"axis":[0,1,0]},
+      {"bone":"leftUpperLeg","kind":"capsule","radius":0.0535,"halfHeight":0.1249,"centre":[0.0846,0.7158,-0.004],"axis":[0.0,-0.9998,-0.0207]},
+      {"bone":"leftLowerLeg","kind":"capsule","radius":0.0502,"halfHeight":0.1591,"centre":[0.0846,0.3284,-0.0206],"axis":[0,-0.9981,-0.0617]},
+      {"bone":"leftFoot","kind":"capsule","radius":0.0598,"halfHeight":0.0159,"centre":[0.0846,0.0821,0.0322],"axis":[0,-0.495,0.8689]},
+      {"bone":"rightUpperLeg","kind":"capsule","radius":0.0535,"halfHeight":0.1249,"centre":[-0.0846,0.7158,-0.004],"axis":[0.0,-0.9998,-0.0207]},
+      {"bone":"rightLowerLeg","kind":"capsule","radius":0.0502,"halfHeight":0.1591,"centre":[-0.0846,0.3284,-0.0206],"axis":[0,-0.9981,-0.0617]},
+      {"bone":"rightFoot","kind":"capsule","radius":0.0598,"halfHeight":0.0159,"centre":[-0.0846,0.0821,0.0322],"axis":[0,-0.495,0.8689]}
+    ],
+    "finalRatios": [
+      {"bone":"hips","kind":"capsule","radius":0.1117,"halfHeight":0.0474,"centre":[0.0,0.97,0.0111],"axis":[-1.0,0,0]},
+      {"bone":"spine","kind":"capsule","radius":0.1078,"halfHeight":0.0534,"centre":[0.0,1.0667,0.0204],"axis":[-1.0,0,0]},
+      {"bone":"chest","kind":"capsule","radius":0.1039,"halfHeight":0.0594,"centre":[0.0,1.2641,-0.0068],"axis":[-1.0,0,0]},
+      {"bone":"neck","kind":"capsule","radius":0.0356,"halfHeight":0.0113,"centre":[0.0,1.444,-0.0307],"axis":[0.0,0.9932,0.1161]},
+      {"bone":"head","kind":"sphere","radius":0.1182,"halfHeight":0,"centre":[0.0,1.6088,-0.0252],"axis":[0,1,0]},
+      {"bone":"leftUpperArm","kind":"capsule","radius":0.0414,"halfHeight":0.0675,"centre":[0.2573,1.3507,-0.0269],"axis":[1.0,0.0,0.0]},
+      {"bone":"leftLowerArm","kind":"capsule","radius":0.0341,"halfHeight":0.0878,"centre":[0.4881,1.3507,-0.0267],"axis":[1.0,0.0,0.0018]},
+      {"bone":"leftHand","kind":"sphere","radius":0.0317,"halfHeight":0,"centre":[0.6759,1.3507,-0.0264],"axis":[0,1,0]},
+      {"bone":"rightUpperArm","kind":"capsule","radius":0.0414,"halfHeight":0.0675,"centre":[-0.2573,1.3507,-0.0269],"axis":[-1.0,0.0,0.0]},
+      {"bone":"rightLowerArm","kind":"capsule","radius":0.0341,"halfHeight":0.0878,"centre":[-0.4881,1.3507,-0.0267],"axis":[-1.0,0.0,0.0018]},
+      {"bone":"rightHand","kind":"sphere","radius":0.0317,"halfHeight":0,"centre":[-0.6759,1.3507,-0.0264],"axis":[0,1,0]},
+      {"bone":"leftUpperLeg","kind":"capsule","radius":0.0535,"halfHeight":0.1249,"centre":[0.0846,0.7158,-0.004],"axis":[0.0,-0.9998,-0.0207]},
+      {"bone":"leftLowerLeg","kind":"capsule","radius":0.046,"halfHeight":0.1633,"centre":[0.0846,0.3284,-0.0206],"axis":[0,-0.9981,-0.0617]},
+      {"bone":"leftFoot","kind":"capsule","radius":0.0598,"halfHeight":0.0159,"centre":[0.0846,0.0821,0.0322],"axis":[0,-0.495,0.8689]},
+      {"bone":"rightUpperLeg","kind":"capsule","radius":0.0535,"halfHeight":0.1249,"centre":[-0.0846,0.7158,-0.004],"axis":[0.0,-0.9998,-0.0207]},
+      {"bone":"rightLowerLeg","kind":"capsule","radius":0.046,"halfHeight":0.1633,"centre":[-0.0846,0.3284,-0.0206],"axis":[0,-0.9981,-0.0617]},
+      {"bone":"rightFoot","kind":"capsule","radius":0.0598,"halfHeight":0.0159,"centre":[-0.0846,0.0821,0.0322],"axis":[0,-0.495,0.8689]}
+    ]
+  },
+  "vrm1Sample": {
+    "startRatios": [
+      {"bone":"hips","kind":"capsule","radius":0.0926,"halfHeight":0.0432,"centre":[0.0,0.9341,0.0098],"axis":[-1.0,0,0]},
+      {"bone":"spine","kind":"capsule","radius":0.0843,"halfHeight":0.0433,"centre":[0.0,1.0167,0.0176],"axis":[-1.0,0,0]},
+      {"bone":"chest","kind":"capsule","radius":0.076,"halfHeight":0.0434,"centre":[0.0,1.1931,-0.0074],"axis":[-1.0,0,0]},
+      {"bone":"neck","kind":"capsule","radius":0.0261,"halfHeight":0.0108,"centre":[0.0,1.3497,-0.0293],"axis":[0.0,0.9923,0.1241]},
+      {"bone":"head","kind":"sphere","radius":0.1146,"halfHeight":0,"centre":[0.0,1.5008,-0.0247],"axis":[0,1,0]},
+      {"bone":"leftUpperArm","kind":"capsule","radius":0.0352,"halfHeight":0.0747,"centre":[0.2185,1.2742,-0.0255],"axis":[1.0,0.0,0.0]},
+      {"bone":"leftLowerArm","kind":"capsule","radius":0.0301,"halfHeight":0.0773,"centre":[0.4358,1.2742,-0.0257],"axis":[1.0,0.0,-0.0017]},
+      {"bone":"leftHand","kind":"sphere","radius":0.0429,"halfHeight":0,"centre":[0.586,1.2742,-0.0259],"axis":[0,1,0]},
+      {"bone":"rightUpperArm","kind":"capsule","radius":0.0352,"halfHeight":0.0747,"centre":[-0.2185,1.2742,-0.0255],"axis":[-1.0,0.0,0.0]},
+      {"bone":"rightLowerArm","kind":"capsule","radius":0.0301,"halfHeight":0.0773,"centre":[-0.4358,1.2742,-0.0253],"axis":[-1.0,0.0,0.0017]},
+      {"bone":"rightHand","kind":"sphere","radius":0.0429,"halfHeight":0,"centre":[-0.586,1.2742,-0.025],"axis":[0,1,0]},
+      {"bone":"leftUpperLeg","kind":"capsule","radius":0.0529,"halfHeight":0.1235,"centre":[0.0772,0.6918,-0.0038],"axis":[0.0,-0.9998,-0.0209]},
+      {"bone":"leftLowerLeg","kind":"capsule","radius":0.0499,"halfHeight":0.1579,"centre":[0.0772,0.308,-0.0199],"axis":[0.0,-0.9982,-0.06]},
+      {"bone":"leftFoot","kind":"capsule","radius":0.0503,"halfHeight":0.0134,"centre":[0.0772,0.0691,0.0229],"axis":[0.0,-0.495,0.8689]},
+      {"bone":"rightUpperLeg","kind":"capsule","radius":0.0529,"halfHeight":0.1235,"centre":[-0.0772,0.6918,-0.0038],"axis":[0.0,-0.9998,-0.0209]},
+      {"bone":"rightLowerLeg","kind":"capsule","radius":0.0499,"halfHeight":0.1579,"centre":[-0.0772,0.308,-0.0199],"axis":[0.0,-0.9982,-0.06]},
+      {"bone":"rightFoot","kind":"capsule","radius":0.0503,"halfHeight":0.0134,"centre":[-0.0772,0.0691,0.0229],"axis":[0.0,-0.495,0.8689]}
+    ],
+    "finalRatios": [
+      {"bone":"hips","kind":"capsule","radius":0.1018,"halfHeight":0.0432,"centre":[0.0,0.9341,0.0098],"axis":[-1.0,0,0]},
+      {"bone":"spine","kind":"capsule","radius":0.0889,"halfHeight":0.0433,"centre":[0.0,1.0167,0.0176],"axis":[-1.0,0,0]},
+      {"bone":"chest","kind":"capsule","radius":0.076,"halfHeight":0.0434,"centre":[0.0,1.1931,-0.0074],"axis":[-1.0,0,0]},
+      {"bone":"neck","kind":"capsule","radius":0.0261,"halfHeight":0.0108,"centre":[0.0,1.3497,-0.0293],"axis":[0.0,0.9923,0.1241]},
+      {"bone":"head","kind":"sphere","radius":0.0974,"halfHeight":0,"centre":[0.0,1.4837,-0.0247],"axis":[0,1,0]},
+      {"bone":"leftUpperArm","kind":"capsule","radius":0.0418,"halfHeight":0.0682,"centre":[0.2185,1.2742,-0.0255],"axis":[1.0,0.0,0.0]},
+      {"bone":"leftLowerArm","kind":"capsule","radius":0.0301,"halfHeight":0.0773,"centre":[0.4358,1.2742,-0.0257],"axis":[1.0,0.0,-0.0017]},
+      {"bone":"leftHand","kind":"sphere","radius":0.0279,"halfHeight":0,"centre":[0.6011,1.2742,-0.0259],"axis":[0,1,0]},
+      {"bone":"rightUpperArm","kind":"capsule","radius":0.0418,"halfHeight":0.0682,"centre":[-0.2185,1.2742,-0.0255],"axis":[-1.0,0.0,0.0]},
+      {"bone":"rightLowerArm","kind":"capsule","radius":0.0301,"halfHeight":0.0773,"centre":[-0.4358,1.2742,-0.0253],"axis":[-1.0,0.0,0.0017]},
+      {"bone":"rightHand","kind":"sphere","radius":0.0279,"halfHeight":0,"centre":[-0.6011,1.2742,-0.025],"axis":[0,1,0]},
+      {"bone":"leftUpperLeg","kind":"capsule","radius":0.0529,"halfHeight":0.1235,"centre":[0.0772,0.6918,-0.0038],"axis":[0.0,-0.9998,-0.0209]},
+      {"bone":"leftLowerLeg","kind":"capsule","radius":0.0457,"halfHeight":0.162,"centre":[0.0772,0.308,-0.0199],"axis":[0.0,-0.9982,-0.06]},
+      {"bone":"leftFoot","kind":"capsule","radius":0.0503,"halfHeight":0.0134,"centre":[0.0772,0.0691,0.0229],"axis":[0.0,-0.495,0.8689]},
+      {"bone":"rightUpperLeg","kind":"capsule","radius":0.0529,"halfHeight":0.1235,"centre":[-0.0772,0.6918,-0.0038],"axis":[0.0,-0.9998,-0.0209]},
+      {"bone":"rightLowerLeg","kind":"capsule","radius":0.0457,"halfHeight":0.162,"centre":[-0.0772,0.308,-0.0199],"axis":[0.0,-0.9982,-0.06]},
+      {"bone":"rightFoot","kind":"capsule","radius":0.0503,"halfHeight":0.0134,"centre":[-0.0772,0.0691,0.0229],"axis":[0.0,-0.495,0.8689]}
+    ]
+  }
+}

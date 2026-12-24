@@ -8,6 +8,7 @@ import type { DeviceKind } from './devices';
 import type { ScalarValue } from './blueprint-values';
 import type { CameraGrading } from './grading';
 import type { AvatarLighting } from './avatar-lighting';
+import type { AvatarPhysics, MeshPhysics, PhysicsProbe, PhysicsProbeParams } from './physics';
 import type { CameraEffects } from './camera-effects';
 import type { CameraAntiAliasing, OutputFrameLimit, OutputRenderScale, QualityProfileId } from './quality';
 import type { AvatarRig, VmcPosesEnvelope, VmcSenderSettings, VmcSenderStatus } from './vmc-sender';
@@ -64,6 +65,7 @@ export type SceneEntity = (EntityBase & {
         assetId: Id | null;
     };
     materials?: Record<string, MaterialValues>;
+    physics?: MeshPhysics;
 }) | (EntityBase & {
     kind: "avatar";
     assetId: Id | null;
@@ -74,6 +76,7 @@ export type SceneEntity = (EntityBase & {
     hiddenMeshes?: string[];
     lighting?: AvatarLighting;
     materials?: Record<string, MaterialValues>;
+    physics?: AvatarPhysics;
 }) | (EntityBase & {
     kind: "tracking";
     config: TrackingConfig;
@@ -166,7 +169,9 @@ export type OutputPatchOp = {kind:'setOutputFormat';outputId:Id;width:number;hei
 // B29 R10: a runtime operation. The session never commits it.
 export type ScreenVideoAction = 'play' | 'pause' | 'restart';
 export type RuntimePatchOp = {kind:'controlScreenVideo';entityId:Id;action:ScreenVideoAction};
-export type PatchOp = ExistingPatchOp | LivePatchOp | AssetManagementPatchOp | OutputPatchOp | RuntimePatchOp;
+// Physics slice 2 R1, R2, and R6: `null` removes the group. These are saved operations, not live operations.
+export type PhysicsPatchOp = {kind:'setMeshPhysics';entityId:Id;physics:MeshPhysics|null}|{kind:'setAvatarPhysics';entityId:Id;physics:AvatarPhysics|null};
+export type PatchOp = ExistingPatchOp | LivePatchOp | AssetManagementPatchOp | OutputPatchOp | RuntimePatchOp | PhysicsPatchOp;
 export interface ScenePatch {
     sceneId: Id;
     expectedRevision: number;
@@ -176,6 +181,8 @@ export interface AssetCatalog { description: string | null; tags: string[]; }
 export interface AssetCredits { title: string | null; author: string | null; license: string | null; sourceUrl: string | null; }
 export interface AssetAnimationTrack { times: number[]; rotations: number[]; }
 export interface AssetAnimation { durationMs: number; bones: Record<string, AssetAnimationTrack>; }
+/** The box around a model at rest, in the frame of the file, in metres. */
+export interface AssetBounds { min: Vec3; max: Vec3; }
 export interface AssetRecord {
     id: Id;
     format: "glb" | "vrm" | "vrma" | "fbx" | "png" | "jpeg" | "webp" | "gif" | "mp4" | "webm" | "hdr";
@@ -192,6 +199,7 @@ export interface AssetRecord {
     rig?: AvatarRig;
     meshes?: AssetMesh[];
     materials?: AssetMaterial[];
+    bounds?: AssetBounds;
     image?: AssetImage;
     video?: AssetVideo;
     animation?: AssetAnimation;
@@ -342,6 +350,7 @@ export interface AppApi {
     blueprintInspect(params: { sinceRevision?: number }): Promise<Reply<BlueprintInspect>>;
     blueprintDebug(params: { since?: number }): Promise<Reply<BlueprintDebug>>;
     trackingProbe(params: TrackingProbeParams): Promise<Reply<TrackingProbe>>;
+    physicsProbe(params: PhysicsProbeParams): Promise<Reply<PhysicsProbe>>;
     captureFrame(params: CaptureParams): Promise<Reply<CaptureRecord>>;
     benchmarkStart(params: BenchmarkParams): Promise<Reply<BenchmarkRun>>;
     benchmarkStatus(params: {

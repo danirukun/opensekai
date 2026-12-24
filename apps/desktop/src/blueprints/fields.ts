@@ -118,6 +118,9 @@ export function materialRecord(scene: SceneView | null, assets: readonly AssetRe
 /** The props with an asset model, which have materials. */
 export const propOptions = (scene: SceneView | null): Option[] =>
  (scene?.entities ?? []).filter(entity => entity.kind === 'mesh' && entity.source.kind === 'asset').map(entity => ({ value: entity.id, label: entity.name }));
+/** The props whose Body is Dynamic (physics slice 4 R9). The first one is the default prop of Launch Prop. */
+export const dynamicPropOptions = (scene: SceneView | null): Option[] =>
+ (scene?.entities ?? []).filter(entity => entity.kind === 'mesh' && entity.physics?.body === 'dynamic').map(entity => ({ value: entity.id, label: entity.name }));
 /** The record materials of the entity, in file order. */
 export const materialOptions = (scene: SceneView | null, assets: readonly AssetRecord[], entityId: string): Option[] =>
  (materialRecord(scene, assets, entityId)?.materials ?? []).map(material => ({ value: material.name, label: material.name }));

@@ -1,0 +1,32 @@
+# checks 1 and 2: a crate (0.4 m), a ball (radius 0.15 m, bounce 0.8) and a small box fall from 2 m and 1.5 m; the small box is above a Fixed shelf (top at 0.7 m). attempt 1 load average [8.67,10.16,9.66] [{"ok":true,"data":{"revision":433}}]
+{"frames":717,"firstTick":78956,"lastTick":79676,"ticksWithoutFrame":6}
+{"id":"r_crate","frames":594,"first":[-1,1.9983,0],"last":[-1.0263,0.1999,0.0127],"lastRotation":[0,-0.0096,0,1],"minY":0.1999,"maxY":1.9983,"bounces":2,"peakHeights":[0.3558,0.2047],"movedInLastFrame":0}
+{"id":"r_ball","frames":594,"first":[0,1.9983,0],"last":[0,0.1499,0],"lastRotation":[0,0,0,1],"minY":0.1499,"maxY":1.9983,"bounces":9,"peakHeights":[1.2702,0.8355,0.545,0.3928,0.2833,0.2179,0.1799,0.1651],"movedInLastFrame":0}
+{"id":"r_onshelf","frames":594,"first":[1.1,1.4983,0],"last":[1.0062,0.7997,0.0434],"lastRotation":[0,0.0059,0,1],"minY":0.7997,"maxY":1.4983,"bounces":2,"peakHeights":[0.8595,0.8042],"movedInLastFrame":0}
+{"id":"r_shelf","frames":594,"first":[1.1,0.6,0],"last":[1.1,0.6,0],"lastRotation":[0,0,0,1],"minY":0.6,"maxY":0.6,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
+# probe {"engine":"ready","error":null,"loadMs":189,"props":4,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.08333333333333333,"max":1},"resets":0,"skipped":[]} max tick gap 6
+# checks 1 and 2: a crate (0.4 m), a ball (radius 0.15 m, bounce 0.8) and a small box fall from 2 m and 1.5 m; the small box is above a Fixed shelf (top at 0.7 m). attempt 2 load average [8.73,10.12,9.65] [{"ok":true,"data":{"revision":435}}]
+{"frames":720,"firstTick":79814,"lastTick":80533,"ticksWithoutFrame":1}
+{"id":"r_crate","frames":600,"first":[-1,1.9983,0],"last":[-1.0263,0.1999,0.0127],"lastRotation":[0,-0.0096,0,1],"minY":0.1999,"maxY":1.9983,"bounces":2,"peakHeights":[0.3558,0.2047],"movedInLastFrame":0}
+{"id":"r_ball","frames":600,"first":[0,1.9983,0],"last":[0,0.1499,0],"lastRotation":[0,0,0,1],"minY":0.1499,"maxY":1.9983,"bounces":9,"peakHeights":[1.2702,0.8355,0.545,0.3928,0.2833,0.2179,0.1799,0.1651],"movedInLastFrame":0}
+{"id":"r_onshelf","frames":600,"first":[1.1,1.4983,0],"last":[1.0062,0.7997,0.0434],"lastRotation":[0,0.0059,0,1],"minY":0.7997,"maxY":1.4983,"bounces":2,"peakHeights":[0.8595,0.8042],"movedInLastFrame":0}
+{"id":"r_shelf","frames":600,"first":[1.1,0.6,0],"last":[1.1,0.6,0],"lastRotation":[0,0,0,1],"minY":0.6,"maxY":0.6,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
+# probe {"engine":"ready","error":null,"loadMs":189,"props":4,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.08333333333333333,"max":1},"resets":0,"skipped":[]} max tick gap 2
+# V11, moves below the limit: the Fixed pusher goes 1.1 m to the crate and on, in 110 patches of 0.01 m, one after the other in one MCP session attempt 1 load average [8.5,10.0,9.62]
+{"patches":110,"failed":0,"firstFailure":null,"seconds":1.8,"firstRevision":439,"lastRevision":548}
+{"pusher":{"framesWithAMove":103,"from":-2,"to":-0.9,"largestMoveInOneFrame":0.02,"ticksInThatFrame":1,"meanSpeed":0.606},"crate":{"atRest":[-1,0.1999,0],"atEnd":[-0.5233,0.1999,0.0033],"moved":0.4767,"peakSpeed":1.242,"largestHeight":0.2,"movedInTheLast30Frames":0.0},"maxTickGap":7}
+# V11, moves below the limit: the Fixed pusher goes 1.1 m to the crate and on, in 110 patches of 0.01 m, one after the other in one MCP session attempt 2 load average [8.23,9.86,9.58]
+{"patches":110,"failed":0,"firstFailure":null,"seconds":1.71,"firstRevision":553,"lastRevision":662}
+{"pusher":{"framesWithAMove":103,"from":-2,"to":-0.9,"largestMoveInOneFrame":0.02,"ticksInThatFrame":1,"meanSpeed":0.641},"crate":{"atRest":[-1,0.1999,0],"atEnd":[-0.5318,0.1999,-0.0101],"moved":0.4683,"peakSpeed":1.32,"largestHeight":0.2,"movedInTheLast30Frames":0.0},"maxTickGap":5}
+# V11, moves below the limit: the Fixed pusher goes 1.1 m to the crate and on, in 110 patches of 0.01 m, one after the other in one MCP session attempt 3 load average [8.26,9.79,9.55]
+{"patches":110,"failed":0,"firstFailure":null,"seconds":1.75,"firstRevision":667,"lastRevision":776}
+{"pusher":{"framesWithAMove":106,"from":-2,"to":-0.9,"largestMoveInOneFrame":0.02,"ticksInThatFrame":1,"meanSpeed":0.623},"crate":{"atRest":[-1,0.1999,0],"atEnd":[-0.5234,0.1999,-0.0065],"moved":0.4766,"peakSpeed":1.212,"largestHeight":0.2,"movedInTheLast30Frames":0.0},"maxTickGap":1}
+# V11, a move above the limit: the Fixed pusher touches the crate, then one patch moves it 0.3 m into the crate attempt 1 load average [7.21,9.45,9.44]
+{"patch":{"ok":true,"data":{"revision":781}}}
+{"pusher":{"framesWithAMove":1,"from":-1.351,"to":-1.051,"largestMoveInOneFrame":0.3,"ticksInThatFrame":1,"meanSpeed":18.0},"crate":{"atRest":[-1,0.1999,0],"atEnd":[-0.7012,0.2,0.0009],"moved":0.2988,"peakSpeed":2.364,"largestHeight":0.2012,"movedInTheLast30Frames":0.0},"maxTickGap":1}
+# V11, one move below the limit: the Fixed pusher touches the crate, then one patch moves it 0.09 m attempt 1 load average [6.92,9.28,9.38]
+{"patch":{"ok":true,"data":{"revision":786}}}
+{"pusher":{"framesWithAMove":1,"from":-1.351,"to":-1.261,"largestMoveInOneFrame":0.09,"ticksInThatFrame":1,"meanSpeed":5.4},"crate":{"atRest":[-1,0.1999,0],"atEnd":[-0.9113,0.2,-0.0004],"moved":0.0887,"peakSpeed":0.708,"largestHeight":0.2003,"movedInTheLast30Frames":0.0},"maxTickGap":5}
+# V11, one move below the limit: the Fixed pusher touches the crate, then one patch moves it 0.09 m attempt 2 load average [6.48,9.07,9.3]
+{"patch":{"ok":true,"data":{"revision":791}}}
+{"pusher":{"framesWithAMove":1,"from":-1.351,"to":-1.261,"largestMoveInOneFrame":0.09,"ticksInThatFrame":1,"meanSpeed":5.4},"crate":{"atRest":[-1,0.1999,0],"atEnd":[-0.9113,0.2,-0.0004],"moved":0.0887,"peakSpeed":0.708,"largestHeight":0.2003,"movedInTheLast30Frames":0.0},"maxTickGap":2}

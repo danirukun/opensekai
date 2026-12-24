@@ -4,7 +4,7 @@
  import { blendShapeNames, DEFAULT_EASING, EASINGS, materialParameter, MAX_NODE_MESHES, nodeDefinition, triggerableExpressions, type AssetRecord, type BlueprintField, type BlueprintNode, type BlueprintVariable, type DataType, type KeystrokeSettings, type SceneView, type Vec3 } from '@opensekai/contracts';
  import KeystrokeField from './KeystrokeField.svelte';
  import { chooseTypedVariable, formatStringCases, parseStringCases, resizeTypes, typedVariableOptions } from '../blueprints/data-fields';
- import { addBone, addRow, boneEntryOptions, boneLabel, boneOptions, cellNumber, dataTypeOptions, fitMaterialSettings, fitPropertySettings, materialOptions, materialParameterOptions, propOptions, formatCases, keyOptions, parseCases, parseScalar, propertyOptions, rangePart, removeBone, removeRow, setRowCell, vectorParts } from '../blueprints/fields';
+ import { addBone, addRow, boneEntryOptions, boneLabel, boneOptions, cellNumber, dataTypeOptions, dynamicPropOptions, fitMaterialSettings, fitPropertySettings, materialOptions, materialParameterOptions, propOptions, formatCases, keyOptions, parseCases, parseScalar, propertyOptions, rangePart, removeBone, removeRow, setRowCell, vectorParts } from '../blueprints/fields';
 
  let { node, scene, assets = [], graphs = [], variables, platform, unavailable, onsettings }: {
   node: BlueprintNode; scene: SceneView | null; assets?: readonly AssetRecord[]; graphs?: readonly { id: string; name: string }[]; variables: readonly BlueprintVariable[]; platform: string; unavailable: boolean;
@@ -55,6 +55,7 @@
   field.kind === 'entity' ? (scene?.entities ?? []).filter(entity => entity.kind !== 'tracking' && (field.key === 'entityId' || entity.id !== settings.entityId)).map(entity => ({ value: entity.id, label: entity.name }))
   : field.kind === 'avatar' ? (scene?.entities ?? []).filter(entity => entity.kind === 'avatar').map(entity => ({ value: entity.id, label: entity.name }))
   : field.kind === 'prop' ? propOptions(scene)
+  : field.kind === 'dynamicProp' ? dynamicPropOptions(scene)
   : field.kind === 'material' ? materialOptions(scene, assets, String(settings.entityId))
   : field.kind === 'materialParameter' ? materialParameterOptions(scene, assets, String(settings.entityId), String(settings.material))
   : field.kind === 'trackingSource' ? (scene?.entities ?? []).filter(entity => entity.kind === 'tracking').map(entity => ({ value: entity.id, label: entity.name }))
@@ -116,7 +117,7 @@
   const list = choices(field), value = settings[field.key];
   // A parameter that does not apply (for a missing material) keeps its own label.
   if (field.kind === 'materialParameter') return list.some(item => item.value === value) ? list : [{ value: String(value), label: materialParameter(value as never)?.label ?? String(value) }, ...list];
-  return (field.kind === 'entity' || field.kind === 'camera' || field.kind === 'output' || field.kind === 'avatar' || field.kind === 'prop' || field.kind === 'material' || field.kind === 'trackingSource' || field.kind === 'expression' || field.kind === 'blendshape' || field.kind === 'typedVariable' || field.kind === 'graph') && typeof value === 'string' && !list.some(item => item.value === value)
+  return (field.kind === 'entity' || field.kind === 'camera' || field.kind === 'output' || field.kind === 'avatar' || field.kind === 'prop' || field.kind === 'dynamicProp' || field.kind === 'material' || field.kind === 'trackingSource' || field.kind === 'expression' || field.kind === 'blendshape' || field.kind === 'typedVariable' || field.kind === 'graph') && typeof value === 'string' && !list.some(item => item.value === value)
    ? [{ value, label: 'Missing' }, ...list] : list;
  };
 </script>

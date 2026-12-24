@@ -7,20 +7,21 @@ export interface SectionState {version:1;collapsed:string[];opened?:string[]}
 export const SECTION_STORAGE_KEY='opensekai.inspector.sections';
 const MAX_STATE_BYTES=4096;
 const section=(id:string,label:string):InspectorSection=>({id,label});
-const transform=section('transform','Transform');
+const transform=section('transform','Transform'),physics=section('physics','Physics');
 export function sectionsFor(entity:SceneEntity,options:{expressions:boolean;meshes?:boolean;materials?:boolean;debug?:boolean}):InspectorSection[] {
  // B38 R29: Materials shows for a record with materials or for saved values.
  const materials=options.materials?[section('materials','Materials')]:[];
  if(entity.kind==='camera')return [transform,section('rendering','Rendering'),section('grading','Grading'),section('effects',EFFECT_LABELS.section),section('lens','Lens'),section('control','Control'),section('screenshot','Screenshot')];
  if(entity.kind==='light')return [transform,section('light','Light'),section('affect','Affect'),...(entity.light.type!=='ambient'?[section('shadow','Shadow')]:[])];
  if(entity.kind==='haze')return [transform,section('haze','Haze')];
- if(entity.kind==='snow')return [transform,section('physics','Physics')];
+ if(entity.kind==='snow')return [transform,physics];
  if(entity.kind==='fpsCounter')return [section('fpsCounter','FPS Counter')];
  if(entity.kind==='vmcSender')return [section('sender','Sender')];
  if(entity.kind==='environment')return [transform,section('environment','Environment')];
- if(entity.kind==='mesh'&&entity.source.kind==='asset')return [transform,section('prop','Prop'),...materials];
+ // Physics slice 4 R1: each prop and each character has a Physics section.
+ if(entity.kind==='mesh')return entity.source.kind==='asset'?[transform,section('prop','Prop'),physics,...materials]:[transform,physics];
  if(entity.kind==='screen')return [transform,section('screen','Screen')];
- if(entity.kind==='avatar')return [transform,section('model','Model'),...(options.expressions?[section('expressions','Expressions')]:[]),...(options.meshes?[section('meshes','Meshes')]:[]),...materials,section('lighting','Lighting'),section('animation','Animation'),section('tracking','Tracking'),...(options.debug?[section('debug','Debug')]:[])];
+ if(entity.kind==='avatar')return [transform,section('model','Model'),...(options.expressions?[section('expressions','Expressions')]:[]),...(options.meshes?[section('meshes','Meshes')]:[]),...materials,section('lighting','Lighting'),section('animation','Animation'),section('tracking','Tracking'),physics,...(options.debug?[section('debug','Debug')]:[])];
  if(entity.kind==='tracking')return [section('receiver','Receiver'),section('smoothing','Smoothing'),section('face','Face'),section('diagnostics','Diagnostics')];
  return [transform];
 }

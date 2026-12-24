@@ -1,0 +1,3 @@
+{"prop":"qa_ball","peakSpeed":0.899,"lastSpeed":0.175}
+{"prop":"qa_ball2","peakSpeed":4.245,"lastSpeed":0.326}
+{"wayBack":{"frames":101,"largestMoveOfTheCharacterInOneFrame":0.03,"largestTicksInOneFrame":2,"meanSpeed":0.616}}

@@ -1,0 +1,373 @@
+OBS on macOS, slice 5 (hit reaction), new code. 2026-12-23, 20:35 to 20:53 UTC.
+
+Facts
+- App: release bundle of 1c7bf3fd (the code of 4375169e; the later commit changes documents only), built with `pnpm --filter @opensekai/desktop tauri build --bundles app` and the separate identity com.oshi-connect.opensekai.physicsqa, CARGO_PROFILE_RELEASE_STRIP=none. Started with `open -g` and OPENSEKAI_EVALUATION=1, so that it did not take the focus.
+- Mac: macOS 27.2.1, Apple M3 Pro. Lid open, screen not locked. The Mac was in use by a person during the pass (input idle time 0.0 s to 39 s at the checks), and the app window was not in front. Load average 6 to 13.
+- OBS: 33.0.3, obs-websocket 5.7.6, renderer Metal (OBS log: "Initializing Metal..."), canvas 1920x1080 at 60/1 fps. OBS was not running before the pass; it was started with `open -g -a OBS` and quit with `tell application "OBS" to quit` (the log has "Shutting down" and no crash report).
+- OBS source: one QA scene with one browser source in the current scene collection, the program scene during the pass. No OBS setting changed, no scene collection was added, no stream started. Teardown restored the program scene and removed the scene; the scene list, the collection count, and the video settings were equal to the values before.
+- Recordings: 4 local recordings with the recording settings of OBS (H.264, 1920x1080, 60 fps). Each file was moved out of the recording folder of OBS after the stop. They are not in the repository. Clips of 1.3 s of 3 of them are.
+- Avatar: Catboy, avatar_7b7c689e4e2ad3e6f6fe6cdb615ffad76d81ff788fcf61e7b9473fa73e024373. Prop: QA Ball (a sphere, radius 0.1 m, 1 kg, bounce 0.3). Launch Prop at Head at 8 m/s from (0, 0.1, 2.5).
+- The shared asset library of the main identity: its records changed at 19:59 UTC, before this pass (not by this pass). Its hashes after each app stop of this pass are equal to the hashes taken at 20:36 UTC.
+
+OBS status before and after (first app start)
+{"utc": "2026-12-23T20:36:37.503Z", "obsVersion": "33.0.3", "obsWebSocketVersion": "5.7.6", "platform": "macos", "sceneCount": 1, "scenesHash": "334460037081", "collectionCount": 3, "streaming": false, "recording": false, "video": {"baseHeight": 1080, "baseWidth": 1920, "fpsDenominator": 1, "fpsNumerator": 60, "outputHeight": 1080, "outputWidth": 1920}}
+{"utc": "2026-12-23T20:43:02.291Z", "obsVersion": "33.0.3", "obsWebSocketVersion": "5.7.6", "platform": "macos", "sceneCount": 1, "scenesHash": "334460037081", "collectionCount": 3, "streaming": false, "recording": false, "video": {"baseHeight": 1080, "baseWidth": 1920, "fpsDenominator": 1, "fpsNumerator": 60, "outputHeight": 1080, "outputWidth": 1920}}
+
+OBS status before and after (second app start, gate items 3 and 4)
+{"utc": "2026-12-23T20:45:10.492Z", "obsVersion": "33.0.3", "obsWebSocketVersion": "5.7.6", "platform": "macos", "sceneCount": 1, "scenesHash": "334460037081", "collectionCount": 3, "streaming": false, "recording": false, "video": {"baseHeight": 1080, "baseWidth": 1920, "fpsDenominator": 1, "fpsNumerator": 60, "outputHeight": 1080, "outputWidth": 1920}}
+{"utc": "2026-12-23T20:52:51.224Z", "obsVersion": "33.0.3", "obsWebSocketVersion": "5.7.6", "platform": "macos", "sceneCount": 1, "scenesHash": "334460037081", "collectionCount": 3, "streaming": false, "recording": false, "video": {"baseHeight": 1080, "baseWidth": 1920, "fpsDenominator": 1, "fpsNumerator": 60, "outputHeight": 1080, "outputWidth": 1920}}
+
+Setup (first app start)
+{"utc": "2026-12-23T20:36:44.438Z", "programScene": "<QA scene>", "inputKind": "browser_source", "inputSettings": {"css": "", "fps": 60, "fps_custom": true, "height": 1080, "restart_when_active": false, "shutdown": false, "url": "http://127.0.0.1:<port>/renderer/#<renderer descriptor>", "width": 1920}, "outputId": "output_main", "outputs": [{"outputId": "preview_main", "connected": true, "lastFrame": {"backend": "webgpu", "qualityProfile": "preview_v1", "cameraId": "camera_main", "sequence": 6057, "tick": 6110, "cpuMs": 23, "gpuMs": 13.732625, "revision": 8, "warnings": []}}, {"outputId": "output_main", "connected": true, "lastFrame": {"backend": "webgpu", "qualityProfile": "production_v1", "cameraId": "camera_main", "sequence": 6059, "tick": 6112, "cpuMs": 5.599999904632568, "gpuMs": 2.29376, "revision": 8, "warnings": []}}], "streaming": false, "recording": false}
+
+Alpha of the OBS source pictures (GetSourceScreenshot, PNG 1920x1080), calm character in the rest pose, first and second app start
+{"file":"alpha.png","size":[1920,1080],"colorType":6,"alpha0":1782412,"alpha255":287671,"alphaBetween":3517,"box":[384,112,1535,1079]}
+{"file":"alpha4.png","size":[1920,1080],"colorType":6,"alpha0":1782412,"alpha255":287671,"alphaBetween":3517,"box":[384,112,1535,1079]}
+
+Series (16 s or 11 s each; launches at 2 s, 7 s, 12 s of a series; OBS pictures as fast as GetSourceScreenshot answers, 960x540; physicsProbe each 40 ms)
+- a: editor window visible at the start; the person at the Mac then went to another Space, so the window was not on screen at the end
+- b: the window not on screen (the AX minimize call failed: the window was on another Space)
+- m: the idle animation on
+- c: Reaction 0.25
+- d: Reaction 2
+- o: the window not on screen (window server: onscreen false)
+- h: the app hidden
+- n: the window minimized (AXMinimized true, onscreen false); the app was hidden, the window minimized, and the app shown again, so the window stayed in the Dock
+a: 16.07 s; launches 3, ok 3; probes 358, with a reacting character 46; resets at the end 0; OBS pictures 766 (173 different); session ticks 962 (59.9/s); output_main frames 949 (59.1/s); OBS output frames 964, skipped 0; render frames 964, skipped 0; backend webgpu, profile production_v1
+b: 16.06 s; launches 3, ok 3; probes 357, with a reacting character 43; resets at the end 0; OBS pictures 711 (160 different); session ticks 965 (60.1/s); output_main frames 951 (59.2/s); OBS output frames 964, skipped 0; render frames 964, skipped 0; backend webgpu, profile production_v1
+m: 16.05 s; launches 3, ok 3; probes 378, with a reacting character 47; resets at the end 0; OBS pictures 663 (663 different); session ticks 962 (60.0/s); output_main frames 962 (60.0/s); OBS output frames 963, skipped 0; render frames 963, skipped 0; backend webgpu, profile production_v1
+c: 11.09 s; launches 2, ok 2; probes 260, with a reacting character 28; resets at the end 0; OBS pictures 447 (99 different); session ticks 665 (60.0/s); output_main frames 665 (60.0/s); OBS output frames 665, skipped 0; render frames 665, skipped 0; backend webgpu, profile production_v1
+d: 11.04 s; launches 2, ok 2; probes 261, with a reacting character 34; resets at the end 0; OBS pictures 451 (145 different); session ticks 662 (60.0/s); output_main frames 663 (60.1/s); OBS output frames 662, skipped 0; render frames 662, skipped 0; backend webgpu, profile production_v1
+o: 16.04 s; launches 3, ok 3; probes 369, with a reacting character 48; resets at the end 0; OBS pictures 842 (187 different); session ticks 963 (60.0/s); output_main frames 956 (59.6/s); OBS output frames 963, skipped 0; render frames 962, skipped 0; backend webgpu, profile production_v1
+h: 16.05 s; launches 3, ok 3; probes 360, with a reacting character 48; resets at the end 0; OBS pictures 813 (181 different); session ticks 964 (60.1/s); output_main frames 934 (58.2/s); OBS output frames 963, skipped 0; render frames 963, skipped 0; backend webgpu, profile production_v1
+n: 16.06 s; launches 3, ok 3; probes 346, with a reacting character 45; resets at the end 0; OBS pictures 767 (172 different); session ticks 964 (60.0/s); output_main frames 913 (56.8/s); OBS output frames 964, skipped 0; render frames 964, skipped 0; backend webgpu, profile production_v1
+
+Runs, cleaned (first, second, third recording)
+--- record start
+{"utc": "2026-12-23T20:37:16.872Z", "recording": true, "stats": {"activeFps": 60.0000024000001, "outputSkippedFrames": 0, "outputTotalFrames": 5, "renderSkippedFrames": 0, "renderTotalFrames": 2647}}
+--- series a: editor visible, Reaction 1, rest pose
+minimized: false idle: 6.7 s
+98:103: execution error: System Events got an error: Can’t get window "OpenSekai" of process 1 whose name = "opensekai-desktop". (-1728)
+minimized:  idle: 0.1 s
+--- series b: editor minimized, Reaction 1
+94:160: execution error: System Events got an error: Can’t set window "OpenSekai" of process 1 whose name = "opensekai-desktop" to true. (-10006)
+minimized: false idle: 0.6 s
+minimized: false idle: 0.8 s
+minimized: false idle: 0.1 s
+--- series m: idle animation on, Reaction 1
+{'ok': True, 'data': {'revision': 9}}
+{'ok': True, 'data': {'revision': 10}}
+--- series c: Reaction 0.25
+{'ok': True, 'data': {'revision': 11}}
+--- series d: Reaction 2
+{'ok': True, 'data': {'revision': 12}}
+{'ok': True, 'data': {'revision': 13}}
+--- record stop
+{"utc": "2026-12-23T20:38:44.247Z", "outputFile": "<a file in the default recording folder of OBS, moved out after the stop>", "recording": false, "statsBeforeStop": {"activeFps": 60.0000024000001, "outputSkippedFrames": 0, "outputTotalFrames": 5230, "renderSkippedFrames": 0, "renderTotalFrames": 7872}}
+--- status
+{"utc": "2026-12-23T20:38:44.439Z", "obsVersion": "33.0.3", "obsWebSocketVersion": "5.7.6", "platform": "macos", "rendererBackend": "macOS 27.2.1", "video": {"baseHeight": 1080, "baseWidth": 1920, "fpsDenominator": 1, "fpsNumerator": 60, "outputHeight": 1080, "outputWidth": 1920}, "stats": {"activeFps": 60.0000024000001, "outputSkippedFrames": 0, "outputTotalFrames": 5241, "renderSkippedFrames": 0, "renderTotalFrames": 7899}, "sceneCount": 2, "scenesHash": "9065d4a91726", "collectionCount": 3, "streaming": false, "recording": false}
+minimized: false idle: 0.0 s
+--- record start
+{"utc": "2026-12-23T20:39:44.846Z", "recording": true, "stats": {"activeFps": 60.0000024000001, "outputSkippedFrames": 0, "outputTotalFrames": 14, "renderSkippedFrames": 0, "renderTotalFrames": 11526}}
+--- series o: editor window off screen
+window: onscreen=false axWindows: 0 visible: true idle: 19.8 s
+window: onscreen=false axWindows: 0 visible: true idle: 36.6 s
+--- series h: app hidden
+window: onscreen=false axWindows: 1 visible: false idle: 38.9 s
+window: onscreen=false axWindows: 1 visible: false idle: 0.5 s
+--- record stop
+{"utc": "2026-12-23T20:40:21.928Z", "outputFile": "<a file in the default recording folder of OBS, moved out after the stop>", "recording": false, "statsBeforeStop": {"activeFps": 60.0000024000001, "outputSkippedFrames": 0, "outputTotalFrames": 2222, "renderSkippedFrames": 0, "renderTotalFrames": 13733}}
+--- record start
+{"utc": "2026-12-23T20:40:45.816Z", "recording": true, "stats": {"activeFps": 60.0000024000001, "outputSkippedFrames": 0, "outputTotalFrames": 14, "renderSkippedFrames": 0, "renderTotalFrames": 15184}}
+--- series n: editor minimized
+window: onscreen=false ax: true, true idle: 0.1 s
+window: onscreen=false ax: true, true idle: 0.9 s
+--- record stop
+{"utc": "2026-12-23T20:41:03.306Z", "outputFile": "<a file in the default recording folder of OBS, moved out after the stop>", "recording": false, "statsBeforeStop": {"activeFps": 60.0000024000001, "outputSkippedFrames": 0, "outputTotalFrames": 1046, "renderSkippedFrames": 0, "renderTotalFrames": 16216}}
+
+Recordings: top edge of the head
+Method: ffmpeg crop 280x220 at (840, 80) of the 1920x1080 recording, scale to 140x110, gray. For each frame: the row where the luminance passes 90 in columns 25 to 115, with a linear sub-pixel step, mean of the middle 80% of the columns. Rest value: the median of the 60 frames before a launch time. The launch times come from the series files and the record-start time, so they have an offset of some 0.1 s. A positive value is a head that goes down or tips back in the picture. The motion span is the run of frames more than 0.3 px from the rest value. "Repeated frames" counts frames in that span with a mean absolute difference (MAD) below 0.05 gray levels to the frame before.
+rec1 frames 5231 (87.2 s) frames almost equal to the previous (MAD<0.05): 3767
+ a launch at 2.54 s: largest top-edge value +2.75 px at +0.60 s, motion span 0.15 s from +0.57 s, repeated frames 2 of 8, largest step 1.78 px
+ a launch at 7.54 s: largest top-edge value +2.73 px at +0.60 s, motion span 0.15 s from +0.58 s, repeated frames 2 of 8, largest step 1.74 px
+ a launch at 12.54 s: largest top-edge value +2.80 px at +0.60 s, motion span 0.15 s from +0.58 s, repeated frames 2 of 8, largest step 2.00 px
+ b launch at 21.58 s: largest top-edge value +2.67 px at +0.62 s, motion span 0.17 s from +0.60 s, repeated frames 2 of 9, largest step 1.70 px
+ b launch at 26.58 s: largest top-edge value +2.63 px at +0.60 s, motion span 0.18 s from +0.57 s, repeated frames 3 of 10, largest step 1.59 px
+ b launch at 31.58 s: largest top-edge value +1.25 px at +0.73 s, motion span 0.10 s from +0.72 s, repeated frames 0 of 5, largest step 1.06 px
+ m launch at 43.33 s: largest top-edge value +2.92 px at +0.62 s, motion span 1.40 s from +0.08 s, repeated frames 13 of 83, largest step 2.02 px
+ m launch at 48.33 s: largest top-edge value +3.20 px at +0.60 s, motion span 1.33 s from +0.27 s, repeated frames 4 of 79, largest step 1.59 px
+ m launch at 53.33 s: largest top-edge value +2.55 px at +0.62 s, motion span 1.02 s from +0.58 s, repeated frames 9 of 60, largest step 1.19 px
+ c launch at 63.68 s: largest top-edge value -0.25 px, no span above 0.3 px
+ c launch at 68.68 s: largest top-edge value -0.25 px, no span above 0.3 px
+ d launch at 76.42 s: largest top-edge value +7.10 px at +0.60 s, motion span 0.27 s from +0.57 s, repeated frames 4 of 15, largest step 5.55 px
+ d launch at 81.42 s: largest top-edge value +5.98 px at +0.62 s, motion span 0.28 s from +0.57 s, repeated frames 4 of 16, largest step 2.85 px
+rec2 frames 2224 (37.1 s) frames almost equal to the previous (MAD<0.05): 1965
+ o launch at 2.71 s: largest top-edge value +2.65 px at +0.73 s, motion span 0.25 s from +0.68 s, repeated frames 4 of 14, largest step 1.50 px
+ o launch at 7.71 s: largest top-edge value +1.92 px at +0.77 s, motion span 0.18 s from +0.70 s, repeated frames 4 of 10, largest step 1.05 px
+ o launch at 12.71 s: largest top-edge value +2.79 px at +0.77 s, motion span 0.17 s from +0.72 s, repeated frames 2 of 9, largest step 1.04 px
+ h launch at 21.75 s: largest top-edge value +2.62 px at +0.75 s, motion span 0.15 s from +0.73 s, repeated frames 1 of 8, largest step 2.01 px
+ h launch at 26.75 s: largest top-edge value +2.65 px at +0.75 s, motion span 0.20 s from +0.73 s, repeated frames 3 of 11, largest step 1.73 px
+ h launch at 31.75 s: largest top-edge value +2.67 px at +0.75 s, motion span 0.17 s from +0.72 s, repeated frames 2 of 9, largest step 1.60 px
+rec3 frames 1047 (17.4 s) frames almost equal to the previous (MAD<0.05): 922
+ n launch at 2.60 s: largest top-edge value +2.75 px at +0.75 s, motion span 0.17 s from +0.72 s, repeated frames 2 of 9, largest step 1.66 px
+ n launch at 7.60 s: largest top-edge value +2.72 px at +0.73 s, motion span 0.15 s from +0.72 s, repeated frames 4 of 8, largest step 1.73 px
+ n launch at 12.60 s: largest top-edge value +2.63 px at +0.73 s, motion span 0.17 s from +0.68 s, repeated frames 3 of 9, largest step 1.57 px
+
+Calm frames of series a (rest pose, Reaction 1, 0.6 s to 16.0 s of recording 1; launch times 2.54 s, 7.54 s, 12.54 s of the recording)
+Frames with MAD >= 0.05 to the frame before: 128. In the 1.5 s after a launch time: 118. Other: 10, at 1.95, 1.97, 5.85, 5.87, 9.75, 9.77, 11.70, 11.72, 15.60, 15.62 s.
+Key frames of the H.264 recording (ffprobe, skip_frame nokey): 0.00, 1.95, 3.90, 5.85, 7.80, 9.75, 11.70, 13.65, 15.60 s. Each of the 10 other frames is a key frame or the frame after it.
+Those frames: 20 to 71 pixels change by 8 or more gray levels, spread over the crop (bounding box about x 10 to 110, y 17 to 108 of 140x110); the top edge of the head is 34.58 px in each, or goes from 34.34 px or 34.35 px to 34.58 px at 1.95 s and 9.75 s (0.24 px, below the 0.3 px limit of a motion span). These are changes of the encoder at the key frames, not motion of the character.
+
+New pictures in the recording (MAD of the gray crop between 2 frames that follow each other)
+series a (rest pose, 0.6 s to 16.0 s of recording 1): 923 pairs of frames; MAD of the gray crop to the frame before, count in each bin: [0, 0.01): 724, [0.01, 0.05): 71, [0.05, 0.1): 27, [0.1, 0.2): 25, [0.2, 0.5): 16, [0.5, 1): 11, [1, 2): 11, [2, 100): 38
+series m (idle animation, 42.0 s to 57.0 s of recording 1): 899 pairs of frames; MAD of the gray crop to the frame before, count in each bin: [0, 0.01): 54, [0.01, 0.05): 47, [0.05, 0.1): 37, [0.1, 0.2): 139, [0.2, 0.5): 476, [0.5, 1): 100, [1, 2): 11, [2, 100): 35
+
+In series m the head moves the whole time. 101 of 899 pairs (11%) are below 0.05, so about 53 of 60 frames in a second are new pictures of the page.
+
+Gate item 3 with OBS: 300 s, a launch each 2 s, the window minimized (AXMinimized true, onscreen false), a local recording; one OBS picture each second (480x270)
+Gate item 4 with OBS: 2 Catboys with the idle animation at x = -0.6 and x = 0.6, one ball for each, one graph that launches both in the same frame, each 2 s; 30 s calm and 30 s with launches, with 2 props and then with 14 more boxes (16 props). The window stayed minimized. OBS output frames are 0 in these parts because no recording ran.
+s3: 300.1 s; launches 149, ok 147; reactions started 148, ended 148; characters that reacted ['catboy']; probes 6530, with an error 5 ['Connection closed', 'Publisher disconnected'], not ready 0
+  probe at the end: {"characterBodies": 17, "engine": "ready", "error": null, "loadMs": 142, "props": 1, "reacting": [], "resets": 0, "skipped": [], "stageMs": {"max": 2, "mean": 0.6333333333333333}, "steps": 1}
+  session ticks 18002 (60.0/s); output_main frames 17486 (58.3/s); OBS output frames 18004, skipped 0; OBS pictures 300 (153 different)
+  stage time, whole run: mean of probe windows 0.785 ms, largest max 537 ms (6525 probes)
+  stage time, first minute: mean of probe windows 0.719 ms, largest max 36 ms (1342 probes)
+  stage time, last minute: mean of probe windows 0.672 ms, largest max 28 ms (1333 probes)
+s4-calm-2: 30.0 s; launches 0, ok 0; reactions started 0, ended 0; characters that reacted []; probes 660, with an error 0 [], not ready 0
+  probe at the end: {"characterBodies": 34, "engine": "ready", "error": null, "loadMs": 142, "props": 2, "reacting": [], "resets": 0, "skipped": [], "stageMs": {"max": 3, "mean": 0.7166666666666667}, "steps": 1}
+  session ticks 1802 (60.0/s); output_main frames 1767 (58.8/s); OBS output frames 0, skipped 0; OBS pictures 30 (29 different)
+  stage time, whole run: mean of probe windows 0.844 ms, largest max 51 ms (660 probes)
+s4-react-2: 30.1 s; launches 14, ok 14; reactions started 14, ended 14; characters that reacted ['catboy', 'catboy2']; probes 623, with an error 0 [], not ready 0
+  probe at the end: {"characterBodies": 34, "engine": "ready", "error": null, "loadMs": 142, "props": 2, "reacting": [], "resets": 0, "skipped": [], "stageMs": {"max": 5, "mean": 0.9833333333333332}, "steps": 1}
+  session ticks 1806 (60.0/s); output_main frames 1709 (56.8/s); OBS output frames 0, skipped 0; OBS pictures 30 (30 different)
+  stage time, whole run: mean of probe windows 1.238 ms, largest max 97 ms (623 probes)
+s4-calm-16: 30.1 s; launches 0, ok 0; reactions started 0, ended 0; characters that reacted []; probes 626, with an error 0 [], not ready 0
+  probe at the end: {"characterBodies": 34, "engine": "ready", "error": null, "loadMs": 142, "props": 16, "reacting": [], "resets": 0, "skipped": [], "stageMs": {"max": 5, "mean": 1.8666666666666667}, "steps": 1}
+  session ticks 1805 (60.0/s); output_main frames 1766 (58.7/s); OBS output frames 0, skipped 0; OBS pictures 30 (30 different)
+  stage time, whole run: mean of probe windows 1.308 ms, largest max 45 ms (626 probes)
+s4-react-16: 30.1 s; launches 14, ok 14; reactions started 14, ended 14; characters that reacted ['catboy', 'catboy2']; probes 619, with an error 0 [], not ready 0
+  probe at the end: {"characterBodies": 34, "engine": "ready", "error": null, "loadMs": 142, "props": 16, "reacting": [], "resets": 0, "skipped": [], "stageMs": {"max": 6, "mean": 1.85}, "steps": 1}
+  session ticks 1804 (60.0/s); output_main frames 1767 (58.8/s); OBS output frames 0, skipped 0; OBS pictures 30 (30 different)
+  stage time, whole run: mean of probe windows 1.594 ms, largest max 48 ms (619 probes)
+
+The probe and launch rows of gate item 3 from 208.4 s to 211.2 s (the only errors of the run). The publisher is the session in the editor web view. The service closes a publisher that does not answer a clock pulse in 2 s.
+{"t": 208442, "kind": "probe", "reacting": [], "steps": 1, "stageMs": {"max": 3, "mean": 1.2}, "resets": 0, "engine": "ready", "error": null}
+{"t": 208490, "kind": "probe", "reacting": [], "steps": 1, "stageMs": {"max": 3, "mean": 1.1666666666666667}, "resets": 0, "engine": "ready", "error": null}
+{"t": 208541, "kind": "probe", "reacting": [], "steps": 1, "stageMs": {"max": 3, "mean": 1.1166666666666667}, "resets": 0, "engine": "ready", "error": null}
+{"t": 209001, "kind": "launch", "replyAt": 210633, "ok": false, "error": {"code": "UNAVAILABLE", "ids": [], "message": "Connection closed"}}
+{"t": 210634, "kind": "probe", "error": {"error": {"code": "UNAVAILABLE", "ids": [], "message": "Connection closed"}, "ok": false}}
+{"t": 210848, "kind": "probe", "error": {"error": {"code": "UNAVAILABLE", "ids": [], "message": "Publisher disconnected"}, "ok": false}}
+{"t": 210893, "kind": "probe", "error": {"error": {"code": "UNAVAILABLE", "ids": [], "message": "Publisher disconnected"}, "ok": false}}
+{"t": 210936, "kind": "probe", "error": {"error": {"code": "UNAVAILABLE", "ids": [], "message": "Publisher disconnected"}, "ok": false}}
+{"t": 210978, "kind": "probe", "error": {"error": {"code": "UNAVAILABLE", "ids": [], "message": "Publisher disconnected"}, "ok": false}}
+{"t": 211000, "kind": "launch", "replyAt": 211001, "ok": false, "error": {"code": "UNAVAILABLE", "ids": [], "message": "Publisher disconnected"}}
+{"t": 211020, "kind": "probe", "reacting": [], "steps": 4, "stageMs": {"max": 537, "mean": 10.05}, "resets": 0, "engine": "ready", "error": null}
+{"t": 211064, "kind": "probe", "reacting": [], "steps": 1, "stageMs": {"max": 537, "mean": 10}, "resets": 0, "engine": "ready", "error": null}
+{"t": 211152, "kind": "probe", "reacting": [], "steps": 1, "stageMs": {"max": 537, "mean": 9.983333333333333}, "resets": 0, "engine": "ready", "error": null}
+
+Recording 4 (gate item 3): top edge of the head after each launch time
+rec4 frames 18212 (303.5 s) frames almost equal to the previous (MAD<0.05): 11816
+A normal turn: a largest top-edge value of +2.0 px or more, a motion span that starts 0.5 s to 0.9 s after the launch time, and a span of 0.5 s or less. 146 of the 149 launch times have a normal turn. The 3 others are next to the stop of the session: the call at 209.0 s (no motion, the call got "Connection closed"), the call at 211.0 s (+0.99 px, 1.38 s after the call, 11 of 12 frames repeated; the call got "Publisher disconnected"), and the call at 213.0 s (a span of 1.60 s that starts at the launch time, 45 of 95 frames repeated). The times below are times in the recording: a launch at t s of the run is at t + 1.31 s of the recording, so the call at 209.0 s is the row at 210.31 s.
+ s3 launch at 2.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.25 s from +0.62 s, repeated frames 0 of 14, largest step 0.88 px
+ s3 launch at 4.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.28 s from +0.60 s, repeated frames 1 of 16, largest step 0.97 px
+ s3 launch at 6.31 s: largest top-edge value +2.84 px at +0.67 s, motion span 0.27 s from +0.62 s, repeated frames 0 of 15, largest step 0.88 px
+ s3 launch at 8.31 s: largest top-edge value +2.63 px at +0.67 s, motion span 0.18 s from +0.62 s, repeated frames 0 of 10, largest step 0.78 px
+ s3 launch at 10.31 s: largest top-edge value +2.64 px at +0.67 s, motion span 0.17 s from +0.63 s, repeated frames 0 of 9, largest step 0.99 px
+ s3 launch at 12.31 s: largest top-edge value +2.62 px at +0.67 s, motion span 0.22 s from +0.62 s, repeated frames 0 of 12, largest step 0.82 px
+ s3 launch at 14.31 s: largest top-edge value +2.62 px at +0.67 s, motion span 0.20 s from +0.63 s, repeated frames 0 of 11, largest step 0.88 px
+ s3 launch at 16.31 s: largest top-edge value +2.63 px at +0.67 s, motion span 0.18 s from +0.62 s, repeated frames 0 of 10, largest step 0.77 px
+ s3 launch at 18.31 s: largest top-edge value +2.64 px at +0.67 s, motion span 0.22 s from +0.62 s, repeated frames 0 of 12, largest step 0.79 px
+ s3 launch at 20.31 s: largest top-edge value +2.63 px at +0.67 s, motion span 0.18 s from +0.62 s, repeated frames 0 of 10, largest step 0.81 px
+ s3 launch at 22.31 s: largest top-edge value +2.63 px at +0.67 s, motion span 0.20 s from +0.63 s, repeated frames 0 of 11, largest step 0.98 px
+ s3 launch at 24.31 s: largest top-edge value +2.62 px at +0.67 s, motion span 0.18 s from +0.62 s, repeated frames 0 of 10, largest step 0.81 px
+ s3 launch at 26.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.25 s from +0.62 s, repeated frames 0 of 14, largest step 0.90 px
+ s3 launch at 28.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.25 s from +0.62 s, repeated frames 0 of 14, largest step 0.81 px
+ s3 launch at 30.31 s: largest top-edge value +2.85 px at +0.67 s, motion span 0.28 s from +0.62 s, repeated frames 0 of 16, largest step 0.90 px
+ s3 launch at 32.31 s: largest top-edge value +2.85 px at +0.67 s, motion span 0.28 s from +0.62 s, repeated frames 0 of 16, largest step 0.76 px
+ s3 launch at 34.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.25 s from +0.62 s, repeated frames 0 of 14, largest step 0.97 px
+ s3 launch at 36.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.27 s from +0.62 s, repeated frames 1 of 15, largest step 0.91 px
+ s3 launch at 38.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.28 s from +0.62 s, repeated frames 0 of 16, largest step 0.77 px
+ s3 launch at 40.31 s: largest top-edge value +2.87 px at +0.65 s, motion span 0.28 s from +0.60 s, repeated frames 1 of 16, largest step 0.79 px
+ s3 launch at 42.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.23 s from +0.62 s, repeated frames 0 of 13, largest step 0.81 px
+ s3 launch at 44.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.25 s from +0.62 s, repeated frames 0 of 14, largest step 0.99 px
+ s3 launch at 46.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.22 s from +0.62 s, repeated frames 0 of 12, largest step 0.77 px
+ s3 launch at 48.31 s: largest top-edge value +2.85 px at +0.67 s, motion span 0.25 s from +0.62 s, repeated frames 1 of 14, largest step 0.81 px
+ s3 launch at 50.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.27 s from +0.62 s, repeated frames 0 of 15, largest step 0.81 px
+ s3 launch at 52.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.28 s from +0.62 s, repeated frames 1 of 16, largest step 0.96 px
+ s3 launch at 54.31 s: largest top-edge value +2.62 px at +0.67 s, motion span 0.18 s from +0.62 s, repeated frames 0 of 10, largest step 0.82 px
+ s3 launch at 56.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.25 s from +0.62 s, repeated frames 0 of 14, largest step 0.81 px
+ s3 launch at 58.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.27 s from +0.62 s, repeated frames 0 of 15, largest step 0.81 px
+ s3 launch at 60.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.28 s from +0.62 s, repeated frames 0 of 16, largest step 0.88 px
+ s3 launch at 62.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.22 s from +0.62 s, repeated frames 0 of 12, largest step 0.77 px
+ s3 launch at 64.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.25 s from +0.62 s, repeated frames 1 of 14, largest step 0.88 px
+ s3 launch at 66.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.25 s from +0.62 s, repeated frames 0 of 14, largest step 0.77 px
+ s3 launch at 68.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.28 s from +0.62 s, repeated frames 0 of 16, largest step 0.90 px
+ s3 launch at 70.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.23 s from +0.62 s, repeated frames 0 of 13, largest step 0.82 px
+ s3 launch at 72.31 s: largest top-edge value +2.94 px at +1.02 s, motion span 0.42 s from +0.78 s, repeated frames 8 of 24, largest step 2.36 px
+ s3 launch at 74.31 s: largest top-edge value +2.84 px at +0.67 s, motion span 0.27 s from +0.62 s, repeated frames 0 of 15, largest step 0.77 px
+ s3 launch at 76.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.28 s from +0.62 s, repeated frames 0 of 16, largest step 0.96 px
+ s3 launch at 78.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.23 s from +0.62 s, repeated frames 0 of 13, largest step 0.76 px
+ s3 launch at 80.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.28 s from +0.62 s, repeated frames 0 of 16, largest step 0.99 px
+ s3 launch at 82.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.23 s from +0.62 s, repeated frames 1 of 13, largest step 0.77 px
+ s3 launch at 84.31 s: largest top-edge value +2.84 px at +0.67 s, motion span 0.27 s from +0.62 s, repeated frames 1 of 15, largest step 0.97 px
+ s3 launch at 86.31 s: largest top-edge value +2.63 px at +0.67 s, motion span 0.18 s from +0.62 s, repeated frames 0 of 10, largest step 0.77 px
+ s3 launch at 88.31 s: largest top-edge value +2.52 px at +0.85 s, motion span 0.13 s from +0.80 s, repeated frames 3 of 7, largest step 1.48 px
+ s3 launch at 90.31 s: largest top-edge value +2.63 px at +0.67 s, motion span 0.18 s from +0.62 s, repeated frames 0 of 10, largest step 0.81 px
+ s3 launch at 92.31 s: largest top-edge value +2.62 px at +0.67 s, motion span 0.27 s from +0.63 s, repeated frames 3 of 15, largest step 0.88 px
+ s3 launch at 94.31 s: largest top-edge value +2.65 px at +0.78 s, motion span 0.18 s from +0.73 s, repeated frames 1 of 10, largest step 1.49 px
+ s3 launch at 96.31 s: largest top-edge value +2.63 px at +0.67 s, motion span 0.22 s from +0.62 s, repeated frames 0 of 12, largest step 0.81 px
+ s3 launch at 98.31 s: largest top-edge value +2.63 px at +0.67 s, motion span 0.22 s from +0.62 s, repeated frames 0 of 12, largest step 0.81 px
+ s3 launch at 100.31 s: largest top-edge value +2.63 px at +0.67 s, motion span 0.20 s from +0.63 s, repeated frames 0 of 11, largest step 0.91 px
+ s3 launch at 102.31 s: largest top-edge value +2.63 px at +0.67 s, motion span 0.22 s from +0.62 s, repeated frames 1 of 12, largest step 0.82 px
+ s3 launch at 104.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.28 s from +0.62 s, repeated frames 0 of 16, largest step 0.77 px
+ s3 launch at 106.31 s: largest top-edge value +2.85 px at +0.67 s, motion span 0.23 s from +0.62 s, repeated frames 0 of 13, largest step 0.98 px
+ s3 launch at 108.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.22 s from +0.62 s, repeated frames 0 of 12, largest step 0.99 px
+ s3 launch at 110.31 s: largest top-edge value +2.86 px at +0.68 s, motion span 0.25 s from +0.62 s, repeated frames 2 of 14, largest step 0.80 px
+ s3 launch at 112.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.23 s from +0.62 s, repeated frames 2 of 13, largest step 1.00 px
+ s3 launch at 114.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.28 s from +0.62 s, repeated frames 2 of 16, largest step 0.97 px
+ s3 launch at 116.31 s: largest top-edge value +2.91 px at +0.67 s, motion span 0.22 s from +0.63 s, repeated frames 3 of 12, largest step 1.61 px
+ s3 launch at 118.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.25 s from +0.62 s, repeated frames 0 of 14, largest step 0.97 px
+ s3 launch at 120.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.28 s from +0.62 s, repeated frames 3 of 16, largest step 1.47 px
+ s3 launch at 122.31 s: largest top-edge value +2.65 px at +0.68 s, motion span 0.22 s from +0.62 s, repeated frames 3 of 12, largest step 2.03 px
+ s3 launch at 124.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.25 s from +0.60 s, repeated frames 4 of 14, largest step 1.50 px
+ s3 launch at 126.31 s: largest top-edge value +2.71 px at +0.73 s, motion span 0.23 s from +0.67 s, repeated frames 3 of 13, largest step 0.82 px
+ s3 launch at 128.31 s: largest top-edge value +2.70 px at +0.67 s, motion span 0.30 s from +0.60 s, repeated frames 4 of 17, largest step 0.88 px
+ s3 launch at 130.31 s: largest top-edge value +2.71 px at +0.67 s, motion span 0.28 s from +0.60 s, repeated frames 4 of 16, largest step 0.88 px
+ s3 launch at 132.31 s: largest top-edge value +2.71 px at +0.68 s, motion span 0.25 s from +0.62 s, repeated frames 3 of 14, largest step 1.13 px
+ s3 launch at 134.31 s: largest top-edge value +2.10 px at +0.77 s, motion span 0.28 s from +0.65 s, repeated frames 5 of 16, largest step 1.02 px
+ s3 launch at 136.31 s: largest top-edge value +2.87 px at +0.65 s, motion span 0.28 s from +0.60 s, repeated frames 1 of 16, largest step 0.97 px
+ s3 launch at 138.31 s: largest top-edge value +2.84 px at +0.72 s, motion span 0.28 s from +0.67 s, repeated frames 1 of 16, largest step 0.84 px
+ s3 launch at 140.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.28 s from +0.60 s, repeated frames 3 of 16, largest step 1.69 px
+ s3 launch at 142.31 s: largest top-edge value +2.72 px at +0.67 s, motion span 0.28 s from +0.60 s, repeated frames 3 of 16, largest step 0.90 px
+ s3 launch at 144.31 s: largest top-edge value +2.85 px at +0.65 s, motion span 0.22 s from +0.60 s, repeated frames 0 of 12, largest step 0.98 px
+ s3 launch at 146.31 s: largest top-edge value +2.71 px at +0.67 s, motion span 0.28 s from +0.60 s, repeated frames 1 of 16, largest step 0.74 px
+ s3 launch at 148.31 s: largest top-edge value +2.85 px at +0.65 s, motion span 0.23 s from +0.62 s, repeated frames 1 of 13, largest step 1.05 px
+ s3 launch at 150.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.25 s from +0.60 s, repeated frames 1 of 14, largest step 0.81 px
+ s3 launch at 152.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.22 s from +0.60 s, repeated frames 1 of 12, largest step 0.97 px
+ s3 launch at 154.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.23 s from +0.60 s, repeated frames 3 of 13, largest step 1.58 px
+ s3 launch at 156.31 s: largest top-edge value +2.87 px at +0.65 s, motion span 0.22 s from +0.60 s, repeated frames 0 of 12, largest step 0.99 px
+ s3 launch at 158.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.30 s from +0.60 s, repeated frames 1 of 17, largest step 0.77 px
+ s3 launch at 160.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.25 s from +0.60 s, repeated frames 1 of 14, largest step 0.99 px
+ s3 launch at 162.31 s: largest top-edge value +2.85 px at +0.65 s, motion span 0.25 s from +0.62 s, repeated frames 1 of 14, largest step 1.05 px
+ s3 launch at 164.31 s: largest top-edge value +2.62 px at +0.65 s, motion span 0.18 s from +0.63 s, repeated frames 0 of 10, largest step 1.69 px
+ s3 launch at 166.31 s: largest top-edge value +2.62 px at +0.67 s, motion span 0.18 s from +0.60 s, repeated frames 2 of 10, largest step 0.90 px
+ s3 launch at 168.31 s: largest top-edge value +2.63 px at +0.65 s, motion span 0.17 s from +0.62 s, repeated frames 1 of 9, largest step 0.97 px
+ s3 launch at 170.31 s: largest top-edge value +2.48 px at +0.67 s, motion span 0.18 s from +0.60 s, repeated frames 2 of 10, largest step 0.81 px
+ s3 launch at 172.31 s: largest top-edge value +2.60 px at +0.68 s, motion span 0.12 s from +0.67 s, repeated frames 1 of 6, largest step 1.50 px
+ s3 launch at 174.31 s: largest top-edge value +2.63 px at +0.67 s, motion span 0.18 s from +0.63 s, repeated frames 2 of 10, largest step 0.99 px
+ s3 launch at 176.31 s: largest top-edge value +2.48 px at +0.67 s, motion span 0.17 s from +0.62 s, repeated frames 3 of 9, largest step 1.03 px
+ s3 launch at 178.31 s: largest top-edge value +2.63 px at +0.83 s, motion span 0.18 s from +0.77 s, repeated frames 3 of 10, largest step 1.57 px
+ s3 launch at 180.31 s: largest top-edge value +2.87 px at +0.65 s, motion span 0.25 s from +0.60 s, repeated frames 5 of 14, largest step 1.48 px
+ s3 launch at 182.31 s: largest top-edge value +2.64 px at +0.63 s, motion span 0.18 s from +0.58 s, repeated frames 2 of 10, largest step 0.82 px
+ s3 launch at 184.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.25 s from +0.60 s, repeated frames 2 of 14, largest step 0.90 px
+ s3 launch at 186.31 s: largest top-edge value +2.86 px at +0.67 s, motion span 0.20 s from +0.62 s, repeated frames 2 of 11, largest step 1.27 px
+ s3 launch at 188.31 s: largest top-edge value +2.85 px at +0.65 s, motion span 0.28 s from +0.60 s, repeated frames 1 of 16, largest step 0.81 px
+ s3 launch at 190.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.25 s from +0.60 s, repeated frames 0 of 14, largest step 0.82 px
+ s3 launch at 192.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.25 s from +0.62 s, repeated frames 2 of 14, largest step 1.27 px
+ s3 launch at 194.31 s: largest top-edge value +2.87 px at +0.67 s, motion span 0.28 s from +0.60 s, repeated frames 3 of 16, largest step 0.98 px
+ s3 launch at 196.31 s: largest top-edge value +2.87 px at +0.65 s, motion span 0.22 s from +0.62 s, repeated frames 2 of 12, largest step 1.28 px
+ s3 launch at 198.31 s: largest top-edge value +2.87 px at +0.65 s, motion span 0.27 s from +0.62 s, repeated frames 4 of 15, largest step 1.50 px
+ s3 launch at 200.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.22 s from +0.62 s, repeated frames 2 of 12, largest step 1.70 px
+ s3 launch at 202.31 s: largest top-edge value +2.74 px at +0.67 s, motion span 0.28 s from +0.60 s, repeated frames 4 of 16, largest step 1.71 px
+ s3 launch at 204.31 s: largest top-edge value +2.87 px at +0.65 s, motion span 0.25 s from +0.60 s, repeated frames 2 of 14, largest step 1.58 px
+ s3 launch at 206.31 s: largest top-edge value +2.86 px at +0.65 s, motion span 0.28 s from +0.60 s, repeated frames 4 of 16, largest step 1.58 px
+ s3 launch at 208.31 s: largest top-edge value +2.73 px at +0.68 s, motion span 0.25 s from +0.65 s, repeated frames 4 of 14, largest step 1.13 px
+ s3 launch at 210.31 s: largest top-edge value +0.24 px, no span above 0.3 px
+ s3 launch at 212.31 s: largest top-edge value +0.99 px at +1.38 s, motion span 0.22 s from +1.38 s, repeated frames 11 of 12, largest step 0.97 px
+ s3 launch at 214.31 s: largest top-edge value +2.56 px at +0.65 s, motion span 1.60 s from +0.00 s, repeated frames 45 of 95, largest step 0.97 px
+ s3 launch at 216.31 s: largest top-edge value +2.87 px at +0.65 s, motion span 0.23 s from +0.60 s, repeated frames 1 of 13, largest step 0.87 px
+ s3 launch at 218.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.30 s from +0.62 s, repeated frames 3 of 17, largest step 1.61 px
+ s3 launch at 220.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.22 s from +0.62 s, repeated frames 2 of 12, largest step 0.99 px
+ s3 launch at 222.31 s: largest top-edge value +2.88 px at +0.65 s, motion span 0.23 s from +0.62 s, repeated frames 1 of 13, largest step 0.96 px
+ s3 launch at 224.31 s: largest top-edge value +2.88 px at +0.65 s, motion span 0.25 s from +0.60 s, repeated frames 5 of 14, largest step 0.87 px
+ s3 launch at 226.31 s: largest top-edge value +2.90 px at +0.65 s, motion span 0.23 s from +0.62 s, repeated frames 1 of 13, largest step 0.96 px
+ s3 launch at 228.31 s: largest top-edge value +2.88 px at +0.65 s, motion span 0.23 s from +0.60 s, repeated frames 0 of 13, largest step 0.87 px
+ s3 launch at 230.31 s: largest top-edge value +2.88 px at +0.65 s, motion span 0.23 s from +0.62 s, repeated frames 1 of 13, largest step 0.96 px
+ s3 launch at 232.31 s: largest top-edge value +2.88 px at +0.65 s, motion span 0.32 s from +0.60 s, repeated frames 0 of 18, largest step 0.88 px
+ s3 launch at 234.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.23 s from +0.62 s, repeated frames 0 of 13, largest step 0.97 px
+ s3 launch at 236.31 s: largest top-edge value +2.88 px at +0.65 s, motion span 0.23 s from +0.60 s, repeated frames 2 of 13, largest step 0.87 px
+ s3 launch at 238.31 s: largest top-edge value +2.81 px at +0.85 s, motion span 0.47 s from +0.58 s, repeated frames 4 of 27, largest step 0.84 px
+ s3 launch at 240.31 s: largest top-edge value +2.65 px at +0.65 s, motion span 0.17 s from +0.62 s, repeated frames 0 of 9, largest step 0.87 px
+ s3 launch at 242.31 s: largest top-edge value +2.65 px at +0.65 s, motion span 0.17 s from +0.62 s, repeated frames 0 of 9, largest step 0.97 px
+ s3 launch at 244.31 s: largest top-edge value +2.65 px at +0.65 s, motion span 0.17 s from +0.62 s, repeated frames 1 of 9, largest step 0.87 px
+ s3 launch at 246.31 s: largest top-edge value +2.65 px at +0.65 s, motion span 0.17 s from +0.62 s, repeated frames 0 of 9, largest step 0.96 px
+ s3 launch at 248.31 s: largest top-edge value +2.65 px at +0.65 s, motion span 0.17 s from +0.62 s, repeated frames 0 of 9, largest step 0.87 px
+ s3 launch at 250.31 s: largest top-edge value +2.66 px at +0.67 s, motion span 0.17 s from +0.62 s, repeated frames 1 of 9, largest step 0.96 px
+ s3 launch at 252.31 s: largest top-edge value +2.66 px at +0.65 s, motion span 0.17 s from +0.62 s, repeated frames 0 of 9, largest step 0.87 px
+ s3 launch at 254.31 s: largest top-edge value +2.66 px at +0.65 s, motion span 0.17 s from +0.62 s, repeated frames 0 of 9, largest step 0.97 px
+ s3 launch at 256.31 s: largest top-edge value +2.64 px at +0.65 s, motion span 0.17 s from +0.62 s, repeated frames 1 of 9, largest step 0.87 px
+ s3 launch at 258.31 s: largest top-edge value +2.66 px at +0.65 s, motion span 0.17 s from +0.62 s, repeated frames 0 of 9, largest step 0.96 px
+ s3 launch at 260.31 s: largest top-edge value +2.66 px at +0.68 s, motion span 0.17 s from +0.65 s, repeated frames 1 of 9, largest step 0.87 px
+ s3 launch at 262.31 s: largest top-edge value +2.88 px at +0.65 s, motion span 0.23 s from +0.60 s, repeated frames 0 of 13, largest step 0.87 px
+ s3 launch at 264.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.25 s from +0.60 s, repeated frames 0 of 14, largest step 0.88 px
+ s3 launch at 266.31 s: largest top-edge value +2.58 px at +0.70 s, motion span 0.17 s from +0.62 s, repeated frames 2 of 9, largest step 1.48 px
+ s3 launch at 268.31 s: largest top-edge value +2.88 px at +0.65 s, motion span 0.25 s from +0.62 s, repeated frames 0 of 14, largest step 0.96 px
+ s3 launch at 270.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.20 s from +0.63 s, repeated frames 1 of 11, largest step 1.83 px
+ s3 launch at 272.31 s: largest top-edge value +2.88 px at +0.65 s, motion span 0.27 s from +0.62 s, repeated frames 2 of 15, largest step 0.96 px
+ s3 launch at 274.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.22 s from +0.62 s, repeated frames 1 of 12, largest step 0.97 px
+ s3 launch at 276.31 s: largest top-edge value +2.90 px at +0.65 s, motion span 0.23 s from +0.62 s, repeated frames 0 of 13, largest step 0.97 px
+ s3 launch at 278.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.37 s from +0.60 s, repeated frames 1 of 21, largest step 0.88 px
+ s3 launch at 280.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.23 s from +0.62 s, repeated frames 0 of 13, largest step 0.96 px
+ s3 launch at 282.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.20 s from +0.63 s, repeated frames 2 of 11, largest step 1.66 px
+ s3 launch at 284.31 s: largest top-edge value +2.90 px at +0.67 s, motion span 0.27 s from +0.62 s, repeated frames 1 of 15, largest step 0.97 px
+ s3 launch at 286.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.28 s from +0.60 s, repeated frames 0 of 16, largest step 0.88 px
+ s3 launch at 288.31 s: largest top-edge value +2.90 px at +0.65 s, motion span 0.27 s from +0.62 s, repeated frames 0 of 15, largest step 0.95 px
+ s3 launch at 290.31 s: largest top-edge value +2.99 px at +0.68 s, motion span 0.23 s from +0.65 s, repeated frames 2 of 13, largest step 2.73 px
+ s3 launch at 292.31 s: largest top-edge value +2.88 px at +0.65 s, motion span 0.22 s from +0.62 s, repeated frames 3 of 12, largest step 1.66 px
+ s3 launch at 294.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.30 s from +0.60 s, repeated frames 1 of 17, largest step 0.87 px
+ s3 launch at 296.31 s: largest top-edge value +2.88 px at +0.65 s, motion span 0.23 s from +0.62 s, repeated frames 0 of 13, largest step 0.96 px
+ s3 launch at 298.31 s: largest top-edge value +2.89 px at +0.65 s, motion span 0.23 s from +0.60 s, repeated frames 0 of 13, largest step 0.88 px
+
+Clips in the repository (from the recordings, 78 frames = 1.3 s at 60 fps, 854x480, H.264, CRF 23, no audio)
+- obs-mac-recording-r1.mp4: recording 1 from 7.84 s (series a, second launch)
+- obs-mac-recording-r1-idle.mp4: recording 1 from 48.63 s (series m, second launch)
+- obs-mac-recording-r2.mp4: recording 1 from 76.72 s (series d, Reaction 2, first launch)
+- obs-mac-recording-r1-minimized.mp4: recording 3 from 7.95 s (series n, the window minimized, second launch)
+- obs-mac-alpha.png: the first alpha picture, scaled to 960x540, with its alpha channel
+
+Control run for the stop of the session (third app start, 2026-12-23, 21:09 to 21:31 UTC; the same bundle, OBS as the renderer, the window minimized, a person used the Mac, load average 7.7 to 10.5)
+Part 1, control: 600 s with no Dynamic prop (the physics of the QA ball removed; the probe shows engine "off" and 0 bodies), no launch, a probe each 40 ms, one OBS picture each second.
+Part 2, physics: 600 s with the ball back, a launch at the head each 2 s, the same probes and pictures.
+No recording by this run. An OBS recording of 5 s started at 21:28:00 UTC during part 2; this run did not start it (its script has no record command), and the file is not a part of this evidence.
+OBS status before and after
+{"utc": "2026-12-23T21:10:12.091Z", "obsVersion": "33.0.3", "sceneCount": 1, "scenesHash": "334460037081", "collectionCount": 3, "streaming": false, "recording": false, "video": {"baseHeight": 1080, "baseWidth": 1920, "fpsDenominator": 1, "fpsNumerator": 60, "outputHeight": 1080, "outputWidth": 1920}}
+{"utc": "2026-12-23T21:30:38.355Z", "obsVersion": "33.0.3", "sceneCount": 1, "scenesHash": "334460037081", "collectionCount": 3, "streaming": false, "recording": false, "video": {"baseHeight": 1080, "baseWidth": 1920, "fpsDenominator": 1, "fpsNumerator": 60, "outputHeight": 1080, "outputWidth": 1920}}
+Run, cleaned
+--- app start
+LIB_OK
+--- OBS start
+--- minimize
+window: onscreen=false ax: true minimized: true idle: 0.1 s load: { 9.93 10.40 9.37 } window: onscreen=false ax: 1 minimized: true idle: 0.2 s load: { 10.02 10.41 9.38 }
+--- control: 600 s, no Dynamic prop, no launch, editor minimized
+off {"engine": "off", "error": null, "loadMs": 90, "props": 0, "characterBodies": 0, "reacting": [], "steps": 0, "stageMs": null, "resets": 0, "skipped": []}
+window: onscreen=false ax: true minimized: true idle: 0.2 s load: { 10.42 10.49 9.41 } window: onscreen=false ax: 1 minimized: true idle: 0.8 s load: { 10.42 10.49 9.41 }
+window: onscreen=false ax: true minimized: true idle: 60.6 s load: { 7.87 8.73 9.03 } window: onscreen=false ax: 1 minimized: true idle: 61.2 s load: { 7.87 8.73 9.03 }
+--- physics: 600 s, a launch each 2 s, editor minimized
+on {"engine": "ready", "error": null, "loadMs": 90, "props": 1, "characterBodies": 17, "reacting": [], "steps": 0, "stageMs": {"mean": 0.4666666666666667, "max": 3}, "resets": 0, "skipped": []}
+window: onscreen=false ax: true minimized: true idle: 68.2 s load: { 7.72 8.69 9.01 } window: onscreen=false ax: 1 minimized: true idle: 68.8 s load: { 7.74 8.68 9.00 }
+window: onscreen=false ax: true minimized: 98:103: execution error: System Events g idle: 66.9 s load: { 8.43 8.47 8.60 } window: onscreen=false ax: 0 minimized: 98:103: execution error: System Events g idle: 67.5 s load: { 8.43 8.47 8.60 }
+--- teardown
+{"utc":"2026-12-23T21:30:38.227Z","problems":[],"programRestored":true,"scenesEqual":true,"streaming":false,"recording":false}
+OBS_QUIT
+APP_STOPPED
+LIB_OK
+
+Summaries, and the gaps between probe answers (the earlier 5-minute run s3 for comparison)
+c5-control: 600.0 s; launches 0, ok 0; reactions started 0, ended 0; characters that reacted []; probes 13511, with an error 0 [], not ready 13511
+  probe at the end: {"characterBodies": 0, "engine": "off", "error": null, "loadMs": 90, "props": 0, "reacting": [], "resets": 0, "skipped": [], "stageMs": null, "steps": 0}
+  session ticks 36003 (60.0/s); output_main frames 35561 (59.3/s); OBS output frames 0, skipped 0; OBS pictures 600 (12 different)
+  stage time, whole run: no probes
+  stage time, first minute: no probes
+  stage time, last minute: no probes
+c5-physics: 600.0 s; launches 299, ok 299; reactions started 299, ended 299; characters that reacted ['catboy']; probes 13504, with an error 0 [], not ready 0
+  probe at the end: {"characterBodies": 17, "engine": "ready", "error": null, "loadMs": 90, "props": 1, "reacting": [], "resets": 0, "skipped": [], "stageMs": {"max": 1, "mean": 0.4666666666666667}, "steps": 1}
+  session ticks 36002 (60.0/s); output_main frames 35498 (59.2/s); OBS output frames 302, skipped 0; OBS pictures 600 (308 different)
+  stage time, whole run: mean of probe windows 0.562 ms, largest max 185 ms (13504 probes)
+  stage time, first minute: mean of probe windows 0.595 ms, largest max 11 ms (1359 probes)
+  stage time, last minute: mean of probe windows 0.513 ms, largest max 5 ms (1389 probes)
+s3.jsonl: 300 s, probes 6530, answered 6525; gaps above 0.25 s 6, 0.5 s 2, 1 s 1, 2 s 1; largest [(2.48, 208.5), (0.89, 211.5), (0.48, 71.1), (0.41, 92.8), (0.29, 237.1)] (gap s, at s); errors 7 ['Connection closed', 'None', 'Publisher disconnected']
+c5-control.jsonl: 600 s, probes 13511, answered 13511; gaps above 0.25 s 7, 0.5 s 1, 1 s 0, 2 s 0; largest [(0.71, 536.1), (0.4, 364.6), (0.33, 134.1), (0.3, 48.3), (0.27, 43.4)] (gap s, at s); errors 0 []
+c5-physics.jsonl: 600 s, probes 13504, answered 13504; gaps above 0.25 s 8, 0.5 s 2, 1 s 0, 2 s 0; largest [(0.61, 432.9), (0.55, 407.0), (0.47, 444.3), (0.41, 428.9), (0.39, 416.6)] (gap s, at s); errors 0 []
+
+At the end of part 2 the accessibility check failed (the person at the Mac had gone to another Space); the window server showed the window not on screen.
+
+Result: no stop of the session in 20 minutes with the window minimized, with or without physics. The largest gap between 2 probe answers was 0.71 s with no physics and 0.61 s with physics. In s3 it was 2.48 s, the stop at 208.5 s. Thus the stop occurred 1 time in 15 minutes of minimized runs with physics, and 0 times in 10 minutes without physics. These runs do not show if the stop comes from this branch.

@@ -1,4 +1,4 @@
-import { fingerprint, lightBudgetIssue, IdSchema, isOverlayClipEntry, ParamSchemas, ProposalApplyParamsSchema, type ProposalApplyResult, type VmcPosesEnvelope, AssetRecordSchema, type AssetRecord, type ExpressionState, meshList, type MeshList, materialList, type MaterialList, ScenePatchSchema, SceneViewSchema, ShowSceneSchema, type ErrorCode, type Id, type Reply, type RuntimeFrame, type ScenePatch, type SceneView, type TrackingUpdate, type AppError, type InputUpdate, type BlueprintInspect, type AvatarPose, type DeviceKind, type ScalarValue, type BlueprintDebug, type TrackingProbe, type TrackingProbeParams, type TrackingStatus, type ArkitName } from "@opensekai/contracts";
+import { fingerprint, lightBudgetIssue, type PhysicsProbe, IdSchema, isOverlayClipEntry, ParamSchemas, ProposalApplyParamsSchema, type ProposalApplyResult, type VmcPosesEnvelope, AssetRecordSchema, type AssetRecord, type ExpressionState, meshList, type MeshList, materialList, type MaterialList, ScenePatchSchema, SceneViewSchema, ShowSceneSchema, type ErrorCode, type Id, type Reply, type RuntimeFrame, type ScenePatch, type SceneView, type TrackingUpdate, type AppError, type InputUpdate, type BlueprintInspect, type AvatarPose, type DeviceKind, type ScalarValue, type BlueprintDebug, type TrackingProbe, type TrackingProbeParams, type TrackingStatus, type ArkitName } from "@opensekai/contracts";
 import { createTransformAdapter } from "./ecs";
 import {createTrackingComposer} from "./tracking";
 import type {RemotePoseFrame} from './remote-playout';
@@ -9,7 +9,8 @@ import { createDeviceInput } from './devices';
 import { applyEffects, applyOperations } from './scene-ops';
 import { captureCalibration } from './tracking-calibration';
 import { fitRanges, mergeFit } from './blend-shape-fit';
-import { isBoneOffsetEffect, isCharacterLayerEffect, isDebugEffect, isExpressionEffect, isOneShotEffect, isOrbitEffect, isOverrideEffect, isSceneEffect } from './blueprint';
+import { isBoneOffsetEffect, isCharacterLayerEffect, isDebugEffect, isExpressionEffect, isLaunchEffect, isOneShotEffect, isOrbitEffect, isOverrideEffect, isSceneEffect } from './blueprint';
+import { launchProblem, type LaunchPropEffect } from './physics/launch';
 import { createDebugLog } from './debug-log';
 import { composeBoneOffsets, EMPTY_BONE_OFFSETS, writeBoneOffset, writeBoneScale, writeBoneTranslation, type BoneOffsets } from './bone-offsets';
 import { advanceExpressions, composeExpressions, dropExpressionFades, EMPTY_EXPRESSIONS, expressionOwners, expressionView, reconcileExpressions, setExpression, type ExpressionStates } from './expressions';
@@ -24,6 +25,8 @@ import { advanceSnowCover, type SnowCoverState } from './snow-cover';
 import { applyControls as applyVideoControls, checkControl, isControlOp, reconcilePlayback, screenPlayback, type ControlOp, type VideoPlaybacks } from './video-playback';
 import { composeAvatarAnimation, type AnimationRuntimes } from './avatar-animation-compose';
 import { advanceOneShots, EMPTY_ONE_SHOTS, startOneShot, type OneShotStates } from './one-shot-overlays';
+import { createPhysicsStage } from './physics/stage';
+import type { EngineLoader } from './physics/engine';
 export interface Session {
     inspect(): SceneView;
     replaceScene(scene: SceneView, expectedRevision: number): Reply<SceneView>;
@@ -42,6 +45,8 @@ export interface Session {
     ingestRemotePose(sourceId:string,frame:RemotePoseFrame):Reply<null>;
     // The live ARKit values, run peaks, channels, and state of a tracking source (TRK-23).
     probeTracking(params: TrackingProbeParams): Reply<TrackingProbe>;
+    // The state of the physics stage (physics slice 2 R4 and R26).
+    probePhysics(): PhysicsProbe;
     // The run peaks of a source, for the blend shape fit.
     runPeaks(sourceId: string): Partial<Record<ArkitName, number>>;
     advance(elapsedMs: number, trackingNowMs?:number, input?: InputUpdate): RuntimeFrame;
@@ -69,7 +74,11 @@ const entryValue = (layer: OverrideLayer, entityId: Id, property: OverrideKey) =
     const entry = layer.get(entityId)?.get(property);
     return entry ? JSON.stringify([entry.value, entry.followRelative === true]) : null;
 };
-export function createSession(scene: SceneView, sessionId: Id, assets: readonly AssetRecord[] = []): Session {
+export interface SessionOptions {
+    // The loader of the physics engine. The default is a dynamic import of the Rapier engine (physics slice 2 R24).
+    loadPhysicsEngine?: EngineLoader;
+}
+export function createSession(scene: SceneView, sessionId: Id, assets: readonly AssetRecord[] = [], options: SessionOptions = {}): Session {
     IdSchema.parse(sessionId);
     let persistent: SceneView = withSendersStopped(structuredClone(SceneViewSchema.parse(scene)));
     const adapter = createTransformAdapter(persistent);
@@ -94,6 +103,8 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
     const record = (assetId: Id) => records.get(assetId);
     const storeRecords = (list: readonly AssetRecord[]) => { records = new Map(list.flatMap(item => { const parsed = AssetRecordSchema.safeParse(item); return parsed.success ? [[parsed.data.id, parsed.data] as const] : []; })); };
     storeRecords(assets);
+    // Physics slice 2: never committed or saved. It gives the places of the Dynamic props to the frame.
+    const physics = createPhysicsStage({ record, load: options.loadPhysicsEngine });
     let elapsed = 0;
     // The tracking clock of the last advance. A capture compares sample age with it (R3).
     let lastTrackingNowMs: number | null = null;
@@ -116,6 +127,8 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
     const runtime = createBlueprintRuntime();
     const store = createBlueprintStore(runtime);
     const runtimeErrors = new Map<Id, AppError>();
+    // Physics slice 4 R11: the accepted launches for the next frame of the stage, one for each prop at most.
+    let launches: ReadonlyMap<Id, { effect: LaunchPropEffect; graphId: Id }> = new Map();
     // Log lines, toasts, debug events, and Debug Value values of accepted runs.
     const debugLog = createDebugLog();
     // A failed tween reports here, so a later clean run of its graph does not hide the error. It stays until the graph changes.
@@ -160,6 +173,7 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
         let offsets = boneOffsets;
         let shapes = blendShapes;
         let looks = lookAts;
+        let thrown = launches;
         const env: StepEnv = { held, devices: deviceEnv, scene: () => applyOverrides(working ?? persistent, layer), previousPose: avatarId => previousPoses.get(avatarId) ?? null, trackingStatus: sourceId => { const source = persistent.entities.find(entity => entity.id === sourceId); return source?.kind === 'tracking' ? lastTrackingStatus.find(item => item.sourceId === sourceId && item.generation === source.generation) ?? null : null; }, tickMs: nowMs };
         // `elapsed` is the time of the values that a transition starts from.
         const startMs = transitionStart(nowMs, elapsed);
@@ -226,8 +240,18 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
                     nextLooks = set.data;
                 }
             }
+            // Physics slice 4 R10: each launch of the run, against the state and the body plan of the last frame of the stage.
+            // The check reads the kind and the Body of an entity, and no override changes them.
+            let nextThrown = thrown;
+            for (const effect of run.effects.filter(isLaunchEffect)) {
+                const problem = launchProblem({ scene, effect, ...physics.view() });
+                if (problem) return { code: 'INVALID_INPUT', message: problem, ids: [effect.nodeId] };
+                // R11 and V4: one launch for each prop. The last one applies.
+                nextThrown = new Map(nextThrown).set(effect.entityId, { effect, graphId: run.graphId });
+            }
             if (sceneEffects.length) working = scene;
             for (const key of keys) writtenKeys.add(key);
+            thrown = nextThrown;
             layer = nextLayers.overrides;
             if (nextLayers.tweens !== moving) tweenErrors.delete(run.graphId);
             moving = nextLayers.tweens;
@@ -247,6 +271,7 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
         boneOffsets = offsets;
         blendShapes = shapes;
         lookAts = looks;
+        launches = thrown;
         for (const run of runs) if (run.error) runtimeErrors.set(run.graphId, run.error); else runtimeErrors.delete(run.graphId);
         const changed = working !== null && JSON.stringify(working) !== JSON.stringify(persistent);
         const committed = changed ? commit(working!) : { ok: true as const, data: { revision: persistent.revision } };
@@ -357,6 +382,8 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
             animationRuntimes = new Map();
             videoPlayback = reconcilePlayback(new Map(), null, persistent, elapsed);
             snowCover = null;
+            physics.clear();
+            launches = new Map();
             return { ok: true, data: structuredClone(persistent) };
         },
         editBlueprints(batch) {
@@ -527,6 +554,7 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
             const empty = { sourceId, generation: source.generation, values: {}, peaks: {}, presentChannels: [], eyeBones: false };
             return { ok: true, data: { ...(probe && probe.generation === source.generation ? probe : empty), state } };
         },
+        probePhysics: () => physics.probe(),
         runPeaks: sourceId => tracking.runPeaks(sourceId),
         vmcPoses(frame) {
             const poses = vmcPosesFor(persistent, frame.avatarPoses ?? [], record);
@@ -604,11 +632,19 @@ export function createSession(scene: SceneView, sessionId: Id, assets: readonly 
             oneShots = advanceOneShots(oneShots, shown, record, elapsedMs);
             previousPoses = new Map(animated.poses.map(pose => [pose.avatarId, structuredClone(pose)]));
             const faces = composeBlendShapes(composeExpressions(animated.poses, expressions, persistent, record), blendShapes);
-            const avatarPoses = composeBoneOffsets(faces, looked.offsets);
-            const springs = advanceSpringResets(springResets, scene, avatarPoses);
+            // Physics slice 2 R11: the stage reads the evaluated scene and the final poses. The readers above see the input transforms.
+            const thrown = [...launches.values()];
+            if (thrown.length) launches = new Map();
+            const { scene: staged, poses: avatarPoses, dropped = [] } = physics.advance({ scene, poses: composeBoneOffsets(faces, looked.offsets), tick, revision: persistent.revision, launches: thrown.map(item => item.effect) });
+            // Physics slice 4 R15: a launch that the stage dropped is a runtime error of its graph. The frame continues.
+            for (const { launch, problem } of dropped) {
+                const graphId = thrown.find(item => item.effect === launch)?.graphId;
+                if (graphId !== undefined && store.active(graphId)) runtimeErrors.set(graphId, { code: 'INVALID_INPUT', message: problem, ids: [launch.nodeId] });
+            }
+            const springs = advanceSpringResets(springResets, staged, avatarPoses);
             springResets = springs.state;
             const playback = screenPlayback(videoPlayback, persistent, elapsedMs);
-            return { schemaVersion: 1, sessionId, sequence, tick, elapsedMs, scene, blueprintRevision: store.revision(), ...(avatarPoses.length?{avatarPoses}:{}),...(live.trackingStatus.length?{trackingStatus:live.trackingStatus}:{}),...(playback.length?{screenPlayback:playback}:{}),...(springs.resets.length?{springResets:springs.resets}:{}),...(snowCover?{snow:snowCover}:{}) };
+            return { schemaVersion: 1, sessionId, sequence, tick, elapsedMs, scene: staged, blueprintRevision: store.revision(), ...(avatarPoses.length?{avatarPoses}:{}),...(live.trackingStatus.length?{trackingStatus:live.trackingStatus}:{}),...(playback.length?{screenPlayback:playback}:{}),...(springs.resets.length?{springResets:springs.resets}:{}),...(snowCover?{snow:snowCover}:{}) };
         },
     };
     return api;

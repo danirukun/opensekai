@@ -1,0 +1,19 @@
+# state of the Mac
+lid closed (AppleClamshellState): "AppleClamshellState" = Yes
+Online: Yes |           Display Asleep: Yes
+windows of the app that System Events can see: 0
+# hide the app (System Events: set visible to false)
+visible: false
+# patch: qa_ball to height 1.8, at 1797997839692
+{"ok":true,"data":{"revision":20}}
+# frames in 8 s while the app is hidden (tap)
+{"frames":481,"firstTick":61740,"lastTick":62220,"ticksWithoutFrame":45}
+{"id":"qa_ball","frames":481,"first":[0.3,0.1499,0.8],"last":[0.3,0.1499,0.8],"lastRotation":[0,0,0,1],"minY":0.1499,"maxY":1.8,"bounces":10,"peakHeights":[1.8,1.1488,0.7689,0.5129,0.3565,0.2633,0.2144,0.1791],"movedInLastFrame":0}
+# output page (headless Chrome, not OBS) while the app is hidden
+frames that the output page applied in 5376 ms: 323 ticks: 322
+{"outputId":"output_main","connected":true,"lastFrame":{"outputId":"output_main","sessionId":"cb85fc32-99b1-4e25-bd01-2a11caf25b89","sequence":62330,"tick":62727,"revision":20,"cameraId":"camera_main","backend":"webgpu","cpuMs":0.3000001907348633,"gpuMs":0.851968,"warnings":[],"qualityProfile":"production_v1"},"videoDecoder":"supported","gpuTimer":"supported"}
+# patch: qa_ball to height 1.6, at 1797997855171
+{"ok":true,"data":{"revision":21}}
+visible: false
+# shown again. visible: true
+{"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":5,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.08333333333333333,"max":1},"resets":0,"skipped":[]}}

@@ -1,0 +1,440 @@
+Slice 5, fourth pass on Windows: the editor minimized. The numbers of each record
+Date 2026-12-23. Build of commit c5bf1c186750bb25ef78b84d039dd1bfb1e88d2b (the build of the third pass; not built again). VMPal VM "Windows VM 1 QA", Windows 11 24H2 ARM64, dev profile, WebView2, backend webgl2, app identifier com.oshi-connect.opensekai.physicsqa.
+The text of the pass is in ui-check-windows.md, "Fourth pass: the editor minimized".
+
+Each record is the output of one run of a renderer client of output_main in the VM, the client of the third pass (see windows-pass-3.txt for the fields of a reaction). The records (8.6 MB) are not in the repository.
+One app start. Scene: Catboy in its rest pose at the origin, qa_ball at [0, 0.1, 2.5] and qa_ball2 at [0, 0.1, -2.5], each a Dynamic sphere of 1 kg with bounce 0.3 and friction 0.5. Reaction 1. Each launch: qa_ball at Head, 8 m/s.
+
+== The state of the app window (Win32 values of the top-level window with the title OpenSekai and the class "Tauri Window"; times in UTC)
+10:15:10  app start (process 2356, session 1, main window title OpenSekai). The window of the start script (cmd) was in front of the app window.
+10:15:55.851  IsIconic False, IsWindowVisible True, showCmd 1, rect [0,0,1395,757], foreground False
+10:15:56 to 10:16:18  the cmd window was minimized with the pointer, and the app window came to the front
+10:16:19.060  IsIconic False, IsWindowVisible True, showCmd 1, rect [0,0,1395,757], foreground True   (before p4-shown3)
+10:16:34.901  IsIconic False, IsWindowVisible True, showCmd 1, rect [0,0,1395,757], foreground True   (after p4-shown3)
+10:16:47.781  IsIconic False, IsWindowVisible True, showCmd 1, rect [0,0,1395,757], foreground True   (before p4-shown30)
+10:17:22.695  IsIconic False, IsWindowVisible True, showCmd 1, rect [0,0,1395,757], foreground True   (after p4-shown30)
+10:17:23 to 10:17:39  a click on the minimize button of the app window. The screenshot after the click showed the desktop and a File Explorer window, and no app window.
+10:17:40    p4-min-long started. The value read at this time is not valid: that script read the main window handle of the .NET process object, which gave the window of class "Tao Thread Event Target" (13 x 13) while the app window was minimized. Each later value is from a list of all top-level windows of the process.
+10:18:22.544  IsIconic True, IsWindowVisible True, showCmd 2, rect [-16000,-16000,-15920,-15986], foreground False   (during p4-min-long)
+10:19:27.504  IsIconic True, IsWindowVisible True, showCmd 2, rect [-16000,-16000,-15920,-15986], foreground False   (during p4-min-long)
+10:20:45    p4-min-long ended
+10:20:51.706  IsIconic True, IsWindowVisible True, showCmd 2, rect [-16000,-16000,-15920,-15986], foreground False   (after p4-min-long)
+10:20:52 to 10:21:27  a click on the taskbar button of the app. The screenshot showed the app window with the scene in the preview.
+10:21:28.642  IsIconic False, IsWindowVisible True, showCmd 1, rect [0,0,1395,757], foreground True   (before p4-restored1)
+10:21:38 to 10:22:10  a click on the minimize button of the app window
+10:22:12.058  IsIconic True, IsWindowVisible True, showCmd 2, rect [-16000,-16000,-15920,-15986], foreground False   (before p4-min-7min)
+10:26:54.960  IsIconic True, IsWindowVisible True, showCmd 2, rect [-16000,-16000,-15920,-15986], foreground False   (during p4-min-7min, 283 s after its start)
+10:29:17.274  IsIconic True, IsWindowVisible True, showCmd 2, rect [-16000,-16000,-15920,-15986], foreground False   (after p4-min-7min)
+10:29:18 to 10:30:17  a click on the taskbar button of the app. The screenshot showed the app window with the scene in the preview.
+10:30:18.303  IsIconic False, IsWindowVisible True, showCmd 1, rect [0,0,1395,757], foreground True   (before p4-restored2)
+10:30:35    the app was stopped
+showCmd: 1 is SW_SHOWNORMAL, 2 is SW_SHOWMINIMIZED. foreground: the window is the foreground window of the desktop.
+
+== p4-shown3.jsonl
+Window shown, in the foreground. 3 launches at Head, one each 4 s. A probe call each 40 ms.
+frames 874, with different ticks 634, ticks 5246 to 6147, frames by the ticks since the frame before {"0": 240, "1": 365, "2": 268} (27.5% with 0), frames with a bone offset 81
+time from the first frame to the last 14.98 s, frames in a second 58.34, ticks in a second 60.14, largest time between 2 frames 37 ms, times above 50 ms 0
+operator calls 3, refused 0, longest call 6 ms; values that are not finite 0
+probe calls with stageMs.max above 2 ms, 53 calls. One probe value covers a window of frames, thus calls 40 ms apart repeat a value (first s and last s of the record, stageMs.max, calls): [[2.1, 2.5, 2.7, 8], [2.5, 3.5, 7.9, 22], [3.6, 3.6, 2.8, 1], [6.5, 7.5, 6.9, 22]]
+probe: calls 326, engine ['ready'], resets 0, characterBodies [17], props [2], error ['None'], skipped ['[]'], calls that list a character in reacting 44 ['qa_cat'], largest time from such a call to the nearest frame with an offset 26 ms, reacting in the last call [], loadMs 385.2
+stageMs: mean of the means 0.279, largest max 7.9
+appStatus at the start of the record: preview_main connected True, backend webgl2, profile preview_v1, last frame tick 5244 sequence 5186, warnings []; output_main connected before the client False
+reactions: started 3, open at the end of the record 0, reactions with a probe call that lists qa_cat 3, ticks without an offset between 2 reactions 201 to 201, ticks after the last reaction 235
+  reaction 1: neck 21.11, head 18.96, arms 1.19, spineChest 1.88, hitTick 5393, launchToHit 25, below1After 20, perTick 6, perFrame 12, length 41, exact False
+    largest offset of each frame (deg): 5.1 17.1 21.1 19.9 17.2 11.8 9.5 6.1 5 3.2 2.6 2.1 1.4 0.9 0.6 0.5 0.3 0.2 0.1 0.1 0.1 0 0 0 0 0
+  reaction 2: neck 21.11, head 18.96, arms 1.19, spineChest 1.88, hitTick 5633, launchToHit None, below1After 20, perTick 5.72, perFrame 11.44, length 40, exact False
+    largest offset of each frame (deg): 11.4 17.1 21.1 19.9 14.4 11.8 9.5 7.6 6.1 4 2.6 1.7 1.4 0.9 0.6 0.5 0.4 0.3 0.2 0.1 0.1 0.1 0 0 0 0
+  reaction 3: neck 19.85, head 17.1, arms 1.19, spineChest 1.88, hitTick 5872, launchToHit None, below1After 20, perTick 5.72, perFrame 11.44, length 41, exact False
+    largest offset of each frame (deg): 11.4 17.1 19.9 17.2 14.4 11.8 7.6 6.1 5 4 2.6 1.7 1.4 0.9 0.6 0.5 0.4 0.3 0.2 0.1 0.1 0.1 0.1 0 0 0 0 0 0
+
+== p4-shown30.jsonl
+Window shown, in the foreground. 15 launches at Head, one each 2 s, 34 s. A probe call each 0.5 s.
+frames 2005, with different ticks 1512, ticks 6973 to 9014, frames by the ticks since the frame before {"0": 493, "1": 983, "2": 526, "3": 2} (24.6% with 0), frames with a bone offset 445
+time from the first frame to the last 34.0 s, frames in a second 58.98, ticks in a second 60.03, largest time between 2 frames 48 ms, times above 50 ms 0
+operator calls 15, refused 0, longest call 5 ms; values that are not finite 0
+probe calls with stageMs.max above 2 ms (s of the record, stageMs.max, stageMs.mean): [[6.1, 3.1, 0.3], [6.6, 3.1, 0.34]]
+probe: calls 68, engine ['ready'], resets 0, characterBodies [17], props [2], error ['None'], skipped ['[]'], calls that list a character in reacting 19 ['qa_cat'], largest time from such a call to the nearest frame with an offset 4 ms, reacting in the last call [], loadMs 385.2
+stageMs: mean of the means 0.273, largest max 3.1
+appStatus at the start of the record: preview_main connected True, backend webgl2, profile preview_v1, last frame tick 6972 sequence 6856, warnings []; output_main connected before the client False
+reactions by the largest neck offset in a frame {'19.85': 4, '21.11': 11}, by the ticks until below 1 deg {20: 9, 21: 6}, by the length {40: 4, 41: 9, 42: 2}, by the length for the 2 with frames of 1 tick at the two ends {41: 2}; head 17.10 to 18.96, arms 1.19 at most, spine and chest 1.88 at most, largest change in one tick 6.35, in one frame 12.00
+reactions: started 15, open at the end of the record 0, reactions with a probe call that lists qa_cat 15, ticks without an offset between 2 reactions 79 to 82, ticks after the last reaction 174
+reactions (neck, head, below 1 deg after, largest change in one tick, in one frame, length, frames at the two ends had 1 tick):
+    1 21.11 18.96 21 6.35 9.66 40 no
+    2 19.85 17.10 20 6.35 6.35 40 no
+    3 21.11 18.96 20 6.35 6.35 41 no
+    4 21.11 18.96 21 6.35 6.35 41 yes
+    5 19.85 17.10 21 6.35 6.35 40 no
+    6 21.11 18.96 21 6.35 9.66 42 no
+    7 19.85 17.10 20 6.00 12.00 40 no
+    8 21.11 18.96 20 6.00 12.00 41 yes
+    9 19.85 17.10 20 5.72 11.44 41 no
+   10 21.11 18.96 21 6.35 6.35 41 no
+   11 21.11 18.96 20 6.00 12.00 41 no
+   12 21.11 18.96 20 5.72 11.44 41 no
+   13 21.11 18.96 21 6.00 12.00 42 no
+   14 21.11 18.96 20 6.35 9.66 41 no
+   15 21.11 18.96 20 6.35 9.66 41 no
+
+== p4-min-long.jsonl
+Window minimized. 90 launches at Head, one each 2 s, 184 s. A probe call each 0.5 s.
+frames 10685, with different ticks 8452, ticks 10146 to 21187, frames by the ticks since the frame before {"0": 2233, "1": 5861, "2": 2590} (20.9% with 0), frames with a bone offset 2790
+time from the first frame to the last 183.99 s, frames in a second 58.07, ticks in a second 60.01, largest time between 2 frames 47 ms, times above 50 ms 0
+operator calls 90, refused 0, longest call 7 ms; values that are not finite 0
+probe: calls 365, engine ['ready'], resets 0, characterBodies [17], props [2], error ['None'], skipped ['[]'], calls that list a character in reacting 116 ['qa_cat'], largest time from such a call to the nearest frame with an offset 24 ms, reacting in the last call [], loadMs 385.2
+stageMs: mean of the means 0.255, largest max 1.4
+appStatus at the start of the record: preview_main connected True, backend webgl2, profile preview_v1, last frame tick 10143 sequence 9972, warnings []; output_main connected before the client False
+parts by the minute of the record (frames, frames in a second, ticks in a second, probe calls, mean of stageMs.mean, range of stageMs.mean, largest stageMs.max, calls with stageMs.max above 2 ms):
+  minute 1: 3484 58.15 60.02 118 0.26 0.15 to 0.38 1.3 0
+  minute 2: 3469 57.84 59.99 119 0.253 0.17 to 0.33 1.4 0
+  minute 3: 3492 58.24 59.99 119 0.254 0.18 to 0.36 1.3 0
+  minute 4: 240 59.01 60.0 9 0.233 0.2 to 0.32 1.4 0
+reactions by the largest neck offset in a frame {'19.85': 17, '21.11': 73}, by the ticks until below 1 deg {20: 53, 21: 31, 22: 6}, by the length {40: 16, 41: 58, 42: 16}, by the length for the 24 with frames of 1 tick at the two ends {41: 24}; head 17.10 to 18.96, arms 1.19 at most, spine and chest 1.88 at most, largest change in one tick 6.35, in one frame 12.00
+reactions: started 90, open at the end of the record 0, reactions with a probe call that lists qa_cat 90, ticks without an offset between 2 reactions 78 to 83, ticks after the last reaction 175
+reactions (neck, head, below 1 deg after, largest change in one tick, in one frame, length, frames at the two ends had 1 tick):
+    1 21.11 18.96 20 6.35 6.35 41 no
+    2 21.11 18.96 20 6.35 6.35 41 yes
+    3 19.85 17.10 21 5.72 11.44 40 no
+    4 21.11 18.96 21 6.35 9.66 40 no
+    5 21.11 18.96 21 6.00 12.00 42 no
+    6 21.11 18.96 20 6.35 6.35 41 yes
+    7 19.85 17.10 20 6.35 6.35 41 yes
+    8 21.11 18.96 21 6.35 9.66 41 yes
+    9 21.11 18.96 20 6.00 12.00 41 yes
+   10 21.11 18.96 20 6.35 6.35 41 no
+   11 21.11 18.96 21 6.35 6.35 41 no
+   12 21.11 18.96 21 6.35 6.35 40 no
+   13 19.85 17.10 20 6.35 6.35 41 no
+   14 21.11 18.96 20 6.35 6.35 41 no
+   15 21.11 18.96 20 6.35 6.35 41 yes
+   16 21.11 18.96 20 6.35 6.35 40 no
+   17 21.11 18.96 20 6.35 6.35 41 yes
+   18 21.11 18.96 20 5.72 11.44 41 no
+   19 21.11 18.96 21 6.35 9.66 41 yes
+   20 21.11 18.96 20 6.35 6.35 41 yes
+   21 21.11 18.96 20 5.72 11.44 41 no
+   22 21.11 18.96 21 6.00 12.00 41 no
+   23 19.85 17.10 20 6.00 12.00 41 no
+   24 21.11 18.96 20 5.72 11.44 40 no
+   25 19.85 17.10 20 6.00 12.00 40 no
+   26 21.11 18.96 20 5.72 11.44 40 no
+   27 21.11 18.96 22 6.35 6.35 42 no
+   28 19.85 17.10 21 6.00 12.00 40 no
+   29 21.11 18.96 20 6.35 6.35 40 no
+   30 21.11 18.96 20 5.72 11.44 41 no
+   31 19.85 17.10 21 6.00 12.00 42 no
+   32 19.85 17.10 21 6.35 6.35 41 no
+   33 21.11 18.96 20 6.35 6.35 41 yes
+   34 21.11 18.96 20 5.72 11.44 41 no
+   35 21.11 18.96 20 6.35 9.66 41 no
+   36 21.11 18.96 20 5.72 11.44 41 no
+   37 21.11 18.96 21 5.72 11.44 41 no
+   38 21.11 18.96 20 5.72 11.44 41 no
+   39 21.11 18.96 20 5.72 11.44 41 no
+   40 21.11 18.96 20 5.72 11.44 41 no
+   41 19.85 17.10 21 6.00 12.00 41 no
+   42 21.11 18.96 21 6.35 6.35 41 no
+   43 21.11 18.96 20 5.72 11.44 41 no
+   44 21.11 18.96 21 6.35 6.35 41 no
+   45 21.11 18.96 21 6.35 9.66 41 no
+   46 21.11 18.96 22 6.35 9.66 42 no
+   47 21.11 18.96 20 6.00 12.00 41 no
+   48 21.11 18.96 21 5.72 11.44 41 no
+   49 19.85 17.10 21 6.35 6.35 42 no
+   50 21.11 18.96 21 6.35 9.66 42 no
+   51 21.11 18.96 22 6.00 12.00 42 no
+   52 19.85 17.10 22 6.35 6.35 42 no
+   53 21.11 18.96 20 6.35 6.35 41 yes
+   54 19.85 17.10 21 6.35 6.35 42 no
+   55 21.11 18.96 20 5.72 11.44 41 no
+   56 21.11 18.96 20 6.35 9.66 41 yes
+   57 19.85 17.10 20 6.35 6.35 41 yes
+   58 21.11 18.96 21 6.00 12.00 42 no
+   59 21.11 18.96 22 6.35 6.35 42 no
+   60 21.11 18.96 20 6.35 9.66 41 yes
+   61 21.11 18.96 20 6.00 12.00 41 yes
+   62 21.11 18.96 20 6.00 12.00 41 no
+   63 21.11 18.96 21 6.35 9.66 42 no
+   64 21.11 18.96 20 6.35 6.35 40 no
+   65 21.11 18.96 20 6.35 9.66 41 no
+   66 21.11 18.96 20 6.35 9.66 41 no
+   67 21.11 18.96 20 6.00 12.00 40 no
+   68 21.11 18.96 21 5.72 11.44 41 no
+   69 21.11 18.96 20 6.35 6.35 40 no
+   70 21.11 18.96 20 6.35 6.35 40 no
+   71 21.11 18.96 21 6.35 6.35 41 yes
+   72 21.11 18.96 20 6.35 6.35 41 yes
+   73 21.11 18.96 21 6.00 12.00 40 no
+   74 21.11 18.96 20 6.35 6.35 41 yes
+   75 21.11 18.96 21 6.00 12.00 41 no
+   76 21.11 18.96 20 6.00 12.00 41 yes
+   77 21.11 18.96 20 6.35 9.66 41 yes
+   78 19.85 17.10 20 6.35 6.35 41 yes
+   79 21.11 18.96 20 5.72 11.44 41 no
+   80 21.11 18.96 21 6.35 9.66 42 no
+   81 19.85 17.10 20 6.35 6.35 41 yes
+   82 21.11 18.96 21 6.35 6.35 41 no
+   83 19.85 17.10 21 5.72 11.44 40 no
+   84 21.11 18.96 20 6.35 6.35 41 no
+   85 19.85 17.10 20 6.00 12.00 41 yes
+   86 21.11 18.96 22 6.35 6.35 42 no
+   87 21.11 18.96 20 5.72 11.44 40 no
+   88 21.11 18.96 20 6.35 6.35 41 yes
+   89 21.11 18.96 21 6.35 6.35 42 no
+   90 21.11 18.96 21 6.35 9.66 42 no
+
+== p4-restored1.jsonl
+Window restored, in the foreground. 1 launch at Head. A probe call each 40 ms.
+frames 464, with different ticks 340, ticks 23824 to 24305, frames by the ticks since the frame before {"0": 124, "1": 200, "2": 136, "3": 3} (26.8% with 0), frames with a bone offset 28
+time from the first frame to the last 7.99 s, frames in a second 58.08, ticks in a second 60.21, largest time between 2 frames 36 ms, times above 50 ms 0
+operator calls 1, refused 0, longest call 2 ms; values that are not finite 0
+probe: calls 170, engine ['ready'], resets 0, characterBodies [17], props [2], error ['None'], skipped ['[]'], calls that list a character in reacting 14 ['qa_cat'], largest time from such a call to the nearest frame with an offset 3 ms, reacting in the last call [], loadMs 385.2
+stageMs: mean of the means 0.204, largest max 0.9
+appStatus at the start of the record: preview_main connected True, backend webgl2, profile preview_v1, last frame tick 23822 sequence 23199, warnings []; output_main connected before the client False
+reactions: started 1, open at the end of the record 0, reactions with a probe call that lists qa_cat 1, ticks after the last reaction 295
+  reaction 1: neck 21.11, head 18.96, arms 1.14, spineChest 1.83, hitTick 23970, launchToHit None, below1After 20, perTick 6.35, perFrame 6.35, length 41, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 17.2 11.8 9.5 7.6 5 3.2 2.6 1.7 1.4 0.9 0.7 0.6 0.5 0.3 0.3 0.2 0.1 0.1 0.1 0.1 0 0 0 0
+
+== p4-min-7min.jsonl
+Window minimized for the second time. 210 launches at Head, one each 2 s, 424 s. A probe call each 0.5 s.
+frames 23879, with different ticks 18092, ticks 26425 to 51866, frames by the ticks since the frame before {"0": 5787, "1": 10818, "2": 7204, "3": 65, "4": 1, "5": 2, "6": 1} (24.2% with 0), frames with a bone offset 5963
+time from the first frame to the last 424.0 s, frames in a second 56.32, ticks in a second 60.0, largest time between 2 frames 174 ms, times above 50 ms 9
+operator calls 210, refused 0, longest call 101 ms; values that are not finite 0
+times above 50 ms between 2 frames (s of the record, ms, ticks of the later frame): [[378.0, 54, 3], [378.2, 174, 1], [381.6, 51, 1], [381.7, 109, 5], [382.2, 89, 0], [382.4, 172, 4], [383.8, 58, 3], [387.6, 62, 2], [403.9, 51, 2]]
+probe calls with stageMs.max above 2 ms (s of the record, stageMs.max, stageMs.mean): [[75.3, 7.9, 0.39], [75.8, 7.9, 0.36], [228.6, 2.5, 0.26], [229.1, 2.5, 0.35], [351.5, 3.6, 0.32], [352.0, 3.6, 0.28], [378.3, 9.7, 0.48], [378.8, 9.7, 0.61], [381.9, 6.9, 0.38], [382.4, 6.9, 0.38], [382.9, 15.6, 0.76], [383.4, 15.6, 0.77], [383.9, 4.7, 0.43], [404.2, 14.9, 0.49], [404.7, 14.9, 0.5]]
+probe: calls 839, engine ['ready'], resets 0, characterBodies [17], props [2], error ['None'], skipped ['[]'], calls that list a character in reacting 280 ['qa_cat'], largest time from such a call to the nearest frame with an offset 27 ms, reacting in the last call [], loadMs 385.2
+stageMs: mean of the means 0.247, largest max 15.6
+appStatus at the start of the record: preview_main connected True, backend webgl2, profile preview_v1, last frame tick 26420 sequence 25662, warnings []; output_main connected before the client False
+parts by the minute of the record (frames, frames in a second, ticks in a second, probe calls, mean of stageMs.mean, range of stageMs.mean, largest stageMs.max, calls with stageMs.max above 2 ms):
+  minute 1: 3416 57.01 60.01 118 0.24 0.12 to 0.31 1.6 0
+  minute 2: 3387 56.49 59.99 119 0.24 0.18 to 0.39 7.9 2
+  minute 3: 3356 55.97 60.0 118 0.238 0.17 to 0.31 1.4 0
+  minute 4: 3366 56.1 59.99 119 0.239 0.17 to 0.35 2.5 2
+  minute 5: 3354 55.93 59.98 119 0.244 0.18 to 0.31 1.3 0
+  minute 6: 3345 55.79 60.01 118 0.241 0.19 to 0.32 3.6 2
+  minute 7: 3415 56.94 59.99 119 0.29 0.19 to 0.77 15.6 9
+  minute 8: 240 59.01 60.0 9 0.23 0.19 to 0.32 0.9 0
+reactions by the largest neck offset in a frame {'17.22': 3, '19.85': 54, '21.11': 153}, by the ticks until below 1 deg {20: 124, 21: 71, 22: 15}, by the length {40: 49, 41: 115, 42: 46}, by the length for the 27 with frames of 1 tick at the two ends {41: 27}; head 15.91 to 18.96, arms 1.19 at most, spine and chest 1.88 at most, largest change in one tick 6.35, in one frame 17.09
+reactions: started 210, open at the end of the record 0, reactions with a probe call that lists qa_cat 210, ticks without an offset between 2 reactions 75 to 85, ticks after the last reaction 174
+reactions (neck, head, below 1 deg after, largest change in one tick, in one frame, length, frames at the two ends had 1 tick):
+    1 21.11 18.96 21 6.00 12.00 41 yes
+    2 21.11 18.96 20 6.00 12.00 41 yes
+    3 21.11 18.96 20 6.35 6.35 41 yes
+    4 21.11 18.96 20 6.00 12.00 41 yes
+    5 21.11 18.96 21 6.35 9.66 42 no
+    6 21.11 18.96 21 6.00 12.00 41 yes
+    7 19.85 17.10 20 6.35 6.35 41 no
+    8 21.11 18.96 21 6.35 9.66 42 no
+    9 21.11 18.96 22 5.72 11.44 41 no
+   10 19.85 17.10 21 5.72 11.44 41 no
+   11 19.85 17.10 20 5.72 11.44 41 no
+   12 21.11 18.96 21 6.00 12.00 41 no
+   13 19.85 17.10 20 5.72 11.44 40 no
+   14 21.11 18.96 21 6.35 9.66 40 no
+   15 21.11 18.96 20 6.00 12.00 41 no
+   16 19.85 17.10 20 5.72 11.44 41 no
+   17 21.11 18.96 20 6.35 6.35 41 no
+   18 21.11 18.96 20 6.35 6.35 41 yes
+   19 21.11 18.96 21 5.72 11.44 40 no
+   20 19.85 17.10 20 5.72 11.44 41 no
+   21 21.11 18.96 21 5.72 11.44 41 no
+   22 21.11 18.96 21 6.35 9.66 40 no
+   23 21.11 18.96 20 6.00 12.00 41 no
+   24 19.85 17.10 20 5.72 11.44 41 no
+   25 21.11 18.96 20 5.72 11.44 41 no
+   26 21.11 18.96 20 6.00 12.00 41 no
+   27 21.11 18.96 20 6.35 6.35 41 no
+   28 21.11 18.96 20 6.00 12.00 41 no
+   29 19.85 17.10 20 6.35 6.35 41 yes
+   30 21.11 18.96 20 6.00 12.00 40 no
+   31 19.85 17.10 20 5.72 11.44 41 no
+   32 21.11 18.96 20 6.00 12.00 40 no
+   33 21.11 18.96 20 5.72 11.44 41 no
+   34 21.11 18.96 21 5.72 11.44 41 no
+   35 21.11 18.96 20 6.00 12.00 41 no
+   36 19.85 17.10 20 6.35 6.35 41 no
+   37 21.11 18.96 21 6.35 9.66 42 no
+   38 21.11 18.96 20 6.00 12.00 41 yes
+   39 17.22 15.91 20 5.72 11.44 40 no
+   40 21.11 18.96 20 6.35 6.35 40 no
+   41 19.85 17.10 20 6.00 12.00 40 no
+   42 21.11 18.96 21 6.00 12.00 41 yes
+   43 21.11 18.96 22 6.35 9.66 42 no
+   44 19.85 17.10 21 5.72 11.44 41 no
+   45 21.11 18.96 21 6.35 6.35 42 no
+   46 19.85 17.10 20 5.72 11.44 41 no
+   47 21.11 18.96 21 6.35 9.66 42 no
+   48 21.11 18.96 21 6.35 9.66 42 no
+   49 21.11 18.96 20 6.35 9.66 41 yes
+   50 21.11 18.96 21 6.35 9.66 42 no
+   51 21.11 18.96 20 6.00 12.00 40 no
+   52 21.11 18.96 20 6.35 9.66 41 no
+   53 21.11 18.96 20 5.70 17.09 40 no
+   54 21.11 18.96 20 6.35 6.35 41 no
+   55 21.11 18.96 20 6.35 6.35 40 no
+   56 19.85 17.10 21 6.35 6.35 40 no
+   57 21.11 18.96 20 5.72 11.44 41 no
+   58 19.85 17.10 21 6.35 6.35 41 no
+   59 19.85 17.10 20 5.72 11.44 40 no
+   60 21.11 18.96 20 5.72 11.44 40 no
+   61 21.11 18.96 20 6.35 6.35 41 yes
+   62 19.85 17.10 20 5.72 11.44 41 no
+   63 21.11 18.96 20 6.00 12.00 41 no
+   64 21.11 18.96 20 6.00 12.00 41 yes
+   65 21.11 18.96 21 6.35 6.35 41 yes
+   66 19.85 17.10 20 6.35 6.35 41 no
+   67 21.11 18.96 22 6.35 9.66 42 no
+   68 21.11 18.96 20 6.00 12.00 41 no
+   69 21.11 18.96 20 5.72 11.44 40 no
+   70 21.11 18.96 20 6.00 12.00 41 no
+   71 21.11 18.96 21 6.00 12.00 42 no
+   72 21.11 18.96 20 6.35 6.35 41 yes
+   73 21.11 18.96 20 6.35 6.35 40 no
+   74 21.11 18.96 21 6.35 9.66 42 no
+   75 21.11 18.96 21 5.72 11.44 41 no
+   76 21.11 18.96 20 5.72 11.44 40 no
+   77 21.11 18.96 21 6.00 12.00 42 no
+   78 19.85 17.10 21 6.00 12.00 40 no
+   79 21.11 18.96 21 6.35 6.35 42 no
+   80 21.11 18.96 21 6.35 6.35 41 no
+   81 19.85 17.10 20 6.00 12.00 41 no
+   82 21.11 18.96 20 5.72 11.44 41 no
+   83 21.11 18.96 21 6.00 12.00 40 no
+   84 19.85 17.10 20 5.72 11.44 41 no
+   85 21.11 18.96 21 6.35 9.66 42 no
+   86 21.11 18.96 20 5.72 11.44 41 no
+   87 21.11 18.96 20 6.35 6.35 41 no
+   88 21.11 18.96 20 6.00 12.00 41 yes
+   89 21.11 18.96 21 6.35 9.66 42 no
+   90 21.11 18.96 20 6.00 12.00 41 no
+   91 19.85 17.10 20 5.72 11.44 40 no
+   92 21.11 18.96 22 6.35 6.35 42 no
+   93 21.11 18.96 21 6.35 9.66 42 no
+   94 19.85 17.10 22 6.35 6.35 42 no
+   95 21.11 18.96 20 6.00 12.00 41 yes
+   96 21.11 18.96 20 6.00 12.00 41 no
+   97 21.11 18.96 20 6.00 12.00 40 no
+   98 21.11 18.96 21 6.35 6.35 42 no
+   99 21.11 18.96 21 6.35 6.35 41 no
+  100 19.85 17.10 20 6.00 12.00 40 no
+  101 19.85 17.10 20 6.35 6.35 40 no
+  102 19.85 17.10 21 6.00 12.00 40 no
+  103 19.85 17.10 20 5.72 11.44 40 no
+  104 21.11 18.96 20 6.00 12.00 40 no
+  105 21.11 18.96 21 6.35 9.66 41 no
+  106 21.11 18.96 21 5.72 11.44 40 no
+  107 21.11 18.96 20 6.35 6.35 41 no
+  108 19.85 17.10 20 5.72 11.44 40 no
+  109 21.11 18.96 20 5.72 11.44 41 no
+  110 19.85 17.10 20 5.72 11.44 41 no
+  111 17.22 15.91 20 5.72 11.44 40 no
+  112 19.85 17.10 20 5.72 11.44 41 no
+  113 19.85 17.10 20 5.72 11.44 41 no
+  114 21.11 18.96 21 6.00 12.00 41 no
+  115 19.85 17.10 21 6.35 6.35 42 no
+  116 21.11 18.96 20 6.00 12.00 41 no
+  117 19.85 17.10 20 6.00 12.00 41 no
+  118 19.85 17.10 20 5.72 11.44 40 no
+  119 19.85 17.10 20 5.72 11.44 41 no
+  120 19.85 17.10 20 5.72 11.44 41 no
+  121 19.85 17.10 21 5.72 11.44 40 no
+  122 21.11 18.96 22 6.35 9.66 42 no
+  123 21.11 18.96 20 6.35 6.35 41 no
+  124 21.11 18.96 20 6.35 9.66 41 yes
+  125 21.11 18.96 21 6.35 9.66 42 no
+  126 21.11 18.96 21 5.72 11.44 41 no
+  127 19.85 17.10 21 6.35 6.35 40 no
+  128 21.11 18.96 22 6.00 12.00 42 no
+  129 21.11 18.96 22 6.35 9.66 42 no
+  130 21.11 18.96 21 5.72 11.44 40 no
+  131 21.11 18.96 21 6.35 9.66 42 no
+  132 21.11 18.96 21 6.35 6.35 42 no
+  133 21.11 18.96 20 6.35 6.35 41 no
+  134 21.11 18.96 20 6.35 6.35 41 no
+  135 21.11 18.96 22 6.35 6.35 42 no
+  136 19.85 17.10 20 5.72 11.44 40 no
+  137 21.11 18.96 20 5.72 11.44 41 no
+  138 21.11 18.96 20 5.72 11.44 41 no
+  139 21.11 18.96 21 6.35 9.66 42 no
+  140 21.11 18.96 20 6.00 12.00 41 no
+  141 21.11 18.96 20 6.35 9.66 40 no
+  142 17.22 15.91 20 5.72 11.44 40 no
+  143 19.85 17.10 22 6.35 6.35 42 no
+  144 21.11 18.96 20 5.72 11.44 41 no
+  145 21.11 18.96 21 6.35 9.66 41 no
+  146 21.11 18.96 20 5.72 11.44 41 no
+  147 21.11 18.96 20 6.35 6.35 41 no
+  148 21.11 18.96 21 6.00 12.00 42 no
+  149 19.85 17.10 20 6.00 12.00 41 yes
+  150 21.11 18.96 21 6.35 6.35 42 no
+  151 21.11 18.96 20 6.00 12.00 41 no
+  152 21.11 18.96 22 6.35 9.66 42 no
+  153 21.11 18.96 21 6.35 6.35 40 no
+  154 21.11 18.96 21 6.35 9.66 42 no
+  155 21.11 18.96 20 6.00 12.00 41 yes
+  156 19.85 17.10 20 6.35 6.35 41 no
+  157 21.11 18.96 21 6.35 6.35 41 no
+  158 21.11 18.96 20 6.00 12.00 40 no
+  159 21.11 18.96 21 5.72 11.44 41 no
+  160 21.11 18.96 20 6.35 6.35 41 no
+  161 19.85 17.10 21 5.72 11.44 40 no
+  162 21.11 18.96 20 6.35 6.35 41 no
+  163 21.11 18.96 21 6.35 9.66 41 no
+  164 21.11 18.96 20 5.72 11.44 41 no
+  165 21.11 18.96 20 6.00 12.00 41 yes
+  166 21.11 18.96 21 6.35 9.66 42 no
+  167 21.11 18.96 21 6.35 9.66 42 no
+  168 21.11 18.96 20 5.72 11.44 40 no
+  169 21.11 18.96 20 6.35 6.35 41 no
+  170 21.11 18.96 20 6.00 12.00 40 no
+  171 21.11 18.96 20 5.72 11.44 41 no
+  172 19.85 17.10 21 6.35 6.35 40 no
+  173 21.11 18.96 20 6.35 9.66 41 no
+  174 21.11 18.96 20 6.35 6.35 41 yes
+  175 21.11 18.96 20 5.72 11.44 41 no
+  176 21.11 18.96 22 6.35 9.66 42 no
+  177 21.11 18.96 21 6.00 12.00 42 no
+  178 19.85 17.10 20 5.72 11.44 41 no
+  179 19.85 17.10 20 5.72 11.44 41 no
+  180 21.11 18.96 21 6.35 9.66 42 no
+  181 21.11 18.96 20 6.00 12.00 40 no
+  182 21.11 18.96 20 6.35 6.35 41 yes
+  183 21.11 18.96 20 5.72 11.44 41 no
+  184 19.85 17.10 20 6.00 12.00 41 yes
+  185 21.11 18.96 21 6.35 6.35 42 no
+  186 21.11 18.96 20 6.35 6.35 41 no
+  187 21.11 18.96 20 6.35 6.35 41 yes
+  188 19.85 17.10 20 5.72 11.44 41 no
+  189 21.11 18.96 20 5.72 11.44 41 no
+  190 21.11 18.96 20 6.35 9.66 40 no
+  191 19.85 17.10 22 6.00 12.00 42 no
+  192 21.11 18.96 20 5.72 11.44 40 no
+  193 21.11 18.96 21 6.00 12.00 41 yes
+  194 19.85 17.10 21 6.35 6.35 41 no
+  195 21.11 18.96 20 6.00 12.00 41 yes
+  196 21.11 18.96 20 6.35 6.35 41 yes
+  197 21.11 18.96 20 5.72 11.44 40 no
+  198 19.85 17.10 21 6.35 6.35 40 no
+  199 21.11 18.96 22 6.00 12.00 42 no
+  200 21.11 18.96 21 6.35 9.66 42 no
+  201 21.11 18.96 20 6.00 12.00 41 no
+  202 21.11 18.96 20 5.72 11.44 41 no
+  203 21.11 18.96 20 5.72 11.44 41 no
+  204 21.11 18.96 21 6.35 9.66 42 no
+  205 21.11 18.96 22 6.35 9.66 42 no
+  206 19.85 17.10 21 6.35 6.35 42 no
+  207 21.11 18.96 21 5.72 11.44 40 no
+  208 21.11 18.96 21 6.35 9.66 42 no
+  209 19.85 17.10 20 5.72 11.44 41 no
+  210 19.85 17.10 21 6.35 6.35 41 no
+
+== p4-restored2.jsonl
+Window restored for the second time, in the foreground. 1 launch at Head. A probe call each 40 ms.
+frames 478, with different ticks 342, ticks 55620 to 56101, frames by the ticks since the frame before {"0": 136, "1": 201, "2": 140} (28.5% with 0), frames with a bone offset 32
+time from the first frame to the last 7.96 s, frames in a second 60.04, ticks in a second 60.42, largest time between 2 frames 37 ms, times above 50 ms 0
+operator calls 1, refused 0, longest call 1 ms; values that are not finite 0
+probe: calls 170, engine ['ready'], resets 0, characterBodies [17], props [2], error ['None'], skipped ['[]'], calls that list a character in reacting 14 ['qa_cat'], largest time from such a call to the nearest frame with an offset 8 ms, reacting in the last call [], loadMs 385.2
+stageMs: mean of the means 0.241, largest max 1.2
+appStatus at the start of the record: preview_main connected True, backend webgl2, profile preview_v1, last frame tick 55617 sequence 53165, warnings []; output_main connected before the client False
+reactions: started 1, open at the end of the record 0, reactions with a probe call that lists qa_cat 1, ticks after the last reaction 294
+  reaction 1: neck 21.11, head 18.96, arms 1.19, spineChest 1.88, hitTick 55767, launchToHit None, below1After 20, perTick 5.72, perFrame 11.44, length 41, exact False
+    largest offset of each frame (deg): 11.4 17.1 21.1 19.9 17.2 14.4 11.8 7.6 5 4 3.2 2.6 2.1 1.4 0.9 0.7 0.6 0.5 0.4 0.3 0.3 0.2 0.1 0.1 0.1 0.1 0 0 0 0 0 0

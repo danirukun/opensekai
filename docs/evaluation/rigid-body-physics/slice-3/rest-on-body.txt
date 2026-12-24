@@ -1,0 +1,12 @@
+# The ball (radius 0.1, bounce 0) rests on the head for 5 s. Then one patch changes the character.
+{"run":"collide off","ballBeforeTheChange":[0,1.8267,-0.0239],"movedInTheLast120FramesBefore":0.0,"framesAfter":113,"ballAtEnd":[0,0.0999,-0.0239],"fell":true}
+probe {"engine": "ready", "error": null, "loadMs": 147, "props": 1, "characterBodies": 0, "reacting": [], "steps": 1, "stageMs": {"mean": 0.18333333333333332, "max": 1}, "resets": 0, "skipped": []}
+{"run":"hidden","ballBeforeTheChange":[0,1.8267,-0.0239],"movedInTheLast120FramesBefore":0.0,"framesAfter":116,"ballAtEnd":[0,0.0999,-0.0239],"fell":true}
+probe {"engine": "ready", "error": null, "loadMs": 147, "props": 1, "characterBodies": 0, "reacting": [], "steps": 0, "stageMs": {"mean": 0.11666666666666668, "max": 1}, "resets": 0, "skipped": []}
+{"run":"the character moves 2 m in one patch","ballBeforeTheChange":[0,1.8267,-0.0239],"movedInTheLast120FramesBefore":0.0,"framesAfter":95,"ballAtEnd":[0,0.0999,-0.0239],"fell":true}
+probe {"engine": "ready", "error": null, "loadMs": 147, "props": 1, "characterBodies": 17, "reacting": [], "steps": 0, "stageMs": {"mean": 0.3, "max": 1}, "resets": 0, "skipped": []}
+# The ball rests on the floor at x = 1 for 4 s. The character comes from x = 1.3 in patches of 0.05 m, then 0.001 m.
+{"characterX":1.25,"frames":212,"ballFirst":[1,0.0999,0],"ballLast":[1,0.0999,0],"movedInThisRevision":0.0}
+{"characterX":1.2,"frames":274,"ballFirst":[1,0.0999,0],"ballLast":[1,0.0999,0],"movedInThisRevision":0.0}
+{"characterX":1.199,"frames":329,"ballFirst":[0.9932,0.0999,-0.0006],"ballLast":[0.8812,0.0999,-0.0144],"movedInThisRevision":0.1128}
+probe {"engine": "ready", "error": null, "loadMs": 147, "props": 1, "characterBodies": 17, "reacting": [], "steps": 0, "stageMs": {"mean": 0.4, "max": 1}, "resets": 0, "skipped": []}

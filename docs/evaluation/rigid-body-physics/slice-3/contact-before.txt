@@ -1,0 +1,16 @@
+{"case":"head-top","posture":"upright","bone":"head","ballRadius":0.1,"bodyTop":1.7686,"ballRest":1.8686,"ballBottom":1.7686,"difference":-0.0,"frames":195,"lastY":1.8684}
+{"case":"upper-arm-top","posture":"upright","bone":"leftUpperArm","ballRadius":0.1,"bodyTop":1.3855,"ballRest":1.4855,"ballBottom":1.3855,"difference":0.0,"frames":195,"lastY":1.4852}
+{"case":"lower-arm-top","posture":"upright","bone":"leftLowerArm","ballRadius":0.1,"bodyTop":1.3848,"ballRest":1.4848,"ballBottom":1.3848,"difference":0.0,"frames":193,"lastY":1.4845}
+{"case":"hand-top","posture":"upright","bone":"leftHand","ballRadius":0.1,"bodyTop":1.3994,"ballRest":1.4994,"ballBottom":1.3994,"difference":-0.0,"frames":506,"lastY":1.4992}
+{"case":"face","posture":"back","bone":"head","ballRadius":0.1,"bodyTop":0.5138,"ballRest":0.6138,"ballBottom":0.5138,"difference":0.0,"frames":195,"lastY":0.6135}
+{"case":"chest-front","posture":"back","bone":"chest","ballRadius":0.1,"bodyTop":0.4971,"ballRest":0.5971,"ballBottom":0.4971,"difference":-0.0,"frames":194,"lastY":0.5968}
+{"case":"spine-front","posture":"back","bone":"spine","ballRadius":0.1,"bodyTop":0.5232,"ballRest":0.6232,"ballBottom":0.5232,"difference":0.0,"frames":194,"lastY":0.6229}
+{"case":"hips-front","posture":"back","bone":"hips","ballRadius":0.1,"bodyTop":0.5126,"ballRest":0.6126,"ballBottom":0.5126,"difference":0.0,"frames":194,"lastY":0.6123}
+{"case":"upper-leg-front","posture":"back","bone":"leftUpperLeg","ballRadius":0.08,"bodyTop":0.4496,"ballRest":0.5296,"ballBottom":0.4496,"difference":0.0,"frames":193,"lastY":0.512}
+{"case":"lower-leg-front","posture":"back","bone":"leftLowerLeg","ballRadius":0.08,"bodyTop":0.4298,"ballRest":0.5099,"ballBottom":0.4299,"difference":0.0001,"frames":194,"lastY":0.5016}
+{"case":"foot-front","posture":"back","bone":"leftFoot","ballRadius":0.08,"bodyTop":0.5058,"ballRest":0.5856,"ballBottom":0.5056,"difference":-0.0002,"frames":644,"lastY":0.5018}
+{"case":"chest-side","posture":"side","bone":"chest","ballRadius":0.04,"bodyTop":0.5633,"ballRest":0.6033,"ballBottom":0.5633,"difference":-0.0,"frames":194,"lastY":0.6031}
+{"case":"hips-side","posture":"side","bone":"hips","ballRadius":0.04,"bodyTop":0.5489,"ballRest":0.5889,"ballBottom":0.5489,"difference":0.0,"frames":193,"lastY":0.5886}
+{"case":"upper-leg-side","posture":"side","bone":"leftUpperLeg","ballRadius":0.04,"bodyTop":0.5381,"ballRest":0.5781,"ballBottom":0.5381,"difference":-0.0,"frames":463,"lastY":0.5779}
+# probe
+{"engine": "ready", "error": null, "loadMs": 129, "props": 1, "characterBodies": 17, "reacting": [], "steps": 1, "stageMs": {"mean": 0.48333333333333334, "max": 2}, "resets": 0, "skipped": []}

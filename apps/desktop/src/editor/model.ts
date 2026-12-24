@@ -1,25 +1,25 @@
-import { ExpressionNameSchema,ExpressionSettingsSchema,TransformSchema,SceneEntitySchema,LensSchema,AvatarTrackingSchema,AvatarIdleSchema,AvatarAnimationSchema,TrackingConfigSchema,FitNeutralSchema,TrackingSmoothingSchema,TrackingMappingSchema,EntityNameSchema,ShowSceneSchema,IdSchema,CameraAntiAliasingSchema,CameraGradingSchema,AvatarLightingSchema,CameraEffectsSchema,CameraNavigationSchema,CameraSkySchema,LightSettingsSchema,HazeSettingsSchema,SnowSettingsSchema,FpsCounterSettingsSchema,VmcSenderSettingsSchema,ReflectionsIntensitySchema,PatchOpSchema,ScreenVideoSchema,WebScreenSchema,ScreenCaptureSchema,isLightBudgetMessage,MaterialGroupSchema } from '@opensekai/contracts';
-import type { ExpressionSettings, AppApi, ErrorCode, Id, PatchOp, Reply, SceneView, Vec3, Transform, SceneEntity, AvatarTracking, AvatarIdle, AvatarAnimation, TrackingConfig, TrackingSmoothing, TrackingMapping, ArkitName, CameraAntiAliasing, CameraGrading, AvatarLighting, CameraEffects, CameraNavigation, CameraSky, CameraScreenshotResult, LightSettings, HazeSettings, SnowSettings, FpsCounterSettings, VmcSenderSettings, ScreenVideo, ScreenVideoAction, WebScreen, ScreenCapture, MaterialValues } from '@opensekai/contracts';
+import { ExpressionNameSchema,ExpressionSettingsSchema,TransformSchema,SceneEntitySchema,LensSchema,AvatarTrackingSchema,AvatarIdleSchema,AvatarAnimationSchema,TrackingConfigSchema,FitNeutralSchema,TrackingSmoothingSchema,TrackingMappingSchema,EntityNameSchema,ShowSceneSchema,IdSchema,CameraAntiAliasingSchema,CameraGradingSchema,AvatarLightingSchema,CameraEffectsSchema,CameraNavigationSchema,CameraSkySchema,LightSettingsSchema,HazeSettingsSchema,SnowSettingsSchema,FpsCounterSettingsSchema,VmcSenderSettingsSchema,ReflectionsIntensitySchema,PatchOpSchema,ScreenVideoSchema,WebScreenSchema,ScreenCaptureSchema,isLightBudgetMessage,MaterialGroupSchema,MeshPhysicsSchema,AvatarPhysicsSchema,PHYSICAL_PROPS_MESSAGE } from '@opensekai/contracts';
+import type { ExpressionSettings, AppApi, ErrorCode, Id, PatchOp, Reply, SceneView, Vec3, Transform, SceneEntity, AvatarTracking, AvatarIdle, AvatarAnimation, TrackingConfig, TrackingSmoothing, TrackingMapping, ArkitName, CameraAntiAliasing, CameraGrading, AvatarLighting, CameraEffects, CameraNavigation, CameraSky, CameraScreenshotResult, LightSettings, HazeSettings, SnowSettings, FpsCounterSettings, VmcSenderSettings, ScreenVideo, ScreenVideoAction, WebScreen, ScreenCapture, MaterialValues, MeshPhysics, AvatarPhysics } from '@opensekai/contracts';
 import {makeEntityCopy} from './asset-management';
 type CameraLens=Extract<SceneEntity,{kind:'camera'}>['lens'];
 export interface EditorView {
  scene: SceneView | null;
  selectedId: Id | null;
  error: ErrorCode | null;
- // The light budget message of the last refused change, shown in the Inspector alert (light limits R10).
+ // The limit message of the last refused change, shown in the Inspector alert: a light budget (light limits R10) or the physical props (physics slice 4 R5).
  errorMessage: string | null;
  pending: boolean;
  livePending?: boolean;
 }
 const failure = (code: ErrorCode): Reply<never> => ({ ok: false, error: { code, message: code, ids: [] } });
-const budgetMessage = (reply: { ok: false; error: { message: string } }): string | null => isLightBudgetMessage(reply.error.message) ? reply.error.message : null;
+const budgetMessage = (reply: { ok: false; error: { message: string } }): string | null => isLightBudgetMessage(reply.error.message) || reply.error.message === PHYSICAL_PROPS_MESSAGE ? reply.error.message : null;
 export function createEditorModel(api: AppApi) {
  let view: EditorView = { scene: null, selectedId: null, error: null, errorMessage: null, pending: false, livePending: false };
  let inspecting = false, inspectionEpoch = 0;
  const listeners = new Set<(view: EditorView) => void>();
  const read = (): EditorView => structuredClone(view);
  function publish(next: Partial<EditorView>) {
-  // Each error change clears the message, unless the reply gives a light budget message.
+  // Each error change clears the message, unless the reply gives a limit message.
   view = { ...view, ...('error' in next ? { errorMessage: null } : {}), ...next };
   for (const listener of listeners) listener(read());
  }
@@ -133,6 +133,15 @@ export function createEditorModel(api: AppApi) {
   setMeshModel(entityId:Id,assetId:Id|null,expectedRevision?:number):Promise<Reply<{revision:number}>> {
    const parsed=IdSchema.nullable().safeParse(assetId);if(!ofKind(entityId,'mesh')||!parsed.success)return invalid();
    return patch({kind:'setMeshModel',entityId,assetId:parsed.data},expectedRevision);
+  },
+  // Physics slice 4 R5: `null` removes the group. These operations are not live operations.
+  setMeshPhysics(entityId:Id,physics:MeshPhysics|null,expectedRevision?:number):Promise<Reply<{revision:number}>> {
+   const parsed=MeshPhysicsSchema.nullable().safeParse(physics);if(!ofKind(entityId,'mesh')||!parsed.success)return invalid();
+   return patch({kind:'setMeshPhysics',entityId,physics:parsed.data},expectedRevision);
+  },
+  setAvatarPhysics(entityId:Id,physics:AvatarPhysics|null,expectedRevision?:number):Promise<Reply<{revision:number}>> {
+   const parsed=AvatarPhysicsSchema.nullable().safeParse(physics);if(!ofKind(entityId,'avatar')||!parsed.success)return invalid();
+   return patch({kind:'setAvatarPhysics',entityId,physics:parsed.data},expectedRevision);
   },
   setScreenImage(entityId:Id,assetId:Id|null,expectedRevision?:number):Promise<Reply<{revision:number}>> {
    const parsed=IdSchema.nullable().safeParse(assetId);if(!ofKind(entityId,'screen')||!parsed.success)return invalid();

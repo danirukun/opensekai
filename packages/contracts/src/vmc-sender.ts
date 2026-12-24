@@ -3,7 +3,9 @@ import type {Id,Quat,Vec3} from './types';
 import {HUMANOID_BONES} from './tracking';
 // The VMC sender slice (B21, MED-09). The session makes the poses; the host encodes and sends them over UDP.
 export interface VmcSenderSettings {enabled:boolean;address:string;port:number;avatarId:Id|null}
-export interface AvatarRig {metaVersion:'0'|'1';restPositions:Record<string,Vec3>;identityRest:boolean}
+// `restPositions` are the local translations of the humanoid bone nodes. `modelPositions` are their positions in the model at rest,
+// in the frame of the file, with each ancestor transform (physics slice 1 R2).
+export interface AvatarRig {metaVersion:'0'|'1';restPositions:Record<string,Vec3>;identityRest:boolean;modelPositions?:Record<string,Vec3>}
 export interface VmcSendPose {senderId:Id;root:{position:Vec3;rotation:Quat};bones:Record<string,{position:Vec3;rotation:Quat}>;blends:Record<string,number>}
 export interface VmcPosesEnvelope {kind:'vmcPoses';sessionId:Id;tick:number;poses:VmcSendPose[]}
 export interface VmcSenderStatus {entityId:Id;state:'stopped'|'waiting'|'sending'|'error';datagrams:number;errors:number;error:string|null}
@@ -37,7 +39,7 @@ export function vmcSendAddressOk(address:string):boolean {
 }
 export const VmcSenderSettingsSchema=z.strictObject({enabled:z.boolean(),address:z.string().max(64).refine(vmcSendAddressOk,'Invalid send address'),port:n.int().min(1).max(65535),avatarId:id.nullable()});
 const boneName=z.string().refine(name=>HUMANOID_BONES.includes(name));
-export const AvatarRigSchema=z.strictObject({metaVersion:z.enum(['0','1']),restPositions:z.record(boneName,vec).refine(v=>Object.keys(v).length<=55),identityRest:z.boolean()});
+export const AvatarRigSchema=z.strictObject({metaVersion:z.enum(['0','1']),restPositions:z.record(boneName,vec).refine(v=>Object.keys(v).length<=55),identityRest:z.boolean(),modelPositions:z.record(boneName,vec).refine(v=>Object.keys(v).length<=55).optional()});
 // A blend name goes into an OSC string: no NUL, at most 128 UTF-8 bytes.
 export const vmcBlendNameOk=(name:string)=>name.length>0&&!name.includes('\0')&&new TextEncoder().encode(name).length<=128;
 const transform=z.strictObject({position:vec,rotation:quat});

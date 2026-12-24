@@ -1,0 +1,22 @@
+# saved scene before the replace
+saved {"revision":14,"qa_crate":[-1,2,0],"qa_ball":[0.3,1.5,0.8],"qa_shelf":[1.1,0.6,0],"qa_onshelf":[1.1,1.5,0],"qa_pusher":[-0.9,0.25,0]}
+# probe before the replace
+{"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":5,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.15,"max":1},"resets":0,"skipped":[]}}
+# scene_replace with the saved scene at 1797997024852
+{"ok":true,"data":{"schemaVersion":1,"sceneId":"scene_smoke","revision":15,"entities":[{"id":"camera_main","name":"Camera","visible":true,"transform":{"position
+# probe 0.2 s after the replace
+{"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":5,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.5882352941176471,"max":6},"resets":0,"skipped":[]}}
+# last frame of the old revision
+{"tick":12948,"revision":14,"at":1797997025184,"places":{"qa_crate":{"p":[0.2163,0.1999,0.0378],"q":[-0.0017,0.0017,-0.7071,0.7071]},"qa_ball":{"p":[0.3,0.1499,0.8],"q":[0,0,0,1]},"qa_shelf":{"p":[1.1,0.6,0],"q":[0,0,0,1]},"qa_onshelf":{"p":[1.006,0.7997,-0.0377],"q":[0,-0.0043,0,1]},"qa_pusher":{"p":[-0.9,0.25,0],"q":[0,0,0,1]}}}
+# first frame of the new revision
+{"tick":12949,"revision":15,"at":1797997025203,"places":{"qa_crate":{"p":[-1,1.9983,0],"q":[0,0,0,1]},"qa_ball":{"p":[0.3,1.4983,0.8],"q":[0,0,0,1]},"qa_shelf":{"p":[1.1,0.6,0],"q":[0,0,0,1]},"qa_onshelf":{"p":[1.1,1.4983,0],"q":[0,0,0,1]},"qa_pusher":{"p":[-0.9,0.25,0],"q":[0,0,0,1]}}}
+# frames (9 s)
+{"frames":541,"firstTick":12848,"lastTick":13388,"ticksWithoutFrame":43}
+{"id":"qa_crate","frames":541,"first":[0.2163,0.1999,0.0378],"last":[-1.2335,0.1999,-0.0077],"lastRotation":[-0.0059,-0.0059,0.7071,0.7071],"minY":0.1999,"maxY":1.9983,"bounces":3,"peakHeights":[1.9983,0.781,0.2216],"movedInLastFrame":0}
+{"id":"qa_ball","frames":541,"first":[0.3,0.1499,0.8],"last":[0.3,0.1499,0.8],"lastRotation":[0,0,0,1],"minY":0.1481,"maxY":1.4983,"bounces":10,"peakHeights":[1.4983,0.9794,0.654,0.4478,0.3192,0.2472,0.2074,0.1825],"movedInLastFrame":0}
+{"id":"qa_onshelf","frames":541,"first":[1.006,0.7997,-0.0377],"last":[1.006,0.7997,-0.0377],"lastRotation":[0,-0.0043,0,1],"minY":0.7997,"maxY":1.4983,"bounces":3,"peakHeights":[1.4983,0.8595,0.8033],"movedInLastFrame":0}
+{"id":"qa_pusher","frames":541,"first":[-0.9,0.25,0],"last":[-0.9,0.25,0],"lastRotation":[0,0,0,1],"minY":0.25,"maxY":0.25,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
+{"id":"qa_shelf","frames":541,"first":[1.1,0.6,0],"last":[1.1,0.6,0],"lastRotation":[0,0,0,1],"minY":0.6,"maxY":0.6,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
+# probe at rest
+{"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":5,"characterBodies":0,"reacting":[],"steps":0,"stageMs":{"mean":0.1,"max":1},"resets":0,"skipped":[]}}
+saved {"revision":15,"qa_crate":[-1,2,0],"qa_ball":[0.3,1.5,0.8],"qa_shelf":[1.1,0.6,0],"qa_onshelf":[1.1,1.5,0],"qa_pusher":[-0.9,0.25,0]}

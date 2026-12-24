@@ -217,6 +217,36 @@ async fn mesh_list_reaches_the_session_publisher_and_checks_the_reply() {
     }
     service.shutdown().await.unwrap();
 }
+// Physics slice 2 R26: the router relays physicsProbe to the publisher, as it relays trackingProbe.
+#[tokio::test]
+async fn physics_probe_reaches_the_session_publisher_and_checks_the_reply() {
+    let (_dir, service) = service(false).await;
+    let mut publisher = auth(&service.publisher_descriptor()).await;
+    let mut operator = auth(&service.operator_descriptor()).await;
+    let probe = |engine: &str| json!({"engine":engine,"error":null,"loadMs":null,"props":0,"characterBodies":0,"reacting":[],"steps":0,"stageMs":null,"resets":0,"skipped":[]});
+    for (id, data, ok) in [
+        ("good", probe("off"), true),
+        ("bad", probe("running"), false),
+    ] {
+        let params = json!({});
+        send(&mut operator, call(id, "physicsProbe", params.clone())).await;
+        let relayed = recv(&mut publisher).await;
+        assert_eq!(relayed["method"], "physicsProbe");
+        assert_eq!(relayed["params"], params);
+        send(&mut publisher, json!({"kind":"reply","requestId":relayed["requestId"],"result":{"ok":true,"data":data}})).await;
+        let response = recv(&mut operator).await;
+        assert_eq!(response["requestId"], id);
+        assert_eq!(response["result"]["ok"], ok, "{response}");
+    }
+    // The parameters are a strict empty object: the host closes a client that sends another shape.
+    send(
+        &mut operator,
+        call("extra", "physicsProbe", json!({"sourceId":"phone"})),
+    )
+    .await;
+    closed(&mut operator).await;
+    service.shutdown().await.unwrap();
+}
 #[tokio::test]
 async fn material_list_reaches_the_session_publisher_and_checks_the_reply() {
     let (_dir, service) = service(false).await;

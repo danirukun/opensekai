@@ -1,0 +1,7 @@
+{"sceneId":"scene_smoke","expectedRevision":0,"operations":[
+{"kind":"createEntity","entity":{"id":"qa_floor","name":"QA floor","visible":true,"transform":{"position":[0,-0.01,0],"rotation":[0,0,0,1],"scale":[5,0.02,3]},"kind":"mesh","source":{"kind":"box"}}},
+{"kind":"createEntity","entity":{"id":"qa_crate","name":"QA crate","visible":true,"transform":{"position":[-1,2,0],"rotation":[0,0,0,1],"scale":[0.4,0.4,0.4]},"kind":"mesh","source":{"kind":"box"},"physics":{"body":"dynamic","shape":"box","mass":1,"bounce":0.3,"friction":0.5}}},
+{"kind":"createEntity","entity":{"id":"qa_ball","name":"QA ball","visible":true,"transform":{"position":[0,2,0],"rotation":[0,0,0,1],"scale":[0.3,0.3,0.3]},"kind":"mesh","source":{"kind":"asset","assetId":"scene_30ff50e18cab07f46ab9bd4ce22ba7445eb024264de1a3e66e810ea4a4f05dbd"},"physics":{"body":"dynamic","shape":"sphere","mass":0.5,"bounce":0.8,"friction":0.5}}},
+{"kind":"createEntity","entity":{"id":"qa_shelf","name":"QA shelf","visible":true,"transform":{"position":[1.1,0.6,0],"rotation":[0,0,0,1],"scale":[1,0.1,0.8]},"kind":"mesh","source":{"kind":"box"},"physics":{"body":"fixed","shape":"box","mass":1,"bounce":0.3,"friction":0.5}}},
+{"kind":"createEntity","entity":{"id":"qa_onshelf","name":"QA on shelf","visible":true,"transform":{"position":[1.1,1.5,0],"rotation":[0,0,0,1],"scale":[0.3,0.3,0.3]},"kind":"mesh","source":{"kind":"box"},"physics":{"body":"dynamic","shape":"box","mass":1,"bounce":0.3,"friction":0.5}}}
+]}

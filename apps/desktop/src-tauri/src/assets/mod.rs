@@ -1,4 +1,5 @@
 pub mod animation;
+mod bounds;
 pub mod hdr;
 mod image;
 mod materials;

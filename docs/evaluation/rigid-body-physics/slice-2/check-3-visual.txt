@@ -1,0 +1,18 @@
+# output page (headless Chrome, not OBS) connected
+{"outputId":"output_main","connected":true,"lastFrame":{"outputId":"output_main","sessionId":"cb85fc32-99b1-4e25-bd01-2a11caf25b89","sequence":55120,"tick":55512,"revision":16,"cameraId":"camera_main","backend":"webgpu","cpuMs":0.5,"gpuMs":0.720896,"warnings":[],"qualityProfile":"production_v1"},"videoDecoder":"supported","gpuTimer":"supported"}
+# preview
+{"outputId":"preview_main","connected":true,"lastFrame":{"outputId":"preview_main","sessionId":"cb85fc32-99b1-4e25-bd01-2a11caf25b89","sequence":55124,"tick":55516,"revision":16,"cameraId":"camera_main","backend":"webgpu","cpuMs":2,"gpuMs":0.169,"warnings":[],"qualityProfile":"preview_v1"},"videoDecoder":"supported","gpuTimer":"supported"}
+# camera to [0,1,6]
+{"ok":true,"data":{"revision":17}}
+# scene_replace: the 5 physical props again, at 1797997756339
+{"ok":true,"data":{"schemaVersion":1,"sceneId":"scene_smoke","revision":19,"entities":[{"id":"camera_main","name":"Camer
+# probe at rest
+{"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":5,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.08333333333333333,"max":1},"resets":0,"skipped":[]}}
+# camera_screenshot (preview renderer)
+{"ok":true,"data":{"fileName":"20261223-034931-169-camera_main.png","width":1920,"height":1080,"bytes":47709,"sha256":"050a76fc8810c0004492c8567d7dceb57cad3ad58f10e5c69f6df986954f94ef","cameraId":"camera_main","revision":19}}
+# output page state at rest
+{"outputId":"output_main","connected":true,"lastFrame":{"outputId":"output_main","sessionId":"cb85fc32-99b1-4e25-bd01-2a11caf25b89","sequence":57487,"tick":57880,"revision":19,"cameraId":"camera_main","backend":"webgpu","cpuMs":0.2999999523162842,"gpuMs":0.851968,"warnings":[],"qualityProfile":"production_v1"},"videoDecoder":"supported","gpuTimer":"supported"}
+# preview state at rest
+{"outputId":"preview_main","connected":true,"lastFrame":{"outputId":"preview_main","sessionId":"cb85fc32-99b1-4e25-bd01-2a11caf25b89","sequence":57508,"tick":57900,"revision":19,"cameraId":"camera_main","backend":"webgpu","cpuMs":1,"gpuMs":0.196875,"warnings":[],"qualityProfile":"preview_v1"},"videoDecoder":"supported","gpuTimer":"supported"}
+# output state after the page closed
+{"outputId":"output_main","connected":false,"lastFrame":null}

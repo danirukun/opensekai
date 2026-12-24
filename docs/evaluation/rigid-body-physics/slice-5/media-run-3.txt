@@ -1,0 +1,378 @@
+# The videos and the pictures of the tracked cases of slice 5 (2026-12-23)
+
+Note, added with media-run-4.txt: this record is of the first code, before the anchor rule of V4. The files of case 2 (shoulders up) now have `-first-code` before the extension,
+for example head-hit-tracked-shoulders-up-first-code.mp4. Each other file name of this record now holds the recording of media-run-4.txt. The first-code files of those names are in the Git history.
+
+Renderer: the output renderer page in headless Chrome 159.0.8154.113, backend webgpu, quality profile production_v1. It is not OBS.
+Page size 1920 x 1080. The screencast of the browser gives each picture that the page shows, as JPEG (quality 90) of 1280 x 720.
+A screencast picture has no alpha, so the page has a gray background (128, 128, 128) for the time of the recording.
+App: the release bundle of "Release bundle on macOS" in ../../rigid-body-physics.md, with the separate identity. One app start, loadMs 322. The lid was closed.
+Scene: Catboy at the origin, Reaction 1, the idle animation off. The body source of Catboy is a VMC source on UDP port 39561 of 127.0.0.1, with rotations only (../tracking-feed.mjs).
+The ball (radius 0.1 m, 1 kg) starts on the floor at [0, 0.1, 2.5]. Each recording has one launch at Head at 8 m/s.
+Before and after each recording the probe gave ready, 1 prop, 17 character bodies, and 0 resets, and the graph had no error.
+The source status was receiving with 0 invalid packets before and after each recording. After the recording "lost" it was stale.
+The app was stopped at the end. The record files of the library of the owner then had the same sha256 as before the start.
+A picture number below starts at 0. A time is from the first picture of the recording.
+"Tick n" is n ticks after the hit tick. The hit tick is the tick before the first frame with an offset, as in "Method" of the evidence. A negative n is before the hit.
+
+## Method: the frames and the pictures come from one page
+The app accepts one renderer client for an output. Thus ../frame-tap.mjs and the output page cannot connect to the same output at the same time.
+For these recordings, a variant of ../output-page.mjs recorded each frame message that the page received on its WebSocket, with the time of arrival.
+The frame values below are from these messages. They are the frames of the same launch that the video shows.
+A picture shows the last frame that the page received before the picture arrived. A strip of pictures with labels confirmed this: the picture of tick 0 shows the ball at the face.
+The launch call went out at a set time through an MCP session that started before the recording. The hit came 400 ms to 424 ms after the call, 24 or 25 ticks after the launch.
+The variant of the page, the launch script, and the scripts that made the videos and the sheets are not in the repository.
+
+## The avatar had no animation object. This is different from the tracked runs of the evidence
+Finding: an avatar entity with an `animation` object shows the arms of this VMC feed up, not down. See tracked-arm-space.jpg.
+The VMC source gives each tracked bone the space `raw`. When the avatar entity has an `animation` object (the command setAvatarAnimation makes it, also with no pose in it),
+the hand-pin step of packages/session/src/avatar-animation-compose.ts writes the 2 shoulders, the 2 upper arms, and the 2 lower arms again, with the same rotation and the space `normalized`.
+For a VRM 0 model such as Catboy, the renderer changes the sign of the x part and of the z part of a `normalized` rotation. The feed sends the upper arms 70 degrees down, and the picture shows them about 70 degrees up.
+This file is the same on the main branch. The physics slices do not change it.
+tracked-arm-space.jpg: A is the mode `shoulders` with the `animation` object (6 arm bones `normalized`, 5 bones `raw`). B is a feed with the upper arms 70 degrees down with no `animation` object (11 bones `raw`). The camera is the same.
+The taps of the tracked runs of the evidence (the runs of the table "A character with a VMC tracking source", made earlier on this day) have 6 bones `normalized` and 5 bones `raw` in each pose that was examined.
+Thus those runs had the arms up, and their text "the arms 70 degrees down" and "the 11 tracked bones in the space `raw`" is not correct. Their frame values are correct for the configuration with the arms up.
+The command setAvatarAnimation refuses `null`, so the entity of Catboy was deleted and made again for this run. It then had no `animation` object.
+In each recording and each scan below, each pose had 11 tracked bones, all in the space `raw`, and the pictures show the arms down.
+
+## Two cameras
+Camera 1, as the videos head-hit-idle.mp4 and head-hit-motion.mp4: camera_main at [1.3, 1.5, 1.1], it looks at [0, 1.4, 0.05]. Used for the case "sway".
+Camera 1 cuts the hands off when the arms are down. Thus the 3 cases in which the arms are the subject have camera 2: camera_main at [1.8, 1.45, 1.55], it looks at [0, 1.25, 0.05]. The head and the hands are in the picture.
+The size, the background, and the encoding are the same for the 2 cameras.
+
+## Case 1: sway (a tracked character in slow motion). Camera 1
+Feed mode `sway`. The hit came 30.354 s after the feed start. This time puts the ball on the far side of the head after the hit (see "Recordings that are not used").
+270 pictures in 4.483 s (60.0 in a second). No gap of more than 25 ms. Each picture shows 1 new tick. 1-minute load average 6.72 before and 7.61 after.
+The launch call went out at picture 76. The ball is at the face in picture 100 (tick 0, 1.667 s).
+Frame values: 1 reaction. Neck 20.74 degrees (tick 4), head 18.98 (tick 4), chest 1.68, lower arms 0.81, spine 0.79, upper arms 0.55, hands 0.45.
+Largest change of an offset in one tick: 6.27 degrees (the neck, tick 2). In the fade (from tick 30): 0.04 degrees.
+Each offset was below 1 degree from tick 20. Length 41 ticks (0.68 s), end rule. Each frame of the reaction had 1 tick. A frame has the tick after the last offset. No value was not finite.
+The tracked bones turned at these rates from 1.0 s to 0.5 s before the hit (mean; largest, in degrees in a second): spine 14.9; 27.0. Head 31.3; 39.5. Left upper arm 20.5; 37.1.
+Place of the ball: [-0.02, 1.54, 0.23] at tick 0, [-0.31, 1.29, 0.42] at tick 10, [-0.59, 0.77, 0.62] at tick 20.
+The frame record of this recording has 1747 frames (29 s), because the feed ran for 30 s before the hit. One frame had 2 ticks, and the next frame had the same tick. They came 20.9 s before the first picture of the recording.
+head-hit-tracked-sway.mp4             each picture for its recorded time, H.264, 60 frames in a second, 4.5 s
+head-hit-tracked-sway-half-speed.mp4  each picture for 2 times its recorded time, 9.0 s
+head-hit-tracked-sway-1-before.jpg    picture 94, tick -6, 1.567 s
+head-hit-tracked-sway-2-contact.jpg   picture 100, tick 0, 1.667 s
+head-hit-tracked-sway-3-largest.jpg   picture 104, tick 4, 1.733 s
+head-hit-tracked-sway-4-fade.jpg      picture 136, tick 36, 2.267 s
+head-hit-tracked-sway-5-after.jpg     picture 148, tick 48, 2.467 s
+zoom-tracked-sway.jpg                 pictures 98 to 109 (ticks -2 to 9), the part 650 x 528 at [300, 0], 6 in a row
+sheet-tracked-sway.jpg                pictures 96 to 140, each fourth picture (ticks -4 to 40), the part 960 x 720 at [160, 0], 6 in a row
+
+## Case 2: shoulders, and the shoulders turn up after the hit (the largest arm offsets). Camera 2
+Feed mode `shoulders`: the arms down, and the 2 shoulders turn by 20 degrees at 1 Hz. The hit came 7.833 s after the feed start (0.833 of the period).
+A positive angle of the left shoulder is down (the arms near the body). A negative angle is up (the arms away from the body).
+270 pictures in 4.483 s (60.0 in a second). No gap of more than 25 ms. 1-minute load average 6.14 before and 6.04 after.
+Each picture from picture 0 to picture 232 shows 1 new tick. Picture 233 shows 2 new ticks and picture 234 shows no new tick (2 s after the hit).
+The launch call went out at picture 86. The ball is at the face in picture 111 (tick 0, 1.850 s).
+Left shoulder in the frames: 13.54 degrees at tick -10, 19.24 at tick 0, 17.99 at tick 2, 5.15 at tick 10, -13.20 at tick 20, -18.84 at tick 30, -6.43 at tick 40.
+The shoulder turned at 79.0 degrees in a second as a mean of the reaction, and at 134.7 at most.
+Frame values: 1 reaction. Hands 45.0 degrees, which is their limit, from tick 22 to tick 30. Lower arms 45.0 degrees, which is their limit, from tick 24 to tick 30.
+Upper arms 31.33 degrees (tick 30). Neck 22.23 (tick 4), head 19.65 (tick 4), chest 4.12 (tick 17), spine 1.64 (tick 12).
+Largest change of an offset in one tick: 6.60 degrees (the neck, tick 2). In the fade (from tick 30): 3.87 degrees (the right lower arm, tick 41). A bone at 45 degrees changes by 3.75 degrees in each tick of the fade.
+An offset was above 1 degree until tick 41. Length 42 ticks (0.70 s), time limit. Each frame of the reaction had 1 tick. A frame has the tick after the last offset. No value was not finite.
+Place of the ball: [0, 1.55, 0.18] at tick 0, [0, 1.30, 0.46] at tick 10, [0, 0.78, 0.74] at tick 20. The ball stays on the centre line and goes back to the front.
+head-hit-tracked-shoulders-up.mp4                  4.5 s
+head-hit-tracked-shoulders-up-half-speed.mp4       9.0 s
+head-hit-tracked-shoulders-up-1-before.jpg         picture 105, tick -6, 1.750 s
+head-hit-tracked-shoulders-up-2-contact.jpg        picture 111, tick 0, 1.850 s
+head-hit-tracked-shoulders-up-3-head-back.jpg      picture 115, tick 4, 1.917 s
+head-hit-tracked-shoulders-up-4-arms-at-limit.jpg  picture 141, tick 30, 2.350 s
+head-hit-tracked-shoulders-up-5-fade.jpg           picture 147, tick 36, 2.450 s
+head-hit-tracked-shoulders-up-6-after.jpg          picture 159, tick 48, 2.650 s
+zoom-tracked-shoulders-up.jpg       pictures 109 to 120 (ticks -2 to 9), the part 720 x 720 at [300, 0], 6 in a row
+zoom-tracked-shoulders-up-fade.jpg  pictures 141 to 152 (ticks 30 to 41, the fade), the same part, 6 in a row
+sheet-tracked-shoulders-up.jpg      rows 1 and 2: pictures 107 to 151, each fourth picture (ticks -4 to 40). Rows 3 and 4: pictures 47 to 91, each fourth picture (ticks -64 to -20).
+                                    Rows 3 and 4 are the same points of the shoulder motion one period (60 ticks) earlier, with no hit. The same part, 6 in a row.
+
+## Case 3: shoulders, and the shoulders turn down after the hit (small arm offsets). Camera 2
+Feed mode `shoulders`. The hit came 8.333 s after the feed start (0.333 of the period).
+269 pictures in 4.467 s (60.0 in a second). No gap of more than 25 ms. Each picture shows 1 new tick. 1-minute load average 5.96 before and 5.98 after.
+The launch call went out at picture 120. The ball is at the face in picture 145 (tick 0, 2.417 s).
+Left shoulder in the frames: -12.67 degrees at tick -10, -19.00 at tick 0, -17.52 at tick 2, -6.54 at tick 10, 13.51 at tick 20, 19.26 at tick 30, 5.86 at tick 40.
+The shoulder turned at 79.3 degrees in a second as a mean of the reaction, and at 134.3 at most.
+Frame values: 1 reaction. Neck 20.07 degrees (tick 4), head 18.35 (tick 4), chest 11.84 (tick 29), spine 5.75 (tick 30), upper arms 5.35 (tick 22), lower arms 4.69 (tick 14), hands 1.90 (tick 20).
+The neck went down to 0.67 degrees at tick 11 and up again to 11.67 degrees at tick 29, with the chest. The fade started from these values.
+Largest change of an offset in one tick: 6.02 degrees (the neck, tick 2). In the fade (from tick 30): 1.14 degrees (the chest, tick 34).
+An offset was above 1 degree until tick 40. Length 42 ticks (0.70 s), time limit. Each frame of the reaction had 1 tick. A frame has the tick after the last offset. No value was not finite.
+Place of the ball: as in case 2.
+head-hit-tracked-shoulders-down.mp4             4.5 s
+head-hit-tracked-shoulders-down-half-speed.mp4  9.0 s
+head-hit-tracked-shoulders-down-1-before.jpg    picture 139, tick -6, 2.317 s
+head-hit-tracked-shoulders-down-2-contact.jpg   picture 145, tick 0, 2.417 s
+head-hit-tracked-shoulders-down-3-largest.jpg   picture 149, tick 4, 2.483 s
+head-hit-tracked-shoulders-down-4-fade.jpg      picture 181, tick 36, 3.017 s
+head-hit-tracked-shoulders-down-5-after.jpg     picture 193, tick 48, 3.217 s
+zoom-tracked-shoulders-down.jpg   pictures 143 to 154 (ticks -2 to 9), the part 720 x 720 at [300, 0], 6 in a row
+sheet-tracked-shoulders-down.jpg  rows 1 and 2: pictures 141 to 185, each fourth picture (ticks -4 to 40). Rows 3 and 4: pictures 81 to 125 (ticks -64 to -20), one period earlier, with no hit.
+
+## Case 4: tracking lost (the feed stops when the launch call returns). Camera 2
+Feed mode `sway`. The feed stopped 7.272 s after its start, after 410 packets, when the launch call returned. The hit came 393 ms after the stop.
+265 pictures in 4.467 s (59.1 in a second). 1-minute load average 6.30 before and 7.02 after.
+Gaps of more than 25 ms: before pictures 14, 162, 236, and 248 (33 ms each). No such gap from picture 15 to picture 161, which is from 1.4 s before the hit to 1.0 s after it.
+Each picture from picture 16 to picture 161 shows 1 new tick.
+The launch call went out at picture 74 and returned at picture 75. The feed stopped at picture 75. The ball is at the face in picture 98 (tick 0, 1.650 s).
+Frame values: 1 reaction. Neck 20.69 degrees (tick 4), head 18.44 (tick 4), upper arms 2.03 (tick 8; 1.82 again at tick 24), chest 1.46, spine 0.71, lower arms 0.65, hands 0.36.
+Largest change of an offset in one tick: 6.16 degrees (the neck, tick 2). In the fade (from tick 30): 0.16 degrees.
+An offset was above 1 degree until tick 27. Length 42 ticks (0.70 s), time limit. Each frame of the reaction had 1 tick. A frame has the tick after the last offset. No value was not finite.
+The weight of the tracked bones was 1 until tick 6. It was below 1 from tick 7 (0.954) to tick 21 (0.018). From tick 22 the pose had no tracked bone.
+The tracked bones turned at these rates from 1.0 s to 0.5 s before the hit, which is before the stop (mean; largest, in degrees in a second): spine 17.2; 21.4. Head 25.5; 39.7. Left upper arm 27.7; 46.7.
+Place of the ball: [0.05, 1.54, 0.24] at tick 0, [0.05, 1.30, 0.52] at tick 10, [0.04, 0.79, 0.80] at tick 20.
+head-hit-tracked-lost.mp4                  4.5 s
+head-hit-tracked-lost-half-speed.mp4       9.0 s
+head-hit-tracked-lost-1-before.jpg         picture 92, tick -6, 1.550 s
+head-hit-tracked-lost-2-contact.jpg        picture 98, tick 0, 1.650 s
+head-hit-tracked-lost-3-largest.jpg        picture 102, tick 4, 1.717 s
+head-hit-tracked-lost-4-weight-change.jpg  picture 112, tick 14, 1.883 s
+head-hit-tracked-lost-5-fade.jpg           picture 134, tick 36, 2.250 s
+head-hit-tracked-lost-6-after.jpg          picture 146, tick 48, 2.450 s
+zoom-tracked-lost.jpg   pictures 96 to 107 (ticks -2 to 9), the part 720 x 720 at [300, 0], 6 in a row
+sheet-tracked-lost.jpg  pictures 96 to 142, each second picture (ticks -2 to 44), the part 800 x 720 at [280, 0], 6 in a row
+
+## The videos and the sheets
+Each video: ffmpeg, concat with the time of each picture, fps=60, yuv420p, libx264, crf 27, preset slow. This is the encoding of head-hit-idle.mp4.
+Each tile of a sheet has a label t<n>. The number n is the tick of the picture, as ticks after the hit.
+Sizes in bytes: sway 264183 and 462015 (half speed), shoulders-up 187745 and 308862, shoulders-down 181059 and 306921, lost 140832 and 234223. A still has 26521 to 40430 bytes. A sheet has 72457 to 137214 bytes.
+
+## Two scans with no recording of pictures (the same app start, the same configuration, 11 bones `raw`, the arms down)
+Scan 1: mode `shoulders`, 10 launches, one each 3.1 s. 10 reactions, each with 42 ticks (time limit) and frames of 1 tick. 2068 frames for 2068 ticks.
+The hit was 25 ticks after the launch in each launch. The largest change of an offset in one tick was 5.36 to 7.04 degrees.
+Launch | hit, as a part of the period of 1 s | shoulder at the hit | 10 ticks later | 20 ticks later | 30 ticks later | upper arms | lower arms | hands | chest | spine | neck | head | above 1 degree until tick
+ 1 | 0.401 | -16.54 |   1.94 |  17.34 |  15.78 |  5.29 |  4.76 |  1.75 | 10.94 | 5.27 | 18.98 | 17.69 | 39
+ 2 | 0.492 |  -6.35 |  12.45 |  19.09 |   7.45 |  5.15 |  4.71 |  1.47 |  7.48 | 3.47 | 18.61 | 17.55 | 38
+ 3 | 0.593 |   4.53 |  19.01 |  13.97 |  -4.24 |  5.63 |  9.50 | 10.39 |  3.99 | 1.73 | 17.84 | 17.07 | 41
+ 4 | 0.692 |  15.41 |  18.53 |   2.38 | -14.81 | 20.36 | 35.26 | 40.09 |  3.76 | 1.51 | 19.52 | 18.07 | 41
+ 5 | 0.791 |  19.43 |  10.15 |  -8.68 | -19.40 | 30.80 | 45.00 | 45.00 |  4.05 | 1.60 | 21.39 | 19.16 | 41
+ 6 | 0.892 |  16.08 |  -0.59 | -17.67 | -16.51 | 28.84 | 45.00 | 45.00 |  4.25 | 1.70 | 23.19 | 20.20 | 41
+ 7 | 0.990 |   5.94 | -12.57 | -19.39 |  -6.81 | 19.59 | 34.94 | 42.16 |  4.17 | 1.83 | 23.27 | 20.28 | 37
+ 8 | 0.091 |  -5.19 | -18.66 | -13.49 |   4.56 |  8.88 | 14.85 | 17.63 |  3.73 | 1.70 | 23.28 | 20.20 | 40
+ 9 | 0.192 | -15.07 | -17.89 |  -2.80 |  15.03 |  5.34 |  4.70 |  2.15 |  8.54 | 4.02 | 22.07 | 19.48 | 40
+10 | 0.276 | -19.40 | -12.50 |   7.82 |  19.31 |  5.51 |  4.62 |  1.95 | 11.74 | 5.69 | 20.82 | 18.76 | 40
+The hands and the lower arms were at 45.0 degrees in launches 5 and 6: the shoulder was 16 to 19 degrees down at the hit and turned up. This is the timing of case 2.
+In launches 1, 2, 9, and 10 the shoulder was up at the hit and was down 30 ticks later. The arm bones then had 5.51 degrees at most, and the chest had 7.48 to 11.74 degrees. This is the timing of case 3.
+Scan 2: mode `sway`, 12 launches, one each 2.5 s. 12 reactions, each with 41 ticks (end rule) and frames of 1 tick. 2009 frames for 2009 ticks.
+Neck 18.43 to 22.91 degrees, head 15.28 to 22.91, chest 2.25 at most, lower arms 1.12 at most, spine 1.08, upper arms 0.64, hands 0.62 at most.
+Each offset was below 1 degree from tick 20. The largest change of an offset in one tick was 5.69 to 6.96 degrees.
+
+## Recordings that are not used
+Each of them had 1 reaction and frames of 1 tick in the reaction. The frame values agree with the recordings that are used.
+sway, recordings 1 to 4 (camera 1): 58.7, 52.8, 52.9, and 47.9 pictures in a second, with 6, 32, 32, and 54 gaps of more than 25 ms, some of them in the time of the reaction. Neck 20.52 to 20.57 degrees, head 18.55 to 18.61.
+shoulders-up, recordings 1 to 3 (camera 2): 41.0, 39.3, and 37.2 pictures in a second, with 85, 93, and 102 gaps. Hands 45.0 and lower arms 45.0 degrees in each, upper arms 31.04 to 31.27, neck 21.95 to 22.46. Time limit, 42 ticks.
+In each of these 7 recordings the page received 268 to 270 frames (60.0 in a second), so the session was not the cause. This run did not separate a page that drew fewer pictures from a screencast that lost pictures.
+Two changes came after them: the MCP session of the launch started 1 s before the recording, and the screencast handler wrote its files after the recording. The later recordings had 58.9 to 60.0 pictures in a second.
+This run did not examine if the changes or the load of the Mac made the difference.
+sway, recordings 5 and 6: 59.3 and 58.9 pictures in a second. Recording 5 had a gap of 33 ms 10 pictures before the hit. Recording 6 had gaps of 33 ms 30 and 44 pictures after the hit.
+sway, recording 7: 59.6 pictures in a second and no gap in the time of the reaction. The hit came 7.596 s after the feed start, and the ball then went to the side of the camera ([0.57, 0.81, 0.62] at tick 20).
+  The picture of the ball covers the face from tick 1 to tick 7, so this recording does not show the head. Neck 20.86 degrees, head 19.07.
+  Scan 2 gave the time of case 1: a hit 30.35 s after the feed start puts the ball on the far side.
+sway, recording 11: 60.0 pictures in a second and no gap, but the picture 25 pictures after the hit shows 2 new ticks, and the next picture shows no new tick. Neck 20.69 degrees, head 18.82.
+sway, recording 12: 59.6 pictures in a second, with a gap of 33 ms 11 pictures before the hit. Neck 20.71 degrees, head 18.89.
+No recording has the numbers 8 to 10: these names were not used.
+Rule for a recording that is used: no gap of more than 25 ms and 1 new tick in each picture, from 12 pictures before the hit to 50 pictures after it.
+
+## Not run
+OBS. A recording of the configuration of the tracked runs of the evidence (the `animation` object, the arms up). The rough measure of the change in the pictures (picture-change.txt) for these cases.
+A shoulder motion at a different rate or angle, a launch at a bone that is not the head, positions from the source, and a person with a tracker as the source.
+
+## The offsets of each tick (degrees). The largest bone of a group. From the frames of the recording
+The column "shoulder" is the angle of the left shoulder in the frame (positive is down). The column "weight" is the weight of the tracked bones.
+
+Case 1: sway
+tick | neck  | head  | chest | spine | upper arms | lower arms | hands
+  -2 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  -1 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+   0 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+   1 |  5.14 |  5.10 |  0.12 |  0.04 |       0.04 |       0.10 |  0.05
+   2 | 11.41 | 11.13 |  0.47 |  0.17 |       0.16 |       0.34 |  0.18
+   3 | 16.89 | 16.02 |  0.96 |  0.39 |       0.32 |       0.63 |  0.34
+   4 | 20.74 | 18.98 |  1.43 |  0.63 |       0.46 |       0.81 |  0.44
+   5 | 19.46 | 17.11 |  1.68 |  0.79 |       0.53 |       0.81 |  0.45
+   6 | 16.86 | 14.45 |  1.65 |  0.79 |       0.52 |       0.74 |  0.41
+   7 | 14.10 | 11.86 |  1.41 |  0.67 |       0.55 |       0.62 |  0.35
+   8 | 11.54 |  9.83 |  1.10 |  0.53 |       0.36 |       0.47 |  0.27
+   9 |  9.33 |  8.04 |  0.81 |  0.39 |       0.24 |       0.34 |  0.19
+  10 |  7.51 |  6.52 |  0.59 |  0.28 |       0.17 |       0.23 |  0.13
+  11 |  6.05 |  5.28 |  0.44 |  0.20 |       0.11 |       0.17 |  0.09
+  12 |  4.89 |  4.28 |  0.33 |  0.15 |       0.09 |       0.12 |  0.07
+  13 |  3.96 |  3.46 |  0.26 |  0.11 |       0.09 |       0.09 |  0.05
+  14 |  3.21 |  2.81 |  0.21 |  0.08 |       0.08 |       0.07 |  0.04
+  15 |  2.60 |  2.28 |  0.17 |  0.06 |       0.08 |       0.06 |  0.03
+  16 |  2.11 |  1.85 |  0.14 |  0.04 |       0.08 |       0.05 |  0.02
+  17 |  1.72 |  1.49 |  0.11 |  0.04 |       0.08 |       0.04 |  0.02
+  18 |  1.40 |  1.21 |  0.09 |  0.03 |       0.08 |       0.03 |  0.01
+  19 |  1.14 |  0.98 |  0.08 |  0.03 |       0.09 |       0.03 |  0.01
+  20 |  0.93 |  0.79 |  0.06 |  0.03 |       0.09 |       0.02 |  0.01
+  21 |  0.76 |  0.64 |  0.05 |  0.04 |       0.09 |       0.02 |  0.01
+  22 |  0.62 |  0.43 |  0.04 |  0.07 |       0.14 |       0.02 |  0.01
+  23 |  0.51 |  0.48 |  0.04 |  0.06 |       0.13 |       0.01 |  0.01
+  24 |  0.41 |  0.28 |  0.03 |  0.05 |       0.11 |       0.01 |  0.01
+  25 |  0.34 |  0.26 |  0.03 |  0.04 |       0.08 |       0.01 |  0.01
+  26 |  0.28 |  0.23 |  0.02 |  0.04 |       0.08 |       0.01 |  0.01
+  27 |  0.23 |  0.19 |  0.02 |  0.05 |       0.09 |       0.01 |  0.01
+  28 |  0.19 |  0.15 |  0.02 |  0.04 |       0.09 |       0.01 |  0.01
+  29 |  0.16 |  0.12 |  0.01 |  0.05 |       0.09 |       0.01 |  0.01
+  30 |  0.12 |  0.09 |  0.01 |  0.04 |       0.08 |       0.01 |  0.01
+  31 |  0.09 |  0.07 |  0.01 |  0.04 |       0.07 |       0.01 |  0.01
+  32 |  0.07 |  0.05 |  0.01 |  0.03 |       0.06 |       0.00 |  0.01
+  33 |  0.05 |  0.04 |  0.01 |  0.03 |       0.05 |       0.00 |  0.00
+  34 |  0.04 |  0.02 |  0.00 |  0.02 |       0.04 |       0.00 |  0.00
+  35 |  0.03 |  0.03 |  0.00 |  0.02 |       0.04 |       0.00 |  0.00
+  36 |  0.02 |  0.03 |  0.00 |  0.02 |       0.04 |       0.00 |  0.00
+  37 |  0.02 |  0.02 |  0.00 |  0.02 |       0.03 |       0.00 |  0.00
+  38 |  0.01 |  0.01 |  0.00 |  0.01 |       0.02 |       0.00 |  0.00
+  39 |  0.01 |  0.01 |  0.00 |  0.01 |       0.01 |       0.00 |  0.00
+  40 |  0.00 |  0.00 |  0.00 |  0.00 |       0.01 |       0.00 |  0.00
+  41 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  42 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+  43 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00
+
+Case 2: shoulders, up after the hit
+tick | neck  | head  | chest | spine | upper arms | lower arms | hands | shoulder
+  -2 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |   19.50
+  -1 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |   19.45
+   0 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |   19.24
+   1 |  5.25 |  5.03 |  0.24 |  0.09 |       0.08 |       0.24 |  0.13 |   18.73
+   2 | 11.85 | 11.17 |  0.80 |  0.32 |       0.26 |       0.65 |  0.37 |   17.99
+   3 | 17.83 | 16.37 |  1.57 |  0.65 |       0.58 |       1.19 |  0.69 |   17.01
+   4 | 22.23 | 19.65 |  2.32 |  1.02 |       1.00 |       1.80 |  1.11 |   15.81
+   5 | 21.47 | 18.11 |  2.86 |  1.31 |       1.49 |       2.51 |  1.64 |   14.49
+   6 | 19.54 | 15.94 |  3.18 |  1.46 |       2.03 |       3.46 |  2.42 |   12.90
+   7 | 17.59 | 14.13 |  3.35 |  1.51 |       2.71 |       4.66 |  3.49 |   11.14
+   8 | 15.91 | 12.70 |  3.46 |  1.52 |       3.55 |       6.12 |  4.91 |    9.23
+   9 | 14.56 | 11.57 |  3.57 |  1.53 |       4.57 |       7.88 |  6.77 |    7.20
+  10 | 13.48 | 10.64 |  3.71 |  1.55 |       5.78 |       9.93 |  9.09 |    5.15
+  11 | 12.66 |  9.90 |  3.88 |  1.59 |       7.14 |      12.35 | 12.00 |    2.95
+  12 | 12.00 |  9.27 |  4.03 |  1.64 |       8.69 |      15.02 | 15.35 |    0.88
+  13 | 11.06 |  8.48 |  3.94 |  1.59 |      10.28 |      16.63 | 17.57 |    0.88
+  14 | 10.48 |  7.94 |  3.99 |  1.59 |      11.16 |      19.30 | 21.15 |   -1.37
+  15 | 10.09 |  7.54 |  4.07 |  1.61 |      12.68 |      22.38 | 25.23 |   -3.48
+  16 |  9.74 |  7.19 |  4.12 |  1.62 |      14.44 |      25.65 | 29.41 |   -5.66
+  17 |  9.39 |  6.86 |  4.12 |  1.62 |      16.33 |      28.92 | 33.37 |   -7.74
+  18 |  9.00 |  6.51 |  4.08 |  1.59 |      18.24 |      32.00 | 36.81 |   -9.59
+  19 |  8.60 |  6.17 |  4.00 |  1.56 |      20.08 |      34.98 | 39.81 |  -11.47
+  20 |  8.20 |  5.83 |  3.89 |  1.51 |      21.87 |      37.75 | 42.25 |  -13.20
+  21 |  7.77 |  5.48 |  3.76 |  1.46 |      23.56 |      40.16 | 44.04 |  -14.57
+  22 |  7.36 |  5.15 |  3.62 |  1.40 |      25.07 |      42.38 | 45.00 |  -15.94
+  23 |  6.95 |  4.83 |  3.47 |  1.34 |      26.46 |      44.27 | 45.00 |  -16.98
+  24 |  6.57 |  4.53 |  3.33 |  1.28 |      27.65 |      45.00 | 45.00 |  -17.96
+  25 |  6.21 |  4.25 |  3.19 |  1.23 |      28.72 |      45.00 | 45.00 |  -18.67
+  26 |  5.87 |  3.99 |  3.05 |  1.18 |      29.61 |      45.00 | 45.00 |  -19.19
+  27 |  5.57 |  3.75 |  2.93 |  1.13 |      30.32 |      45.00 | 45.00 |  -19.47
+  28 |  5.29 |  3.54 |  2.81 |  1.09 |      30.85 |      45.00 | 45.00 |  -19.50
+  29 |  5.03 |  3.34 |  2.71 |  1.05 |      31.19 |      45.00 | 45.00 |  -19.29
+  30 |  4.80 |  3.17 |  2.61 |  1.02 |      31.33 |      45.00 | 45.00 |  -18.84
+  31 |  4.22 |  2.77 |  2.32 |  0.91 |      28.67 |      41.25 | 41.25 |  -18.25
+  32 |  3.69 |  2.40 |  2.05 |  0.80 |      25.90 |      37.50 | 37.50 |  -17.47
+  33 |  3.21 |  2.08 |  1.80 |  0.70 |      23.04 |      33.75 | 33.75 |  -16.45
+  34 |  2.77 |  1.78 |  1.56 |  0.61 |      20.11 |      30.00 | 30.00 |  -15.21
+  35 |  2.35 |  1.50 |  1.34 |  0.53 |      17.17 |      26.25 | 26.25 |  -13.76
+  36 |  2.00 |  1.27 |  1.14 |  0.45 |      14.28 |      22.50 | 22.50 |  -13.76
+  37 |  1.63 |  1.03 |  0.94 |  0.37 |      11.73 |      18.75 | 18.75 |  -12.08
+  38 |  1.28 |  0.81 |  0.74 |  0.30 |       9.08 |      15.00 | 15.00 |  -10.34
+  39 |  0.94 |  0.59 |  0.55 |  0.22 |       6.52 |      11.25 | 11.25 |   -8.37
+  40 |  0.61 |  0.38 |  0.36 |  0.14 |       4.11 |       7.38 |  7.50 |   -6.43
+  41 |  0.30 |  0.19 |  0.18 |  0.07 |       1.93 |       3.51 |  3.73 |   -4.27
+  42 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |   -2.18
+  43 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |   -0.09
+  44 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |    2.15
+
+Case 3: shoulders, down after the hit
+tick | neck  | head  | chest | spine | upper arms | lower arms | hands | shoulder
+  -2 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |  -19.51
+  -1 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |  -19.38
+   0 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |  -19.00
+   1 |  4.92 |  4.83 |  0.02 |  0.00 |       0.13 |       0.28 |  0.15 |  -18.38
+   2 | 10.94 | 10.60 |  0.23 |  0.08 |       0.36 |       0.73 |  0.38 |  -17.52
+   3 | 16.17 | 15.33 |  0.54 |  0.23 |       0.67 |       1.27 |  0.64 |  -16.42
+   4 | 20.07 | 18.35 |  0.95 |  0.45 |       1.20 |       1.51 |  0.73 |  -16.42
+   5 | 18.52 | 16.32 |  1.02 |  0.55 |       1.17 |       1.79 |  0.79 |  -15.11
+   6 | 15.36 | 13.29 |  0.68 |  0.43 |       1.39 |       2.17 |  0.87 |  -13.70
+   7 | 11.83 | 10.30 |  0.04 |  0.15 |       1.72 |       2.67 |  0.98 |  -12.02
+   8 |  8.45 |  7.58 |  0.74 |  0.20 |       2.15 |       3.19 |  1.02 |  -10.33
+   9 |  5.41 |  5.21 |  1.53 |  0.56 |       2.57 |       3.68 |  0.95 |   -8.47
+  10 |  2.83 |  3.23 |  2.27 |  0.91 |       2.99 |       4.07 |  0.73 |   -6.54
+  11 |  0.67 |  1.64 |  2.97 |  1.23 |       3.39 |       4.34 |  0.40 |   -4.54
+  12 |  1.16 |  0.36 |  3.65 |  1.56 |       3.74 |       4.52 |  0.22 |   -2.45
+  13 |  2.77 |  0.69 |  4.36 |  1.90 |       4.05 |       4.64 |  0.53 |   -0.22
+  14 |  4.20 |  1.55 |  5.09 |  2.26 |       4.36 |       4.69 |  0.91 |    2.02
+  15 |  5.45 |  2.23 |  5.84 |  2.63 |       4.64 |       4.68 |  1.25 |    4.23
+  16 |  6.54 |  2.76 |  6.56 |  2.99 |       4.89 |       4.59 |  1.53 |    6.31
+  17 |  7.48 |  3.16 |  7.27 |  3.34 |       5.07 |       4.46 |  1.73 |    8.26
+  18 |  8.28 |  3.45 |  7.93 |  3.68 |       5.20 |       4.29 |  1.85 |   10.06
+  19 |  9.01 |  3.68 |  8.59 |  4.02 |       5.25 |       4.14 |  1.90 |   11.90
+  20 |  9.64 |  3.84 |  9.21 |  4.33 |       5.32 |       3.97 |  1.90 |   13.51
+  21 | 10.17 |  3.94 |  9.78 |  4.63 |       5.34 |       3.81 |  1.87 |   15.02
+  22 | 10.62 |  4.00 | 10.29 |  4.90 |       5.35 |       3.63 |  1.83 |   16.32
+  23 | 10.97 |  4.02 | 10.73 |  5.13 |       5.32 |       3.44 |  1.78 |   17.38
+  24 | 11.25 |  4.02 | 11.10 |  5.33 |       5.26 |       3.27 |  1.70 |   18.27
+  25 | 11.29 |  3.92 | 11.24 |  5.42 |       5.24 |       2.97 |  1.68 |   18.27
+  26 | 11.45 |  3.92 | 11.46 |  5.54 |       4.95 |       2.88 |  1.51 |   18.92
+  27 | 11.60 |  3.94 | 11.66 |  5.65 |       4.83 |       2.84 |  1.34 |   19.31
+  28 | 11.67 |  3.91 | 11.78 |  5.72 |       4.74 |       2.77 |  1.24 |   19.50
+  29 | 11.67 |  3.87 | 11.84 |  5.75 |       4.65 |       2.69 |  1.18 |   19.48
+  30 | 11.62 |  3.82 | 11.82 |  5.75 |       4.53 |       2.59 |  1.14 |   19.26
+  31 | 10.55 |  3.45 | 10.75 |  5.24 |       4.03 |       2.29 |  1.00 |   18.80
+  32 |  9.45 |  3.08 |  9.64 |  4.70 |       3.53 |       2.00 |  0.87 |   18.11
+  33 |  8.33 |  2.72 |  8.50 |  4.15 |       3.05 |       1.74 |  0.74 |   17.21
+  34 |  7.23 |  2.37 |  7.36 |  3.59 |       2.58 |       1.49 |  0.60 |   16.15
+  35 |  6.13 |  2.02 |  6.22 |  3.04 |       2.15 |       1.26 |  0.48 |   14.87
+  36 |  5.07 |  1.69 |  5.13 |  2.50 |       1.74 |       1.05 |  0.37 |   13.47
+  37 |  4.04 |  1.36 |  4.07 |  1.98 |       1.37 |       0.84 |  0.28 |   11.82
+  38 |  3.06 |  1.04 |  3.06 |  1.49 |       1.02 |       0.64 |  0.20 |    9.95
+  39 |  2.16 |  0.74 |  2.14 |  1.04 |       0.71 |       0.46 |  0.14 |    7.96
+  40 |  1.34 |  0.47 |  1.32 |  0.64 |       0.43 |       0.29 |  0.08 |    5.86
+  41 |  0.62 |  0.22 |  0.60 |  0.29 |       0.20 |       0.14 |  0.03 |    3.83
+  42 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |    1.61
+  43 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |   -0.54
+  44 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 |   -2.73
+
+Case 4: tracking lost
+tick | neck  | head  | chest | spine | upper arms | lower arms | hands | weight
+  -2 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 | 1.000
+  -1 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 | 1.000
+   0 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 | 1.000
+   1 |  5.02 |  4.84 |  0.10 |  0.03 |       0.03 |       0.09 |  0.04 | 1.000
+   2 | 11.18 | 10.61 |  0.39 |  0.15 |       0.09 |       0.29 |  0.15 | 1.000
+   3 | 16.68 | 15.43 |  0.82 |  0.34 |       0.20 |       0.53 |  0.28 | 1.000
+   4 | 20.69 | 18.44 |  1.24 |  0.56 |       0.30 |       0.65 |  0.36 | 1.000
+   5 | 19.48 | 16.66 |  1.46 |  0.71 |       0.38 |       0.63 |  0.34 | 1.000
+   6 | 16.91 | 14.11 |  1.43 |  0.71 |       0.38 |       0.56 |  0.30 | 1.000
+   7 | 14.20 | 11.82 |  1.24 |  0.55 |       1.20 |       0.48 |  0.27 | 0.954
+   8 | 11.75 |  9.87 |  1.01 |  0.41 |       2.03 |       0.41 |  0.25 | 0.882
+   9 |  9.57 |  8.11 |  0.76 |  0.30 |       1.91 |       0.31 |  0.21 | 0.818
+  10 |  7.74 |  6.61 |  0.56 |  0.22 |       1.85 |       0.23 |  0.19 | 0.746
+  11 |  6.21 |  5.33 |  0.39 |  0.16 |       1.44 |       0.16 |  0.16 | 0.682
+  12 |  4.97 |  4.28 |  0.27 |  0.11 |       1.14 |       0.10 |  0.13 | 0.618
+  13 |  3.98 |  3.45 |  0.19 |  0.08 |       1.11 |       0.06 |  0.13 | 0.546
+  14 |  3.15 |  2.75 |  0.11 |  0.05 |       0.69 |       0.02 |  0.11 | 0.486
+  15 |  2.51 |  2.21 |  0.07 |  0.04 |       0.68 |       0.02 |  0.10 | 0.418
+  16 |  1.99 |  1.77 |  0.06 |  0.03 |       0.61 |       0.03 |  0.10 | 0.350
+  17 |  1.58 |  1.41 |  0.07 |  0.03 |       0.45 |       0.04 |  0.09 | 0.286
+  18 |  1.26 |  1.14 |  0.09 |  0.03 |       0.46 |       0.05 |  0.09 | 0.218
+  19 |  1.02 |  0.95 |  0.09 |  0.05 |       0.61 |       0.06 |  0.09 | 0.142
+  20 |  0.84 |  0.76 |  0.10 |  0.03 |       0.21 |       0.06 |  0.09 | 0.086
+  21 |  0.71 |  0.65 |  0.10 |  0.03 |       0.32 |       0.07 |  0.09 | 0.018
+  22 |  0.63 |  0.55 |  0.10 |  0.11 |       1.09 |       0.07 |  0.08 | no tracked bone
+  23 |  0.54 |  0.52 |  0.09 |  0.18 |       1.79 |       0.06 |  0.07 | no tracked bone
+  24 |  0.45 |  0.47 |  0.08 |  0.18 |       1.82 |       0.05 |  0.06 | no tracked bone
+  25 |  0.37 |  0.40 |  0.06 |  0.16 |       1.63 |       0.05 |  0.05 | no tracked bone
+  26 |  0.30 |  0.34 |  0.05 |  0.14 |       1.38 |       0.04 |  0.04 | no tracked bone
+  27 |  0.24 |  0.28 |  0.04 |  0.11 |       1.15 |       0.03 |  0.03 | no tracked bone
+  28 |  0.20 |  0.23 |  0.03 |  0.09 |       0.94 |       0.02 |  0.03 | no tracked bone
+  29 |  0.16 |  0.18 |  0.03 |  0.08 |       0.77 |       0.02 |  0.02 | no tracked bone
+  30 |  0.13 |  0.15 |  0.02 |  0.06 |       0.62 |       0.02 |  0.02 | no tracked bone
+  31 |  0.10 |  0.11 |  0.02 |  0.05 |       0.47 |       0.01 |  0.01 | no tracked bone
+  32 |  0.07 |  0.08 |  0.01 |  0.03 |       0.34 |       0.01 |  0.01 | no tracked bone
+  33 |  0.05 |  0.06 |  0.01 |  0.03 |       0.25 |       0.01 |  0.01 | no tracked bone
+  34 |  0.04 |  0.04 |  0.01 |  0.02 |       0.18 |       0.00 |  0.01 | no tracked bone
+  35 |  0.03 |  0.03 |  0.00 |  0.01 |       0.13 |       0.00 |  0.00 | no tracked bone
+  36 |  0.02 |  0.02 |  0.00 |  0.01 |       0.09 |       0.00 |  0.00 | no tracked bone
+  37 |  0.01 |  0.01 |  0.00 |  0.01 |       0.06 |       0.00 |  0.00 | no tracked bone
+  38 |  0.01 |  0.01 |  0.00 |  0.00 |       0.04 |       0.00 |  0.00 | no tracked bone
+  39 |  0.00 |  0.01 |  0.00 |  0.00 |       0.02 |       0.00 |  0.00 | no tracked bone
+  40 |  0.00 |  0.00 |  0.00 |  0.00 |       0.01 |       0.00 |  0.00 | no tracked bone
+  41 |  0.00 |  0.00 |  0.00 |  0.00 |       0.01 |       0.00 |  0.00 | no tracked bone
+  42 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 | no tracked bone
+  43 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 | no tracked bone
+  44 |  0.00 |  0.00 |  0.00 |  0.00 |       0.00 |       0.00 |  0.00 | no tracked bone

@@ -9,10 +9,14 @@ object!(VmcSenderSettings {
     avatar_id: Option<Id>
 });
 strings!(RigMetaVersion { V0=>"0", V1=>"1" });
+// `rest_positions` are the local translations of the humanoid bone nodes. `model_positions` are their positions in the
+// model at rest, in the frame of the file, with each ancestor transform (physics slice 1 R2).
 object!(AvatarRig {
     meta_version: RigMetaVersion,
     rest_positions: BTreeMap<String, Vec3>,
-    identity_rest: bool
+    identity_rest: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model_positions: Option<BTreeMap<String, Vec3>>
 });
 object!(VmcTransform {
     position: Vec3,
@@ -76,12 +80,14 @@ impl Validate for VmcSenderSettings {
 }
 impl Validate for AvatarRig {
     fn validate(&self) -> Result<(), AppError> {
-        require(
-            self.rest_positions.len() <= 55
-                && self
-                    .rest_positions
+        let ok = |positions: &BTreeMap<String, Vec3>| {
+            positions.len() <= 55
+                && positions
                     .iter()
-                    .all(|(name, p)| humanoid_bone(name) && finite_vec(p)),
+                    .all(|(name, p)| humanoid_bone(name) && finite_vec(p))
+        };
+        require(
+            ok(&self.rest_positions) && self.model_positions.as_ref().is_none_or(ok),
             "invalid avatar rig",
         )
     }

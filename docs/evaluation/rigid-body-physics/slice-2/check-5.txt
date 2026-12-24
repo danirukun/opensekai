@@ -1,0 +1,21 @@
+# frames before the patch (1 s)
+{"frames":61,"firstTick":11282,"lastTick":11342,"ticksWithoutFrame":8}
+{"id":"qa_crate","frames":61,"first":[0.2163,0.1999,0.0378],"last":[0.2163,0.1999,0.0378],"lastRotation":[-0.0017,0.0017,-0.7071,0.7071],"minY":0.1999,"maxY":0.1999,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
+{"id":"qa_ball","frames":61,"first":[16.4559,0.1499,-0.1219],"last":[16.4559,0.1499,-0.1219],"lastRotation":[-0.0082,-0.0007,-0.9595,-0.2817],"minY":0.1499,"maxY":0.1499,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
+{"id":"qa_onshelf","frames":61,"first":[1.006,0.7997,-0.0377],"last":[1.006,0.7997,-0.0377],"lastRotation":[0,-0.0043,0,1],"minY":0.7997,"maxY":0.7997,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
+{"id":"qa_pusher","frames":61,"first":[-0.9,0.25,0],"last":[-0.9,0.25,0],"lastRotation":[0,0,0,1],"minY":0.25,"maxY":0.25,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
+# saved scene before the patch
+saved {"revision":13,"qa_crate":[-1,2,0],"qa_ball":[0,2,0],"qa_onshelf":[1.1,1.5,0],"qa_pusher":[-0.9,0.25,0]}
+# patch: setTransform qa_ball to [0.3,1.5,0.8] at 1797997000627
+{"ok":true,"data":{"revision":14}}
+# saved scene 0.3 s after the patch
+saved {"revision":14,"qa_crate":[-1,2,0],"qa_ball":[0.3,1.5,0.8],"qa_onshelf":[1.1,1.5,0],"qa_pusher":[-0.9,0.25,0]}
+# frames (9 s, the patch 1.5 s after the start)
+{"frames":541,"firstTick":11395,"lastTick":11935,"ticksWithoutFrame":48}
+{"id":"qa_crate","frames":541,"first":[0.2163,0.1999,0.0378],"last":[0.2163,0.1999,0.0378],"lastRotation":[-0.0017,0.0017,-0.7071,0.7071],"minY":0.1999,"maxY":0.1999,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
+{"id":"qa_ball","frames":541,"first":[16.4559,0.1499,-0.1219],"last":[0.3,0.1499,0.8],"lastRotation":[0,0,0,1],"minY":0.1481,"maxY":1.4983,"bounces":10,"peakHeights":[1.4983,0.9789,0.654,0.4478,0.3192,0.2472,0.2077,0.1825],"movedInLastFrame":0}
+{"id":"qa_onshelf","frames":541,"first":[1.006,0.7997,-0.0377],"last":[1.006,0.7997,-0.0377],"lastRotation":[0,-0.0043,0,1],"minY":0.7997,"maxY":0.7997,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
+{"id":"qa_pusher","frames":541,"first":[-0.9,0.25,0],"last":[-0.9,0.25,0],"lastRotation":[0,0,0,1],"minY":0.25,"maxY":0.25,"bounces":0,"peakHeights":[],"movedInLastFrame":0}
+# saved scene after the ball is at rest
+saved {"revision":14,"qa_crate":[-1,2,0],"qa_ball":[0.3,1.5,0.8],"qa_onshelf":[1.1,1.5,0],"qa_pusher":[-0.9,0.25,0]}
+{"ok":true,"data":{"engine":"ready","error":null,"loadMs":182,"props":5,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.11666666666666668,"max":1},"resets":0,"skipped":[]}}

@@ -37,4 +37,18 @@ export const materialNodes = <const P extends string>(prefix: P, target: 'avatar
    ports: () => ({ inputs: { flow: 'flow' }, outputs }) }),
  ] as const;
 };
-export const PROP_NODES = materialNodes('prop', 'prop', 'Scene', 'Prop');
+
+// Launch Prop (physics slice 4 R8, R9). The session throws the prop at the body of the bone.
+export const LAUNCH_SPEED_MIN = 1, LAUNCH_SPEED_MAX = 30, LAUNCH_SPEED_DEFAULT = 8;
+export const LAUNCH_BONES = ['head', 'chest', 'hips'] as const;
+export type LaunchBone = (typeof LAUNCH_BONES)[number];
+const launch = z.strictObject({ entityId: IdSchema, avatarId: IdSchema, bone: z.enum(LAUNCH_BONES), speed: finite.min(LAUNCH_SPEED_MIN).max(LAUNCH_SPEED_MAX) });
+const launchNode = defineNode({ type: 'prop.launch', label: 'Launch Prop', category: 'Scene', keywords: ['launch', 'throw', 'ball', 'hit', 'physics', 'prop', 'character'], settings: launch,
+ ports: () => ({ inputs: { flow: 'flow' }, outputs: { ...exit } }),
+ defaults: refs => refs.dynamicPropId && refs.avatarId ? { entityId: refs.dynamicPropId, avatarId: refs.avatarId, bone: 'head' as const, speed: LAUNCH_SPEED_DEFAULT } : null,
+ fields: [
+  { key: 'entityId', label: 'Prop', kind: 'dynamicProp' }, { key: 'avatarId', label: 'Character', kind: 'avatar' },
+  { key: 'bone', label: 'Bone', kind: 'choice', options: [{ value: 'head', label: 'Head' }, { value: 'chest', label: 'Chest' }, { value: 'hips', label: 'Hips' }] },
+  { key: 'speed', label: 'Speed (m/s)', kind: 'number', min: LAUNCH_SPEED_MIN, max: LAUNCH_SPEED_MAX },
+ ] });
+export const PROP_NODES = [...materialNodes('prop', 'prop', 'Scene', 'Prop'), launchNode] as const;

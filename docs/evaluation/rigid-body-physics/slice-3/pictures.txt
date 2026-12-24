@@ -1,0 +1,82 @@
+# contact pictures, start ratios
+{"case":"head-top","view":"front","camera":[-0.0,1.819,0.775],"file":"before-head-top-front.png"}
+{"case":"head-top","view":"side","camera":[0.8,1.819,-0.025],"file":"before-head-top-side.png"}
+{"case":"upper-arm-top","view":"front","camera":[0.257,1.435,0.773],"file":"before-upper-arm-top-front.png"}
+{"case":"upper-arm-top","view":"side","camera":[1.057,1.435,-0.027],"file":"before-upper-arm-top-side.png"}
+{"case":"lower-arm-top","view":"front","camera":[0.488,1.435,0.773],"file":"before-lower-arm-top-front.png"}
+{"case":"lower-arm-top","view":"side","camera":[1.288,1.435,-0.027],"file":"before-lower-arm-top-side.png"}
+{"case":"hand-top","view":"front","camera":[0.659,1.449,0.774],"file":"before-hand-top-front.png"}
+{"case":"hand-top","view":"side","camera":[1.459,1.449,-0.026],"file":"before-hand-top-side.png"}
+{"case":"face","view":"left side","camera":[0.8,0.564,-1.63],"file":"before-face-left-side.png"}
+{"case":"face","view":"from the feet","camera":[-0.0,0.864,-0.88],"file":"before-face-from-the-feet.png"}
+{"case":"chest-front","view":"left side","camera":[0.8,0.547,-1.264],"file":"before-chest-front-left-side.png"}
+{"case":"chest-front","view":"from the feet","camera":[-0.0,0.847,-0.514],"file":"before-chest-front-from-the-feet.png"}
+{"case":"spine-front","view":"left side","camera":[0.8,0.573,-1.067],"file":"before-spine-front-left-side.png"}
+{"case":"spine-front","view":"from the feet","camera":[0.0,0.873,-0.317],"file":"before-spine-front-from-the-feet.png"}
+{"case":"hips-front","view":"left side","camera":[0.8,0.563,-0.97],"file":"before-hips-front-left-side.png"}
+{"case":"hips-front","view":"from the feet","camera":[-0.0,0.863,-0.22],"file":"before-hips-front-from-the-feet.png"}
+{"case":"upper-leg-front","view":"left side","camera":[0.885,0.5,-0.716],"file":"before-upper-leg-front-left-side.png"}
+{"case":"upper-leg-front","view":"from the feet","camera":[0.085,0.8,0.034],"file":"before-upper-leg-front-from-the-feet.png"}
+{"case":"lower-leg-front","view":"left side","camera":[0.885,0.48,-0.328],"file":"before-lower-leg-front-left-side.png"}
+{"case":"lower-leg-front","view":"from the feet","camera":[0.085,0.78,0.422],"file":"before-lower-leg-front-from-the-feet.png"}
+{"case":"foot-front","view":"left side","camera":[0.885,0.556,-0.082],"file":"before-foot-front-left-side.png"}
+{"case":"foot-front","view":"from the feet","camera":[0.085,0.856,0.668],"file":"before-foot-front-from-the-feet.png"}
+{"case":"chest-side","view":"front of the character","camera":[-1.264,0.613,0.793],"file":"before-chest-side-front-of-the-character.png"}
+{"case":"chest-side","view":"from the feet","camera":[-0.514,0.913,-0.007],"file":"before-chest-side-from-the-feet.png"}
+{"case":"hips-side","view":"front of the character","camera":[-0.97,0.599,0.811],"file":"before-hips-side-front-of-the-character.png"}
+{"case":"hips-side","view":"from the feet","camera":[-0.22,0.899,0.011],"file":"before-hips-side-from-the-feet.png"}
+{"case":"upper-leg-side","view":"front of the character","camera":[-0.716,0.588,0.796],"file":"before-upper-leg-side-front-of-the-character.png"}
+{"case":"upper-leg-side","view":"from the feet","camera":[0.034,0.888,-0.004],"file":"before-upper-leg-side-from-the-feet.png"}
+# contact pictures, final ratios
+{"case":"head-top","view":"front","camera":[-0.0,1.777,0.775],"file":"after-head-top-front.png"}
+{"case":"head-top","view":"side","camera":[0.8,1.777,-0.025],"file":"after-head-top-side.png"}
+{"case":"upper-arm-top","view":"front","camera":[0.257,1.442,0.773],"file":"after-upper-arm-top-front.png"}
+{"case":"upper-arm-top","view":"side","camera":[1.057,1.442,-0.027],"file":"after-upper-arm-top-side.png"}
+{"case":"lower-arm-top","view":"front","camera":[0.488,1.435,0.773],"file":"after-lower-arm-top-front.png"}
+{"case":"lower-arm-top","view":"side","camera":[1.288,1.435,-0.027],"file":"after-lower-arm-top-side.png"}
+{"case":"hand-top","view":"front","camera":[0.676,1.432,0.774],"file":"after-hand-top-front.png"}
+{"case":"hand-top","view":"side","camera":[1.476,1.432,-0.026],"file":"after-hand-top-side.png"}
+{"case":"face","view":"left side","camera":[0.8,0.543,-1.609],"file":"after-face-left-side.png"}
+{"case":"face","view":"from the feet","camera":[-0.0,0.843,-0.859],"file":"after-face-from-the-feet.png"}
+{"case":"chest-front","view":"left side","camera":[0.8,0.547,-1.264],"file":"after-chest-front-left-side.png"}
+{"case":"chest-front","view":"from the feet","camera":[-0.0,0.847,-0.514],"file":"after-chest-front-from-the-feet.png"}
+{"case":"spine-front","view":"left side","camera":[0.8,0.578,-1.067],"file":"after-spine-front-left-side.png"}
+{"case":"spine-front","view":"from the feet","camera":[0.0,0.878,-0.317],"file":"after-spine-front-from-the-feet.png"}
+{"case":"hips-front","view":"left side","camera":[0.8,0.573,-0.97],"file":"after-hips-front-left-side.png"}
+{"case":"hips-front","view":"from the feet","camera":[-0.0,0.873,-0.22],"file":"after-hips-front-from-the-feet.png"}
+{"case":"upper-leg-front","view":"left side","camera":[0.885,0.5,-0.716],"file":"after-upper-leg-front-left-side.png"}
+{"case":"upper-leg-front","view":"from the feet","camera":[0.085,0.8,0.034],"file":"after-upper-leg-front-from-the-feet.png"}
+{"case":"lower-leg-front","view":"left side","camera":[0.885,0.476,-0.328],"file":"after-lower-leg-front-left-side.png"}
+{"case":"lower-leg-front","view":"from the feet","camera":[0.085,0.776,0.422],"file":"after-lower-leg-front-from-the-feet.png"}
+{"case":"foot-front","view":"left side","camera":[0.885,0.556,-0.082],"file":"after-foot-front-left-side.png"}
+{"case":"foot-front","view":"from the feet","camera":[0.085,0.856,0.668],"file":"after-foot-front-from-the-feet.png"}
+{"case":"chest-side","view":"front of the character","camera":[-1.264,0.613,0.793],"file":"after-chest-side-front-of-the-character.png"}
+{"case":"chest-side","view":"from the feet","camera":[-0.514,0.913,-0.007],"file":"after-chest-side-from-the-feet.png"}
+{"case":"hips-side","view":"front of the character","camera":[-0.97,0.609,0.811],"file":"after-hips-side-front-of-the-character.png"}
+{"case":"hips-side","view":"from the feet","camera":[-0.22,0.909,0.011],"file":"after-hips-side-from-the-feet.png"}
+{"case":"upper-leg-side","view":"front of the character","camera":[-0.716,0.588,0.796],"file":"after-upper-leg-side-front-of-the-character.png"}
+{"case":"upper-leg-side","view":"from the feet","camera":[0.034,0.888,-0.004],"file":"after-upper-leg-side-from-the-feet.png"}
+# check 1: the camera is 2 m from the drop line, level with 1.9 m (head) or 1.6 m (shoulder, hand); front is +z, side is +x
+{"burst":"c1-head-side","patchReturnedMsAfterBurstStart":358,"shotMsAfterBurstStart":[42,90,137,190,244,290,339,390,450,501,549,599,644,700,743,793,846,896,945,1001,1044,1101,1145,1201]}
+{"burst":"c1-shoulder-front","patchReturnedMsAfterBurstStart":377,"shotMsAfterBurstStart":[54,101,173,236,315,367,435,485,535,605,684,767,827,893,963,1023,1090,1157,1223,1291,1359,1420,1488,1557]}
+{"burst":"c1-shoulder-side","patchReturnedMsAfterBurstStart":400,"shotMsAfterBurstStart":[60,108,162,227,291,346,409,461,526,590,643,693,763,829,891,941,994,1065,1125,1173,1225,1273,1324,1374]}
+{"burst":"c1-hand-front","patchReturnedMsAfterBurstStart":398,"shotMsAfterBurstStart":[59,126,175,225,275,327,395,459,510,559,609,659,711,781,848,909,968,1033,1107,1163,1232,1297,1360,1438]}
+{"burst":"c1-hand-side","patchReturnedMsAfterBurstStart":365,"shotMsAfterBurstStart":[45,104,148,196,246,295,347,396,448,500,547,609,671,723,771,839,880,933,982,1040,1097,1149,1205,1255]}
+# check 2
+{"camera":[1.5,1.75,1.9],"target":[0.3,1.25,0.15]}
+{"before":"c2-before.png","ball":[0.4,1.23,0.22]}
+{"patchReturnedMsAfterBurstStart":359,"shotMsAfterBurstStart":[61,146,213,278,347,421,482,547,615,698,763,830,896,980,1046,1113,1179,1245,1336,1396,1464,1545,1613,1679,1747,1814,1878,1963,2029,2095,2163,2244,2312,2374,2437,2506,2589,2655,2720,2788]}
+{"after":"c2-after.png"}
+# check 3
+{"camera":[1.0,1.1,4.6],"target":[1.0,1.0,0]}
+{"before":"c3-before.png"}
+{"afterTheMove":"c3-after-the-move.png"}
+{"afterTheSmallPatches":"c3-after-the-small-patches.png"}
+# check 4
+{"camera":[0,1.25,3.4],"target":[0,1.25,0],"ballStart":[0,2.3,-0.025]}
+{"run":"collide off","patchReturnedMsAfterBurstStart":391,"shotMsAfterBurstStart":[51,99,150,202,250,299,351,399,449,499,549,600,651,705,771,836,887,952,1001,1049,1099,1148,1201,1253,1298,1353,1398,1450],"probe":{"engine":"ready","error":null,"loadMs":203,"props":1,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.13333333333333333,"max":1},"resets":0,"skipped":[]}}
+{"run":"hidden","patchReturnedMsAfterBurstStart":361,"shotMsAfterBurstStart":[29,86,134,185,232,283,333,384,431,486,532,582,638,684,735,785,836,883,937,984,1032,1080,1136,1185,1235,1285,1337,1382],"probe":{"engine":"ready","error":null,"loadMs":203,"props":1,"characterBodies":0,"reacting":[],"steps":1,"stageMs":{"mean":0.21666666666666667,"max":1},"resets":0,"skipped":[]}}
+# check 5
+{"camera":[0,1.5,5.2],"target":[0,1.4,0]}
+{"patchReturnedMsAfterBurstStart":395,"shotMsAfterBurstStart":[47,151,250,351,484,553,654,752,856,966,1050,1165,1267,1365,1466,1558,1649,1765,1856,1951,2053,2153,2256,2363,2451,2556,2649,2766,2853,2952,3053,3148,3255,3358,3454,3566,3655,3755,3852,3949,4053,4164,4255,4349,4455,4554,4652,4764],"probe":{"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.8,"max":5},"resets":0,"skipped":[]}}
+{"after":"c5-after.png","probe":{"engine":"ready","error":null,"loadMs":203,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.7666666666666667,"max":1},"resets":0,"skipped":[]}}

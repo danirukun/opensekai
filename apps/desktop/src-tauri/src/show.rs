@@ -375,6 +375,32 @@ mod tests {
         document["scene"]["outputs"] = json!([]);
         assert!(validate_show(&document).is_err());
     }
+    // Physics slice 2 R5 and R6: the groups go to the file and come back, and a show without a group has no physics field.
+    #[test]
+    fn round_trip_keeps_the_physics_groups_and_refuses_a_seventeenth_physical_prop() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("physics.osekai");
+        let mut document = show();
+        write_show(&path, &document).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("physics"));
+        let group = json!({"body":"dynamic","shape":"sphere","mass":2,"bounce":0.4,"friction":0.6});
+        document["scene"]["entities"][0]["physics"] = group.clone();
+        document["scene"]["entities"][1]["physics"] = json!({"collide":false,"reaction":1.5});
+        write_show(&path, &document).unwrap();
+        assert_eq!(read_show(&path).unwrap(), document);
+        let mut null_group = document.clone();
+        null_group["scene"]["entities"][0]["physics"] = json!(null);
+        assert!(validate_show(&null_group).is_err());
+        let entities = document["scene"]["entities"].as_array_mut().unwrap();
+        for i in 0..15 {
+            entities.push(json!({"id":format!("prop_{i}"),"name":"Prop","visible":true,"transform":{"position":[0,1,0],"rotation":[0,0,0,1],"scale":[1,1,1]},"kind":"mesh","source":{"kind":"box"},"physics":group}));
+        }
+        assert!(validate_show(&document).is_ok());
+        document["scene"]["entities"][2]["physics"] = group;
+        let error = write_show(&path, &document).unwrap_err();
+        assert_eq!(error.message, opensekai_contracts::PHYSICAL_PROPS_MESSAGE);
+    }
+
     #[test]
     fn round_trip_keeps_a_character_without_model() {
         let dir = tempfile::tempdir().unwrap();

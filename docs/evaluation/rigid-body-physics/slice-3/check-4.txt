@@ -1,0 +1,16 @@
+# The ball (radius 0.1, bounce 0.5) falls from 2.3 m above the head. The top of the head body is at 1.7269.
+# reference: visible, no physics group (collide is on by default)
+{"run":"check4-reference","lowestCentreAtTheFirstTurn":1.8497,"lowestCentreInTheTap":1.8261,"last":1.8261,"frames":129}
+probe {"engine": "ready", "error": null, "loadMs": 202, "props": 1, "characterBodies": 17, "reacting": [], "steps": 0, "stageMs": {"mean": 0.31666666666666665, "max": 1}, "resets": 0, "skipped": []}
+# collide off: {"ok":true,"data":{"revision":83}}
+{"run":"check4-collide-off","lowestCentreAtTheFirstTurn":0.1,"lowestCentreInTheTap":0.0999,"last":0.0999,"frames":129}
+probe {"engine": "ready", "error": null, "loadMs": 202, "props": 1, "characterBodies": 0, "reacting": [], "steps": 1, "stageMs": {"mean": 0.2, "max": 1}, "resets": 0, "skipped": []}
+# collide on again, the group is present: {"ok":true,"data":{"revision":86}}
+{"run":"check4-collide-on","lowestCentreAtTheFirstTurn":1.8269,"lowestCentreInTheTap":1.8261,"last":1.8261,"frames":128}
+probe {"engine": "ready", "error": null, "loadMs": 202, "props": 1, "characterBodies": 17, "reacting": [], "steps": 1, "stageMs": {"mean": 0.38333333333333336, "max": 2}, "resets": 0, "skipped": []}
+# hidden: {"ok":true,"data":{"revision":89}}
+{"run":"check4-hidden","lowestCentreAtTheFirstTurn":0.1064,"lowestCentreInTheTap":0.0999,"last":0.0999,"frames":128}
+probe {"engine": "ready", "error": null, "loadMs": 202, "props": 1, "characterBodies": 0, "reacting": [], "steps": 1, "stageMs": {"mean": 0.2, "max": 1}, "resets": 0, "skipped": []}
+# visible again: {"ok":true,"data":{"revision":92}}
+{"run":"check4-visible","lowestCentreAtTheFirstTurn":1.8269,"lowestCentreInTheTap":1.8261,"last":1.8261,"frames":127}
+probe {"engine": "ready", "error": null, "loadMs": 202, "props": 1, "characterBodies": 17, "reacting": [], "steps": 1, "stageMs": {"mean": 0.26666666666666666, "max": 1}, "resets": 0, "skipped": []}

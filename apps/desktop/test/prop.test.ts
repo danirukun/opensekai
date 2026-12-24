@@ -11,8 +11,8 @@ it('creates a prop without a model and disables Prop only at the 64-entity limit
  many.push(makeAuthoringEntity('prop','last',many));
  expect(addLimitReached('prop',many)).toBe(true);
 });
-it('gives a prop a Prop section and a box mesh only a Transform (R7)',()=>{
+it('gives a prop a Prop section and a box mesh no Prop section (R7)',()=>{
  const prop=makeAuthoringEntity('prop','p',[]);
- expect(sectionsFor(prop,{expressions:false}).map(section=>section.label)).toEqual(['Transform','Prop']);
- expect(sectionsFor({...prop,source:{kind:'box'}},{expressions:false}).map(section=>section.label)).toEqual(['Transform']);
+ expect(sectionsFor(prop,{expressions:false}).map(section=>section.label)).toEqual(['Transform','Prop','Physics']);
+ expect(sectionsFor({...prop,source:{kind:'box'}},{expressions:false}).map(section=>section.label)).toEqual(['Transform','Physics']);
 });

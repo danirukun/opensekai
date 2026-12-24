@@ -1,0 +1,45 @@
+# The priority of the web content process of the app, and the stage time in Node at 2 priorities (2026-12-23, 15:24 to 15:45 UTC).
+# A check of one candidate cause for the factor between the stage time in Node and in the worker of the WebView.
+# The Mac: the lid closed, the screen locked (CGSSessionScreenIsLocked = Yes), other work on it (1-minute load average 4.2 to 4.5 at the start).
+# Priorities are read with: ps -M -c -p <pid>. The column PRI is the scheduler priority of a thread. ps prints a letter after the value;
+# it is T on the threads of each process here but one thread (R), also on a process at the default priority, so it is not a mark of a lower priority.
+
+## 1. Reference values of PRI
+sleep under taskpolicy -b:   4T
+sleep at the default:       31T
+
+## 2. Thread priorities in the app (release bundle of the new code, the separate identity, Catboy and one Dynamic ball, calm)
+Start from a shell (the method of each run of the evidence):
+  com.apple.WebKit.WebContent of the app (the one process of that name that is new after the app start), 22 threads: PRI 4T for each thread.
+    The thread with the most processor time had 77.1 %CPU, the next 18.1 %CPU.
+  opensekai-desktop (the app process): PRI 31T or 37T for the 7 threads that were printed.
+  physics_probe, 6 calls 1 s apart: stageMs.mean 0.35, 0.42, 0.42, 0.50, 0.58, 0.32 (1 character, 1 prop, calm; 1 ms clock).
+Start through LaunchServices (open -n <bundle> --env OPENSEKAI_EVALUATION=1):
+  com.apple.WebKit.WebContent of the app, 32 threads: PRI 4T for each thread (81.3 %CPU and 14.9 %CPU for the 2 threads with the most processor time).
+  opensekai-desktop, 22 threads: 14 at 31T, 4 at 46T, 2 at 37T, 1 at 54R, 1 at 4T.
+  physics_probe, 6 calls 1 s apart: stageMs.mean 0.48, 0.45, 0.47, 0.38, 0.40, 0.42.
+The 38 other processes with the name com.apple.WebKit.WebContent on the Mac (other applications), read with no app of this check in use:
+  218 threads: 211 at 20T, 4 at 47T, 2 at 37T, 1 at 31T. No thread at 4.
+
+## 3. The same stage code in Node v26.15.1 (the session check of the contract: 2 characters and 16 props)
+# PHYSICS_STAGE_TIME=1 pnpm vitest run --silent=false --project integration packages/session/test/physics-reaction-session.integration.test.ts -t "stage time"
+default priority:                 calm 0.135 ms mean, 0.401 ms max, 600 frames; 2 characters in a reaction 0.216 ms mean, 2.900 ms max, 4753 frames
+taskpolicy -b (PRI 4):            calm 0.785 ms mean, 1.965 ms max, 600 frames; 2 characters in a reaction 1.275 ms mean, 16.247 ms max, 4753 frames
+taskpolicy -c utility:            calm 0.145 ms mean, 0.440 ms max, 600 frames; 2 characters in a reaction 0.221 ms mean, 3.261 ms max, 4753 frames
+# With taskpolicy -b the test file reports 1 failed test: the time check of the test did not pass at that priority. The 2 other runs passed.
+# taskpolicy -b against default: 5.8 times (calm) and 5.9 times (in a reaction).
+
+## 4. A try to change the priority (no effect)
+# The preferences WebKitPageVisibilityBasedProcessSuppressionEnabled and WebKitDebugPageVisibilityBasedProcessSuppressionEnabled were set to false
+# for the separate identity only, and the app was started again from a shell.
+com.apple.WebKit.WebContent of the app: PRI 4T for each thread (72.4 %CPU and 50.1 %CPU for the 2 threads with the most processor time).
+physics_probe, 6 calls 1 s apart: stageMs.mean 0.37, 0.48, 0.47, 0.27, 0.47, 0.53.
+# The 2 preferences were removed after the try. It is not known if these names are preferences that WebKit reads.
+
+## Result
+# In each of the 3 app starts, each thread of the web content process of the app had PRI 4, the value of a process under taskpolicy -b.
+# The cause is not known. The start method is not the cause. The locked screen alone does not give this value to each web content process.
+## Not done
+# The same reading with the screen unlocked and the app window in front. The lid was closed. Thus this record does not show
+# the priority of the web content process, or the stage time, for a visible window.
+# After each of the 3 app starts the record files of the library of the owner had the same sha256 as before.

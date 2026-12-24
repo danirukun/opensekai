@@ -1,0 +1,251 @@
+Slice 5, third pass on Windows: the numbers of each record
+Date 2026-12-23. Build of commit c5bf1c186750bb25ef78b84d039dd1bfb1e88d2b. VMPal VM "Windows VM 1 QA", Windows 11 24H2 ARM64, dev profile, WebView2, backend webgl2, app identifier com.oshi-connect.opensekai.physicsqa.
+The text of the pass is in ui-check-windows.md, "Third pass: the reaction".
+
+Each record is the output of one run of a renderer client of output_main in the VM. The client kept each frame (tick, place of a ball, bone offsets of Catboy), sent the operator calls of its plan, and called physicsProbe at an interval (40 ms; 500 ms in p3-long). The records (4.8 MB) are not in the repository. An analysis script made the lines below.
+
+Fields of a reaction:
+- neck, head, arms, spineChest: the largest offset in degrees (arms: the largest of the 6 arm bones; spineChest: the larger of the spine and the chest).
+- hitTick: the tick of the frame before the first frame with an offset.
+- launchToHit: ticks from the launch to the hit tick. Only for a launch that the tap saw from the start place; None if not.
+- below1After: ticks from the hit tick until each offset is below 1 degree and stays below it.
+- perTick: the largest change of an offset between 2 frames, divided by the ticks between them. perFrame: the largest change between 2 frames.
+- length: ticks from the hit tick to the last tick with an offset. exact: the frame at each end had 1 tick.
+- "largest offset of each frame": one value for each frame of the reaction that has a new tick.
+App start 1 is the start in which the preview drew no entity. App starts 2 and 3 had a preview that drew the scene.
+
+== p3-calm.jsonl (app start 1)
+Check 1. No launch, 10 s. Ball with bounce 0.5.
+frames 543, with different ticks 470, ticks 5493 to 6094, frames by the ticks since the frame before {"0": 73, "1": 337, "2": 132}, frames with a bone offset 0
+operator calls 0, refused 0
+probe: calls 49, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 0 [], loadMs 1299.6
+stageMs: mean of the means 0.243, largest max 0.5
+
+== p3-head-r1.jsonl (app start 1)
+Check 2. 5 launches at Head, one each 4 s. Reaction 1. Ball with bounce 0.5.
+frames 1292, with different ticks 1152, ticks 6437 to 7817, frames by the ticks since the frame before {"0": 140, "1": 922, "2": 229}, frames with a bone offset 171
+operator calls 5, refused 0
+probe: calls 519, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 77 ['qa_cat'], loadMs 1299.6
+stageMs: mean of the means 0.393, largest max 11.9
+  reaction 1: neck 21.11, head 18.96, arms 1.19, spineChest 1.88, hitTick 6584, launchToHit 25, below1After 20, perTick 6.35, perFrame 9.66, length 40, exact False
+    largest offset of each frame (deg): 5.1 11.4 21.1 19.9 17.2 11.8 9.5 6.1 5 4 2.6 1.7 1.4 0.9 0.7 0.6 0.4 0.3 0.2 0.2 0.1 0.1 0.1 0 0 0 0
+  reaction 2: neck 21.11, head 18.96, arms 1.14, spineChest 1.83, hitTick 6823, launchToHit None, below1After 21, perTick 6.35, perFrame 6.35, length 41, exact False
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 17.2 14.4 11.8 9.5 7.6 6.1 5 4 3.2 2.6 2.1 1.7 1.4 1.1 0.7 0.6 0.5 0.4 0.3 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0
+  reaction 3: neck 21.11, head 18.96, arms 1.19, spineChest 1.88, hitTick 7064, launchToHit None, below1After 20, perTick 6.35, perFrame 6.35, length 41, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 19.9 17.2 14.4 11.8 9.5 7.6 6.1 5 4 3.2 2.6 2.1 1.7 1.4 1.1 0.9 0.7 0.6 0.4 0.3 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0 0 0 0 0 0
+  reaction 4: neck 21.11, head 18.96, arms 1.19, spineChest 1.88, hitTick 7303, launchToHit None, below1After 20, perTick 6.35, perFrame 9.66, length 41, exact True
+    largest offset of each frame (deg): 5.1 11.4 21.1 19.9 14.4 9.5 7.6 6.1 5 3.2 2.6 2.1 1.7 1.4 1.1 0.9 0.7 0.6 0.5 0.4 0.3 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0
+  reaction 5: neck 21.11, head 18.96, arms 1.19, spineChest 1.88, hitTick 7544, launchToHit None, below1After 21, perTick 6.35, perFrame 6.35, length 41, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 19.9 17.2 14.4 11.8 7.6 6.1 4 2.6 2.1 1.4 1.1 0.7 0.6 0.5 0.4 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0
+
+== p3-head-b03.jsonl (app start 1)
+Check 2. 3 launches at Head, one each 4 s. Reaction 1. Ball with bounce 0.3, as on the Mac.
+frames 901, with different ticks 899, ticks 11475 to 12375, frames by the ticks since the frame before {"0": 2, "1": 896, "2": 2}, frames with a bone offset 120
+operator calls 3, refused 0
+probe: calls 325, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 46 ['qa_cat'], loadMs 1299.6
+stageMs: mean of the means 0.349, largest max 1.3
+  reaction 1: neck 21.11, head 18.96, arms 1.19, spineChest 1.88, hitTick 11621, launchToHit 25, below1After 20, perTick 6.35, perFrame 6.35, length 41, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 19.9 17.2 14.4 11.8 9.5 7.6 6.1 5 4 3.2 2.6 2.1 1.7 1.4 1.1 0.9 0.7 0.6 0.5 0.4 0.3 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0
+  reaction 2: neck 21.11, head 18.96, arms 1.19, spineChest 1.88, hitTick 11861, launchToHit None, below1After 20, perTick 6.35, perFrame 6.35, length 41, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 19.9 17.2 14.4 11.8 9.5 7.6 6.1 5 4 3.2 2.6 2.1 1.7 1.4 1.1 0.9 0.7 0.6 0.5 0.4 0.3 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0
+  reaction 3: neck 21.11, head 18.96, arms 1.19, spineChest 1.88, hitTick 12101, launchToHit None, below1After 20, perTick 6.35, perFrame 6.35, length 41, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 19.9 17.2 14.4 11.8 9.5 7.6 6.1 5 4 3.2 2.6 2.1 1.7 1.4 1.1 0.9 0.7 0.6 0.5 0.4 0.3 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0
+
+== p3-hips.jsonl (app start 1)
+Check 2. 2 launches at Hips. Ball with bounce 0.3.
+frames 661, with different ticks 661, ticks 13764 to 14424, frames by the ticks since the frame before {"1": 660}, frames with a bone offset 0
+operator calls 2, refused 0
+probe: calls 236, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 0 [], loadMs 1299.6
+stageMs: mean of the means 0.305, largest max 1.4
+
+== p3-second-r1b.jsonl (app start 1)
+Check 4. 3 pairs: a launch of ball 1 from the front and, 0.25 s later, a launch of ball 2 from behind. Reaction 1.
+frames 1248, with different ticks 1246, ticks 23143 to 24402, frames by the ticks since the frame before {"0": 2, "1": 1231, "2": 14}, frames with a bone offset 150
+operator calls 6, refused 0
+probe: calls 468, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 59 ['qa_cat'], loadMs 1299.6
+stageMs: mean of the means 0.367, largest max 1.7
+  reaction 1: neck 21.11, head 18.96, arms 3.92, spineChest 4.46, hitTick 23289, launchToHit None, below1After 28, perTick 6.35, perFrame 6.35, length 51, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 19.9 17.2 14.4 11.8 9.5 7.6 6.1 5 4 3.2 1.7 5.2 6.8 7.2 4.7 4.3 3.7 3 2.4 1.9 1.5 1.2 1 0.8 0.7 0.5 0.4 0.4 0.3 0.2 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0 0 0
+  reaction 2: neck 21.11, head 18.96, arms 3.92, spineChest 4.46, hitTick 23649, launchToHit None, below1After 28, perTick 6.35, perFrame 6.35, length 51, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 19.9 17.2 14.4 11.8 9.5 7.6 6.1 5 4 3.2 1.7 5.2 6.8 7.2 4.7 4.3 3.7 3 2.4 1.9 1.5 1.2 1 0.8 0.7 0.5 0.4 0.4 0.3 0.2 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0 0 0
+  reaction 3: neck 21.11, head 18.96, arms 3.92, spineChest 4.46, hitTick 24009, launchToHit None, below1After 28, perTick 6.35, perFrame 6.35, length 51, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 19.9 17.2 14.4 11.8 9.5 7.6 6.1 5 4 3.2 1.7 5.2 6.8 7.2 4.7 4.3 3.7 3 2.4 1.9 1.5 1.2 1 0.8 0.7 0.5 0.4 0.4 0.3 0.2 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0 0 0
+
+== p3-head-r025.jsonl (app start 2)
+Check 3. Reaction 0.25, typed in the Inspector. 3 launches at Head.
+frames 875, with different ticks 699, ticks 10002 to 10903, frames by the ticks since the frame before {"0": 176, "1": 499, "2": 195, "3": 4}, frames with a bone offset 81
+operator calls 3, refused 0
+probe: calls 350, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 41 ['qa_cat'], loadMs 452.6
+stageMs: mean of the means 0.268, largest max 1.7
+  reaction 1: neck 6.05, head 5.76, arms 0.4, spineChest 0.49, hitTick 10146, launchToHit None, below1After 16, perTick 1.66, perFrame 1.66, length 36, exact False
+    largest offset of each frame (deg): 1.3 2.9 4.6 6 6 5.4 4.6 3.7 2.5 2 1.6 1.3 0.9 0.7 0.6 0.4 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0 0 0 0 0
+  reaction 2: neck 5.39, head 5.06, arms 0.4, spineChest 0.49, hitTick 10387, launchToHit None, below1After 17, perTick 1.66, perFrame 1.66, length 37, exact False
+    largest offset of each frame (deg): 1.3 2.9 4.6 5.4 4.6 3.7 3 2 1.6 1.3 1.1 0.7 0.6 0.5 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0
+  reaction 3: neck 6.05, head 5.76, arms 0.4, spineChest 0.49, hitTick 10628, launchToHit None, below1After 15, perTick 1.66, perFrame 3.1, length 35, exact False
+    largest offset of each frame (deg): 1.3 2.9 6 6 4.6 3 2.5 2 1.6 1.1 0.9 0.7 0.5 0.4 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0 0 0 0 0
+
+== p3-head-r2.jsonl (app start 2)
+Check 3. Reaction 2, typed in the Inspector. 3 launches at Head.
+frames 877, with different ticks 696, ticks 11849 to 12750, frames by the ticks since the frame before {"0": 181, "1": 490, "2": 204, "3": 1}, frames with a bone offset 92
+operator calls 3, refused 0
+probe: calls 350, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 48 ['qa_cat'], loadMs 452.6
+stageMs: mean of the means 0.262, largest max 1.6
+  reaction 1: neck 30, head 24, arms 1.29, spineChest 1.96, hitTick 11996, launchToHit None, below1After 20, perTick 8, perFrame 10.72, length 41, exact False
+    largest offset of each frame (deg): 8 16 24 30 20.5 16.6 13.3 10.5 8.3 5.3 4.3 3.4 2.2 1.8 1.5 1.2 0.9 0.6 0.5 0.3 0.3 0.2 0.2 0.1 0.1 0 0 0 0 0 0
+  reaction 2: neck 30, head 24.47, arms 1.29, spineChest 1.96, hitTick 12234, launchToHit None, below1After 21, perTick 8, perFrame 10.72, length 42, exact False
+    largest offset of each frame (deg): 10 18 26 30 20.5 16.6 13.3 8.3 6.6 5.3 4.3 2.8 2.2 1.5 0.9 0.8 0.5 0.3 0.3 0.2 0.1 0.1 0.1 0 0 0 0 0 0
+  reaction 3: neck 30, head 24.47, arms 1.29, spineChest 1.96, hitTick 12474, launchToHit None, below1After 21, perTick 8, perFrame 16, length 41, exact False
+    largest offset of each frame (deg): 10 26 30 25.2 20.5 13.3 10.5 8.3 6.6 5.3 3.4 2.8 2.2 1.8 1.5 1.2 0.9 0.6 0.5 0.4 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0 0 0 0 0
+
+== p3-head-collide-off.jsonl (app start 2)
+Check 7. Collide cleared in the Inspector. 3 launches at Head, each refused.
+frames 841, with different ticks 710, ticks 28273 to 29174, frames by the ticks since the frame before {"0": 131, "1": 520, "2": 186, "3": 3}, frames with a bone offset 0
+operator calls 3, refused 3: {"code": "INVALID_INPUT", "ids": ["throw"], "message": "Character has no physics bodies"}
+probe: calls 353, engine ['ready'], resets 0, characterBodies [0], props [2], calls that list a character in reacting 0 [], loadMs 452.6
+stageMs: mean of the means 0.092, largest max 0.7
+
+== p3-flight.jsonl (app start 2)
+Check 7. 3 launches at Head with Collide on; an operator patch cleared Collide about 0.1 s after each launch.
+frames 853, with different ticks 716, ticks 33017 to 33918, frames by the ticks since the frame before {"0": 137, "1": 531, "2": 182, "3": 2}, frames with a bone offset 0
+operator calls 10, refused 0
+probe: calls 355, engine ['ready'], resets 0, characterBodies [17, 0], props [2], calls that list a character in reacting 0 [], loadMs 452.6
+stageMs: mean of the means 0.214, largest max 0.7
+
+== p3-behind.jsonl (app start 2)
+For the pictures and check 4: 3 single launches of ball 2 from behind. Reaction 1.
+frames 848, with different ticks 730, ticks 36910 to 37810, frames by the ticks since the frame before {"0": 118, "1": 560, "2": 167, "3": 2}, frames with a bone offset 86
+operator calls 3, refused 0
+probe: calls 356, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 43 ['qa_cat'], loadMs 452.6
+stageMs: mean of the means 0.238, largest max 1.2
+  reaction 1: neck 7.92, head 7.39, arms 3.88, spineChest 4.34, hitTick 37053, launchToHit None, below1After 14, perTick 3.8, perFrame 4.32, length 37, exact True
+    largest offset of each frame (deg): 3.8 6.7 7.8 7.9 4.3 3.7 3 2.4 1.9 1.3 1.1 0.9 0.6 0.4 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0
+  reaction 2: neck 7.92, head 7.39, arms 4.02, spineChest 4.5, hitTick 37295, launchToHit None, below1After 14, perTick 3.33, perFrame 6.65, length 37, exact False
+    largest offset of each frame (deg): 6.7 7.8 7.9 5.3 4.3 3.7 3 2.4 1.6 1.3 1.1 0.9 0.7 0.6 0.5 0.4 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0
+  reaction 3: neck 7.92, head 7.39, arms 3.88, spineChest 4.34, hitTick 37535, launchToHit None, below1After 15, perTick 3.8, perFrame 4.32, length 37, exact False
+    largest offset of each frame (deg): 3.8 6.7 7.8 7.9 4.3 3.7 3 1.9 1.6 1.1 0.7 0.6 0.5 0.4 0.3 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0
+
+== p3-long.jsonl (app start 2)
+Check 5. 90 launches at Head, one each 2 s, 184 s. Reaction 1. A probe call each 0.5 s.
+frames 10762, with different ticks 9081, ticks 38006 to 49048, frames by the ticks since the frame before {"0": 1681, "1": 7130, "2": 1938, "3": 12}, frames with a bone offset 2972
+operator calls 90, refused 0
+probe: calls 364, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 126 ['qa_cat'], loadMs 452.6
+stageMs: mean of the means 0.258, largest max 1.5. By minute, from the first probe call (calls, mean of the means, range of the means, largest max): first minute 119, 0.267, 0.213 to 0.362, 1.5; second minute 119, 0.253, 0.197 to 0.328, 1.3; last minute 119, 0.253, 0.195 to 0.330, 1.1. No call had a max above 2 ms.
+largest change in one frame: 16.01 deg on the neck (5.09 to 21.11) in a frame with 3 ticks. Ticks without an offset between 2 reactions: 79 to 82. No value was not finite.
+reactions (neck, head, below 1 deg after, largest change in one tick, in one frame, length, frames at the two ends had 1 tick):
+   1 21.11 18.96 20 6.35 6.35 41 no
+   2 21.11 18.96 21 5.72 11.44 40 no
+   3 21.11 18.96 20 6.35 9.66 40 no
+   4 21.11 18.96 20 6.35 6.35 41 yes
+   5 21.11 18.96 20 6.00 12.00 41 yes
+   6 21.11 18.96 20 6.00 12.00 41 yes
+   7 21.11 18.96 20 5.72 11.44 41 no
+   8 21.11 18.96 20 6.35 6.35 41 yes
+   9 21.11 18.96 20 6.35 9.66 41 yes
+  10 19.85 17.10 20 6.35 6.35 41 yes
+  11 21.11 18.96 20 6.35 6.35 41 yes
+  12 21.11 18.96 20 6.35 6.35 41 yes
+  13 21.11 18.96 21 6.35 6.35 40 no
+  14 21.11 18.96 20 6.35 6.35 41 yes
+  15 21.11 18.96 20 6.35 9.66 41 yes
+  16 21.11 18.96 20 6.00 12.00 41 yes
+  17 19.85 17.10 20 6.00 12.00 41 yes
+  18 21.11 18.96 20 5.72 11.44 41 no
+  19 21.11 18.96 20 6.00 12.00 40 no
+  20 21.11 18.96 21 6.35 9.66 42 no
+  21 21.11 18.96 20 6.35 6.35 40 no
+  22 21.11 18.96 21 6.35 6.35 40 no
+  23 21.11 18.96 20 6.00 12.00 41 yes
+  24 19.85 17.10 20 6.35 6.35 41 yes
+  25 21.11 18.96 20 6.35 9.66 41 yes
+  26 21.11 18.96 21 6.35 6.35 42 no
+  27 21.11 18.96 20 6.35 6.35 41 yes
+  28 21.11 18.96 21 6.35 6.35 42 no
+  29 19.85 17.10 20 6.35 6.35 41 no
+  30 21.11 18.96 20 6.35 6.35 41 yes
+  31 19.85 17.10 21 6.35 6.35 41 yes
+  32 21.11 18.96 21 6.35 6.35 41 yes
+  33 21.11 18.96 21 6.35 6.35 42 no
+  34 21.11 18.96 20 6.35 6.35 41 no
+  35 21.11 18.96 20 6.35 6.35 41 yes
+  36 21.11 18.96 20 6.00 12.00 41 yes
+  37 19.85 17.10 20 6.35 6.35 41 yes
+  38 21.11 18.96 20 6.35 6.35 41 yes
+  39 21.11 18.96 21 6.35 6.35 42 no
+  40 21.11 18.96 20 6.00 12.00 40 no
+  41 21.11 18.96 20 6.00 12.00 41 yes
+  42 21.11 18.96 20 5.72 11.44 41 no
+  43 21.11 18.96 20 5.72 11.44 41 no
+  44 21.11 18.96 21 6.35 6.35 42 no
+  45 21.11 18.96 20 6.35 6.35 41 yes
+  46 21.11 18.96 21 6.35 9.66 41 yes
+  47 21.11 18.96 21 6.35 6.35 41 no
+  48 21.11 18.96 20 5.72 11.44 41 no
+  49 21.11 18.96 21 6.35 9.66 40 no
+  50 21.11 18.96 20 6.35 6.35 41 no
+  51 21.11 18.96 21 6.35 6.35 42 no
+  52 19.85 17.10 21 6.35 6.35 41 no
+  53 21.11 18.96 21 6.35 9.66 41 no
+  54 19.85 17.10 21 6.35 6.35 42 no
+  55 21.11 18.96 20 6.35 6.35 41 yes
+  56 19.85 17.10 20 6.35 6.35 40 no
+  57 19.85 17.10 20 6.00 12.00 40 no
+  58 21.11 18.96 21 6.35 6.35 41 no
+  59 21.11 18.96 20 6.00 12.00 41 yes
+  60 19.85 17.10 20 6.35 6.35 41 no
+  61 21.11 18.96 20 6.00 12.00 40 no
+  62 19.85 17.10 20 6.35 6.35 40 no
+  63 19.85 17.10 21 6.35 6.35 42 no
+  64 21.11 18.96 20 5.34 16.01 41 yes
+  65 21.11 18.96 20 6.00 12.00 41 yes
+  66 21.11 18.96 20 6.00 12.00 41 yes
+  67 21.11 18.96 21 6.35 6.35 41 no
+  68 21.11 18.96 20 6.35 6.35 41 yes
+  69 21.11 18.96 21 6.35 9.66 41 yes
+  70 21.11 18.96 20 6.35 9.66 40 no
+  71 19.85 17.10 21 6.35 6.35 41 no
+  72 19.85 17.10 21 6.35 6.35 41 yes
+  73 19.85 17.10 20 6.35 6.35 41 yes
+  74 21.11 18.96 21 6.35 9.66 41 no
+  75 21.11 18.96 21 5.72 11.44 41 no
+  76 19.85 17.10 20 6.35 6.35 41 no
+  77 19.85 17.10 21 6.35 6.35 41 no
+  78 21.11 18.96 20 6.35 9.66 40 no
+  79 21.11 18.96 20 6.35 6.35 41 no
+  80 21.11 18.96 20 6.35 6.35 40 no
+  81 21.11 18.96 20 6.35 6.35 40 no
+  82 21.11 18.96 20 5.72 11.44 41 no
+  83 21.11 18.96 20 6.35 9.66 41 no
+  84 21.11 18.96 20 6.00 12.00 41 yes
+  85 21.11 18.96 22 6.35 6.35 42 no
+  86 21.11 18.96 20 5.72 11.44 41 no
+  87 21.11 18.96 21 6.35 6.35 40 no
+  88 21.11 18.96 20 6.35 9.66 40 no
+  89 21.11 18.96 20 6.00 12.00 41 yes
+  90 21.11 18.96 22 6.35 6.35 42 no
+
+== p3-calm2.jsonl (app start 2)
+Check 1. No launch, 10 s.
+frames 600, with different ticks 484, ticks 54313 to 54913, frames by the ticks since the frame before {"0": 116, "1": 366, "2": 117}, frames with a bone offset 0
+operator calls 0, refused 0
+probe: calls 49, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 0 [], loadMs 452.6
+stageMs: mean of the means 0.15, largest max 0.4
+
+== p3-hips-s3.jsonl (app start 3)
+Check 2. 2 launches at Hips.
+frames 650, with different ticks 591, ticks 2438 to 3098, frames by the ticks since the frame before {"0": 59, "1": 520, "2": 70}, frames with a bone offset 0
+operator calls 2, refused 0
+probe: calls 255, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 0 [], loadMs 254.9
+stageMs: mean of the means 0.258, largest max 7.2
+
+== p3-second-s3.jsonl (app start 3)
+Check 4. The 3 pairs again.
+frames 1245, with different ticks 1138, ticks 3121 to 4382, frames by the ticks since the frame before {"0": 107, "1": 1013, "2": 124}, frames with a bone offset 134
+operator calls 6, refused 0
+probe: calls 487, engine ['ready'], resets 0, characterBodies [17], props [2], calls that list a character in reacting 59 ['qa_cat'], loadMs 254.9
+stageMs: mean of the means 0.284, largest max 3.2
+  reaction 1: neck 21.11, head 18.96, arms 3.92, spineChest 4.46, hitTick 3267, launchToHit None, below1After 28, perTick 6.35, perFrame 6.35, length 51, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 17.2 14.4 11.8 9.5 7.6 5 4 3.2 1.7 6.8 7.2 4.7 4.3 3.7 3 2.4 1.9 1.2 1 0.8 0.7 0.5 0.4 0.3 0.2 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0 0
+  reaction 2: neck 21.11, head 18.96, arms 3.92, spineChest 4.46, hitTick 3627, launchToHit None, below1After 28, perTick 6.35, perFrame 6.35, length 51, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 19.9 17.2 14.4 11.8 9.5 6.1 5 4 3.2 1.7 6.8 7.2 4.7 4.3 3.7 3 2.4 1.9 1.5 1 0.8 0.7 0.5 0.4 0.4 0.3 0.2 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0 0 0
+  reaction 3: neck 21.11, head 18.96, arms 3.89, spineChest 4.45, hitTick 3988, launchToHit None, below1After 27, perTick 6.35, perFrame 8.71, length 50, exact True
+    largest offset of each frame (deg): 5.1 11.4 17.1 21.1 19.9 17.2 14.4 11.8 9.5 7.6 6.1 5 4 4.9 6.6 7.1 4.6 4.3 3.7 3 2.4 1.9 1.5 1 0.8 0.7 0.5 0.4 0.3 0.2 0.2 0.2 0.1 0.1 0.1 0.1 0 0 0 0 0 0 0

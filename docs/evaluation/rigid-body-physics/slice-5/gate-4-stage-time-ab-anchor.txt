@@ -1,0 +1,213 @@
+# Gate item 4 of slice 5: the stage time of the first code and of the new code, run in turn on one Mac (2026-12-23, 14:41 to 15:15 UTC).
+# Two release bundles, each built in the same worktree one after the other with the same command (pnpm build; tauri build --bundles app, Cargo strip off, the separate identity com.oshi-connect.opensekai.physicsqa).
+# "first": the tree of HEAD with the 4 files engine.ts, rapier-engine.ts, reaction.ts, and stage.ts of packages/session/src/physics/ from 670c0d20. These 4 files are the only files outside the documents and the tests that differ between 670c0d20 and HEAD. Binary sha256 2967edd6e7cbea21...
+#   The built frontend of this bundle: worker chunk worker-B7wzYTTi.js with 0 times "parentBone"; rapier-engine-DOr_t3uD.js with 1 time "setAnchor1".
+# "new": the tree of HEAD (the physics code of 54600910). Binary sha256 a51981c3e610768e...
+#   The built frontend of this bundle: worker chunk worker-D1UwXcC_.js with 2 times "parentBone"; rapier-engine-DqeZDmio.js with 2 times "setAnchor1".
+# Order of the runs: first, new, new, first, new, first. Each run: app start, scene setup (Catboy and one ball), 30 s wait, then g4.py with 60 s for each of the 4 states, then the app is stopped. One app at a time.
+# The lid was closed and the screen was locked. No build, no test run, and no VM of this work ran during the runs. Other work used the Mac: the 1-minute load average was 5.4 to 7.3.
+# The line "Debug build" in the header of each run is a fixed text of the script. Each run here is a release bundle.
+
+## Summary: stage time in ms for a tick (stageMs of the probe, 4 probe calls in a second)
+state | value | r1-first | r2-new | r3-new | r4-first | r5-new | r6-first
+two-calm-2-props | mean of the probe means | 0.942 | 0.931 | 0.908 | 0.917 | 0.901 | 0.92
+two-calm-2-props | largest frame | 16 | 20 | 14 | 13 | 17 | 15
+two-calm-2-props | ticks with no frame of their own, percent | 4.56 | 20.19 | 10.95 | 13.26 | 10.39 | 23.66
+two-calm-2-props | frames with more than 4 ticks | 1 | 5 | 2 | 0 | 2 | 2
+two-calm-2-props | 1-minute load average at the end of the state | 6.6 | 7.26 | 6.12 | 6.79 | 6.4 | 6.31
+two-react-2-props | mean of the probe means | 1.252 | 1.262 | 1.237 | 1.24 | 1.159 | 1.198
+two-react-2-props | mean while both characters react | 1.267 | 1.302 | 1.235 | 1.239 | 1.187 | 1.231
+two-react-2-props | estimate for the frames of a reaction only | 1.804 | 1.817 | 1.861 | 1.816 | 1.696 | 1.735
+two-react-2-props | largest frame | 29 | 17 | 39 | 22 | 41 | 25
+two-react-2-props | ticks with no frame of their own, percent | 4.24 | 19.11 | 12.18 | 13.48 | 11.45 | 25.29
+two-react-2-props | frames with more than 4 ticks | 3 | 2 | 2 | 2 | 1 | 1
+two-react-2-props | 1-minute load average at the end of the state | 6.54 | 7.15 | 5.91 | 6.38 | 6.73 | 6.9
+two-calm-16-props | mean of the probe means | 1.289 | 1.356 | 1.303 | 1.287 | 1.172 | 1.272
+two-calm-16-props | largest frame | 26 | 20 | 22 | 45 | 13 | 69
+two-calm-16-props | ticks with no frame of their own, percent | 5.98 | 19.85 | 14.63 | 14.44 | 13.06 | 27.49
+two-calm-16-props | frames with more than 4 ticks | 1 | 2 | 2 | 2 | 0 | 2
+two-calm-16-props | 1-minute load average at the end of the state | 6.77 | 6.28 | 6.53 | 6.27 | 6.44 | 6.29
+two-react-16-props | mean of the probe means | 1.492 | 1.704 | 1.653 | 1.606 | 1.447 | 1.584
+two-react-16-props | mean while both characters react | 1.527 | 1.773 | 1.703 | 1.622 | 1.5 | 1.681
+two-react-16-props | estimate for the frames of a reaction only | 2.009 | 2.324 | 2.278 | 2.215 | 1.937 | 2.112
+two-react-16-props | largest frame | 27 | 22 | 21 | 30 | 19 | 61
+two-react-16-props | ticks with no frame of their own, percent | 5.61 | 20.22 | 15.61 | 16.76 | 12.84 | 27.46
+two-react-16-props | frames with more than 4 ticks | 0 | 1 | 2 | 1 | 0 | 1
+two-react-16-props | 1-minute load average at the end of the state | 6.89 | 7.13 | 6.68 | 6.39 | 6.44 | 6.15
+- | loadMs | 404 | 346 | 271 | 335 | 363 | 351
+
+## The two bundles: mean of the 3 runs of each, the difference, and the spread between the 3 runs of one bundle ((largest - smallest) / mean)
+state | value | first: 3 runs | new: 3 runs | mean first | mean new | new against first | spread first | spread new
+two-calm-2-props | mean of the probe means | [0.942, 0.917, 0.92] | [0.931, 0.908, 0.901] | 0.926 | 0.913 | -1.4% | 2.7% | 3.3%
+two-react-2-props | mean of the probe means | [1.252, 1.24, 1.198] | [1.262, 1.237, 1.159] | 1.230 | 1.219 | -0.9% | 4.4% | 8.4%
+two-react-2-props | mean while both characters react | [1.267, 1.239, 1.231] | [1.302, 1.235, 1.187] | 1.246 | 1.241 | -0.3% | 2.9% | 9.3%
+two-react-2-props | estimate for the frames of a reaction only | [1.804, 1.816, 1.735] | [1.817, 1.861, 1.696] | 1.785 | 1.791 | +0.4% | 4.5% | 9.2%
+two-calm-16-props | mean of the probe means | [1.289, 1.287, 1.272] | [1.356, 1.303, 1.172] | 1.283 | 1.277 | -0.4% | 1.3% | 14.4%
+two-react-16-props | mean of the probe means | [1.492, 1.606, 1.584] | [1.704, 1.653, 1.447] | 1.561 | 1.601 | +2.6% | 7.3% | 16.0%
+two-react-16-props | mean while both characters react | [1.527, 1.622, 1.681] | [1.773, 1.703, 1.5] | 1.610 | 1.659 | +3.0% | 9.6% | 16.5%
+two-react-16-props | estimate for the frames of a reaction only | [2.009, 2.215, 2.112] | [2.324, 2.278, 1.937] | 2.112 | 2.180 | +3.2% | 9.8% | 17.8%
+
+## Reactions in the launch states (each run: 30 launches for each state, one reaction of each character for each launch)
+r1-first two-react-2-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [21.01, 21.14], "listedTicks": {"40": 5, "41": 24, "42": 1}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [21.01, 21.14], "listedTicks": {"40": 5, "41": 24, "42": 1}}; resets [0]; engine ['ready']
+r1-first two-react-16-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [19.87, 21.15], "listedTicks": {"40": 1, "41": 28, "42": 1}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [19.87, 21.15], "listedTicks": {"40": 1, "41": 28, "42": 1}}; resets [0]; engine ['ready']
+r2-new two-react-2-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [19.77, 21.15], "listedTicks": {"40": 4, "41": 20, "42": 6}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [19.77, 21.15], "listedTicks": {"40": 4, "41": 20, "42": 6}}; resets [0]; engine ['ready']
+r2-new two-react-16-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [19.77, 21.16], "listedTicks": {"40": 4, "41": 21, "42": 5}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [19.77, 21.16], "listedTicks": {"40": 4, "41": 21, "42": 5}}; resets [0]; engine ['ready']
+r3-new two-react-2-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [19.76, 21.13], "listedTicks": {"40": 9, "41": 19, "43": 2}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [19.76, 21.13], "listedTicks": {"40": 9, "41": 19, "43": 2}}; resets [0]; engine ['ready']
+r3-new two-react-16-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [21.01, 21.14], "listedTicks": {"40": 2, "41": 16, "42": 12}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [21.01, 21.14], "listedTicks": {"40": 2, "41": 16, "42": 12}}; resets [0]; engine ['ready']
+r4-first two-react-2-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [19.76, 21.13], "listedTicks": {"40": 4, "41": 21, "42": 4, "43": 1}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [19.76, 21.13], "listedTicks": {"40": 4, "41": 21, "42": 4, "43": 1}}; resets [0]; engine ['ready']
+r4-first two-react-16-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [19.76, 21.14], "listedTicks": {"40": 4, "41": 21, "42": 4, "44": 1}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [19.76, 21.14], "listedTicks": {"40": 4, "41": 21, "42": 4, "44": 1}}; resets [0]; engine ['ready']
+r5-new two-react-2-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [19.76, 21.14], "listedTicks": {"40": 4, "41": 25, "42": 1}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [19.76, 21.14], "listedTicks": {"40": 4, "41": 25, "42": 1}}; resets [0]; engine ['ready']
+r5-new two-react-16-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [19.78, 21.15], "listedTicks": {"40": 2, "41": 20, "42": 8}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [19.78, 21.15], "listedTicks": {"40": 2, "41": 20, "42": 8}}; resets [0]; engine ['ready']
+r6-first two-react-2-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [19.76, 21.15], "listedTicks": {"40": 5, "41": 17, "42": 8}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [19.76, 21.15], "listedTicks": {"40": 5, "41": 17, "42": 8}}; resets [0]; engine ['ready']
+r6-first two-react-16-props: launches ok 30 of 30; catboy {"reactions": 30, "ended": 30, "largestAngle": [19.78, 21.15], "listedTicks": {"40": 4, "41": 21, "42": 5}}; catboy2 {"reactions": 30, "ended": 30, "largestAngle": [19.78, 21.15], "listedTicks": {"40": 4, "41": 21, "42": 5}}; resets [0]; engine ['ready']
+
+## Run r1-first
+### run.txt
+run r1-first bundle first sha 2967edd6e7cbea21 start 14:41:17 load before { 5.37 5.69 5.21 }
+app answers after 1s
+setup [{'ok': True, 'data': {'revision': 1}}, {'ok': True, 'data': {'revision': 2}}]
+engine ready after 1s: {"ok":true,"data":{"engine":"ready","error":null,"loadMs":404,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.7333333333333333,"max":2},"resets":0,"skipped":[]}}
+g4 start 14:41:52 load { 5.71 5.75 5.25 }
+g4 exit 0
+g4a exit 0
+g4 end 14:46:48 load { 6.89 6.40 5.69 }
+hash check clean
+### gate-4-stage-time.txt
+# 2 Catboys with the idle animation at x = -0.6 and x = 0.6. One graph launches one ball of 1 kg at the head of each in the same frame, each 2 s. Debug build, session worker of the WebView.
+# probe {"engine":"ready","error":null,"loadMs":404,"props":2,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.7833333333333333,"max":2},"resets":0,"skipped":[]} errors []
+{"state":"two-calm-2-props","seconds":60,"load":[6.6,5.97,5.38],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":0.942,"stageMsMeanRange":[0.617,1.65],"maxValues":{"1":6,"2":173,"3":33,"4":8,"5":8,"10":4,"11":4,"16":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":1,"maxTickGap":7}
+{"state":"two-react-2-props","seconds":60,"load":[6.54,6.1,5.48],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":1.252,"stageMsMeanRange":[0.717,2.367],"maxValues":{"2":55,"3":82,"4":49,"5":11,"6":10,"8":1,"9":11,"11":1,"12":4,"16":12,"29":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":3,"maxTickGap":7,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":79,"stageMsMeanOfThoseCalls":1.267,"stageMsMeanRangeOfThoseCalls":[0.867,2.233],"maxValuesOfThoseCalls":{"2":11,"3":31,"4":18,"5":2,"6":3,"8":1,"9":7,"11":1,"16":5},"catboy":{"reactions":30,"ended":30,"largestAngle":[21.01,21.14],"listedTicks":{"40":5,"41":24,"42":1}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[21.01,21.14],"listedTicks":{"40":5,"41":24,"42":1}}}
+# 14 more Dynamic boxes of 0.3 m at rest on the floor behind the characters: 16 props [{"ok":true,"data":{"revision":17}}]
+# probe {"engine":"ready","error":null,"loadMs":404,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.35,"max":4},"resets":0,"skipped":[]}
+{"state":"two-calm-16-props","seconds":60,"load":[6.77,6.29,5.6],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.289,"stageMsMeanRange":[1,2.183],"maxValues":{"2":103,"3":92,"4":17,"5":12,"6":4,"7":4,"15":4,"26":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":1,"maxTickGap":11}
+{"state":"two-react-16-props","seconds":60,"load":[6.89,6.4,5.69],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.492,"stageMsMeanRange":[0.95,2.35],"maxValues":{"2":23,"3":107,"4":73,"5":11,"6":2,"7":1,"8":8,"9":7,"13":4,"27":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":0,"maxTickGap":3,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":81,"stageMsMeanOfThoseCalls":1.527,"stageMsMeanRangeOfThoseCalls":[1.15,2.2],"maxValuesOfThoseCalls":{"2":1,"3":31,"4":35,"5":6,"7":1,"8":3,"9":1,"13":3},"catboy":{"reactions":30,"ended":30,"largestAngle":[19.87,21.15],"listedTicks":{"40":1,"41":28,"42":1}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[19.87,21.15],"listedTicks":{"40":1,"41":28,"42":1}}}
+# probe at the end {"engine":"ready","error":null,"loadMs":404,"props":16,"characterBodies":34,"reacting":[],"steps":0,"stageMs":{"mean":1.5166666666666666,"max":13},"resets":0,"skipped":[]} errors []
+### gate-4-by-launch.txt
+{"state":"two-react-2-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"2":19,"3":7,"4":2,"6":1,"16":1},"median":2,"meanOfTheMeans":0.967},"windowsWithTheHitFrame":{"maxValues":{"3":13,"4":9,"5":1,"6":2,"9":3,"16":2},"median":4,"ninthDecile":9,"launchesWithAMaxOf2OrLess":0,"launchesWithAMaxAbove4":8},"windowWithTheWholeReaction":{"meanOfTheMeans":1.539,"estimatedMeanOfTheReactionFrames":1.804}}
+{"state":"two-react-16-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"2":11,"3":16,"4":2,"9":1},"median":3,"meanOfTheMeans":1.229},"windowsWithTheHitFrame":{"maxValues":{"3":9,"4":15,"5":2,"8":1,"9":2,"13":1},"median":4,"ninthDecile":9,"launchesWithAMaxOf2OrLess":0,"launchesWithAMaxAbove4":6},"windowWithTheWholeReaction":{"meanOfTheMeans":1.762,"estimatedMeanOfTheReactionFrames":2.009}}
+
+## Run r2-new
+### run.txt
+run r2-new bundle new2 sha a51981c3e610768e start 14:46:55 load before { 6.52 6.34 5.67 }
+app answers after 1s
+setup [{'ok': True, 'data': {'revision': 1}}, {'ok': True, 'data': {'revision': 2}}]
+engine ready after 1s: {"ok":true,"data":{"engine":"ready","error":null,"loadMs":346,"props":1,"characterBodies":17,"reacting":[],"steps":0,"stageMs":{"mean":0.8,"max":4},"resets":0,"skipped":[]}}
+g4 start 14:47:30 load { 5.98 6.22 5.66 }
+g4 exit 0
+g4a exit 0
+g4 end 14:52:26 load { 7.13 6.91 6.15 }
+hash check clean
+### gate-4-stage-time.txt
+# 2 Catboys with the idle animation at x = -0.6 and x = 0.6. One graph launches one ball of 1 kg at the head of each in the same frame, each 2 s. Debug build, session worker of the WebView.
+# probe {"engine":"ready","error":null,"loadMs":346,"props":2,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.8166666666666667,"max":2},"resets":0,"skipped":[]} errors []
+{"state":"two-calm-2-props","seconds":60,"load":[7.26,6.62,5.86],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":0.931,"stageMsMeanRange":[0.683,1.8],"maxValues":{"1":1,"2":146,"3":56,"4":18,"5":6,"6":1,"10":4,"13":4,"20":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":5,"maxTickGap":39}
+{"state":"two-react-2-props","seconds":60,"load":[7.15,6.74,5.96],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":1.262,"stageMsMeanRange":[0.8,2.617],"maxValues":{"2":27,"3":93,"4":58,"5":30,"6":5,"7":4,"8":4,"11":1,"12":2,"14":12,"17":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":2,"maxTickGap":7,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":82,"stageMsMeanOfThoseCalls":1.302,"stageMsMeanRangeOfThoseCalls":[0.85,2.617],"maxValuesOfThoseCalls":{"2":4,"3":29,"4":20,"5":11,"6":2,"7":3,"8":3,"14":9,"17":1},"catboy":{"reactions":30,"ended":30,"largestAngle":[19.77,21.15],"listedTicks":{"40":4,"41":20,"42":6}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[19.77,21.15],"listedTicks":{"40":4,"41":20,"42":6}}}
+# 14 more Dynamic boxes of 0.3 m at rest on the floor behind the characters: 16 props [{"ok":true,"data":{"revision":17}}]
+# probe {"engine":"ready","error":null,"loadMs":346,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.0166666666666666,"max":2},"resets":0,"skipped":[]}
+{"state":"two-calm-16-props","seconds":60,"load":[6.28,6.6,5.98],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.356,"stageMsMeanRange":[1.017,2.267],"maxValues":{"2":23,"3":153,"4":19,"5":9,"6":4,"7":9,"9":4,"10":7,"18":4,"19":4,"20":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":2,"maxTickGap":11}
+{"state":"two-react-16-props","seconds":60,"load":[7.13,6.91,6.15],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.704,"stageMsMeanRange":[1.083,3.5],"maxValues":{"2":3,"3":54,"4":75,"5":54,"6":18,"7":3,"8":10,"9":7,"10":3,"11":4,"17":4,"18":1,"22":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":1,"maxTickGap":6,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":83,"stageMsMeanOfThoseCalls":1.773,"stageMsMeanRangeOfThoseCalls":[1.217,3.5],"maxValuesOfThoseCalls":{"3":8,"4":29,"5":23,"6":7,"8":5,"9":3,"10":2,"11":1,"17":2,"22":3},"catboy":{"reactions":30,"ended":30,"largestAngle":[19.77,21.16],"listedTicks":{"40":4,"41":21,"42":5}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[19.77,21.16],"listedTicks":{"40":4,"41":21,"42":5}}}
+# probe at the end {"engine":"ready","error":null,"loadMs":346,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.3166666666666669,"max":5},"resets":0,"skipped":[]} errors []
+### gate-4-by-launch.txt
+{"state":"two-react-2-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"2":16,"3":6,"4":4,"8":1,"11":1,"12":1,"17":1},"median":2,"meanOfTheMeans":0.969},"windowsWithTheHitFrame":{"maxValues":{"3":9,"4":8,"5":6,"6":1,"7":1,"8":1,"14":3,"17":1},"median":4,"ninthDecile":14,"launchesWithAMaxOf2OrLess":0,"launchesWithAMaxAbove4":13},"windowWithTheWholeReaction":{"meanOfTheMeans":1.549,"estimatedMeanOfTheReactionFrames":1.817}}
+{"state":"two-react-16-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"2":1,"3":17,"4":7,"5":2,"7":1,"17":1,"18":1},"median":3,"meanOfTheMeans":1.391},"windowsWithTheHitFrame":{"maxValues":{"3":1,"4":9,"5":11,"6":3,"8":2,"9":1,"11":1,"17":1,"22":1},"median":5,"ninthDecile":11,"launchesWithAMaxOf2OrLess":0,"launchesWithAMaxAbove4":20},"windowWithTheWholeReaction":{"meanOfTheMeans":2.029,"estimatedMeanOfTheReactionFrames":2.324}}
+
+## Run r3-new
+### run.txt
+run r3-new bundle new2 sha a51981c3e610768e start 14:52:32 load before { 6.71 6.83 6.12 }
+app answers after 1s
+setup [{'ok': True, 'data': {'revision': 1}}, {'ok': True, 'data': {'revision': 2}}]
+engine ready after 0s: {"ok":true,"data":{"engine":"ready","error":null,"loadMs":271,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":4.833333333333333,"max":19},"resets":0,"skipped":[]}}
+g4 start 14:53:06 load { 6.22 6.71 6.11 }
+g4 exit 0
+g4a exit 0
+g4 end 14:58:02 load { 6.68 6.51 6.17 }
+hash check clean
+### gate-4-stage-time.txt
+# 2 Catboys with the idle animation at x = -0.6 and x = 0.6. One graph launches one ball of 1 kg at the head of each in the same frame, each 2 s. Debug build, session worker of the WebView.
+# probe {"engine":"ready","error":null,"loadMs":271,"props":2,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.8166666666666667,"max":2},"resets":0,"skipped":[]} errors []
+{"state":"two-calm-2-props","seconds":60,"load":[6.12,6.56,6.11],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":0.908,"stageMsMeanRange":[0.633,1.617],"maxValues":{"2":142,"3":56,"4":17,"5":9,"6":4,"7":4,"8":1,"14":7},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":2,"maxTickGap":6}
+{"state":"two-react-2-props","seconds":60,"load":[5.91,6.44,6.09],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":1.237,"stageMsMeanRange":[0.65,2.55],"maxValues":{"1":1,"2":28,"3":65,"4":40,"5":41,"6":21,"7":17,"8":5,"9":6,"11":4,"15":4,"25":4,"39":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":2,"maxTickGap":6,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":79,"stageMsMeanOfThoseCalls":1.235,"stageMsMeanRangeOfThoseCalls":[0.833,2.267],"maxValuesOfThoseCalls":{"2":1,"3":18,"4":16,"5":18,"6":11,"7":8,"9":1,"11":3,"15":1,"25":2},"catboy":{"reactions":30,"ended":30,"largestAngle":[19.76,21.13],"listedTicks":{"40":9,"41":19,"43":2}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[19.76,21.13],"listedTicks":{"40":9,"41":19,"43":2}}}
+# 14 more Dynamic boxes of 0.3 m at rest on the floor behind the characters: 16 props [{"ok":true,"data":{"revision":17}}]
+# probe {"engine":"ready","error":null,"loadMs":271,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.15,"max":2},"resets":0,"skipped":[]}
+{"state":"two-calm-16-props","seconds":60,"load":[6.53,6.46,6.12],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.303,"stageMsMeanRange":[1,2.283],"maxValues":{"2":49,"3":113,"4":42,"5":12,"6":8,"8":8,"16":4,"22":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":2,"maxTickGap":8}
+{"state":"two-react-16-props","seconds":60,"load":[6.68,6.51,6.17],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.653,"stageMsMeanRange":[1.083,3.083],"maxValues":{"2":10,"3":55,"4":69,"5":47,"6":21,"7":6,"8":8,"9":8,"10":4,"15":4,"20":4,"21":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":2,"maxTickGap":5,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":79,"stageMsMeanOfThoseCalls":1.703,"stageMsMeanRangeOfThoseCalls":[1.25,2.617],"maxValuesOfThoseCalls":{"3":6,"4":25,"5":20,"6":12,"7":5,"8":2,"9":5,"10":3,"15":1},"catboy":{"reactions":30,"ended":30,"largestAngle":[21.01,21.14],"listedTicks":{"40":2,"41":16,"42":12}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[21.01,21.14],"listedTicks":{"40":2,"41":16,"42":12}}}
+# probe at the end {"engine":"ready","error":null,"loadMs":271,"props":16,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":1.3,"max":3},"resets":0,"skipped":[]} errors []
+### gate-4-by-launch.txt
+{"state":"two-react-2-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"1":1,"2":14,"3":7,"4":4,"5":2,"6":1,"8":1},"median":3,"meanOfTheMeans":0.91},"windowsWithTheHitFrame":{"maxValues":{"3":2,"4":6,"5":8,"6":5,"7":4,"9":1,"11":1,"15":1,"25":1,"39":1},"median":5,"ninthDecile":15,"launchesWithAMaxOf2OrLess":0,"launchesWithAMaxAbove4":22},"windowWithTheWholeReaction":{"meanOfTheMeans":1.56,"estimatedMeanOfTheReactionFrames":1.861}}
+{"state":"two-react-16-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"2":4,"3":17,"4":6,"5":2,"6":1},"median":3,"meanOfTheMeans":1.342},"windowsWithTheHitFrame":{"maxValues":{"4":9,"5":9,"6":4,"7":1,"8":2,"9":2,"10":1,"15":1,"21":1},"median":5,"ninthDecile":10,"launchesWithAMaxOf2OrLess":0,"launchesWithAMaxAbove4":21},"windowWithTheWholeReaction":{"meanOfTheMeans":1.982,"estimatedMeanOfTheReactionFrames":2.278}}
+
+## Run r4-first
+### run.txt
+run r4-first bundle first sha 2967edd6e7cbea21 start 14:58:20 load before { 5.88 6.34 6.11 }
+app answers after 1s
+setup [{'ok': True, 'data': {'revision': 1}}, {'ok': True, 'data': {'revision': 2}}]
+engine ready after 0s: {"ok":true,"data":{"engine":"ready","error":null,"loadMs":335,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":33,"max":33},"resets":0,"skipped":[]}}
+g4 start 14:58:54 load { 6.10 6.34 6.12 }
+g4 exit 0
+g4a exit 0
+g4 end 15:03:50 load { 6.39 6.45 6.24 }
+hash check clean
+### gate-4-stage-time.txt
+# 2 Catboys with the idle animation at x = -0.6 and x = 0.6. One graph launches one ball of 1 kg at the head of each in the same frame, each 2 s. Debug build, session worker of the WebView.
+# probe {"engine":"ready","error":null,"loadMs":335,"props":2,"characterBodies":34,"reacting":[],"steps":0,"stageMs":{"mean":0.8,"max":2},"resets":0,"skipped":[]} errors []
+{"state":"two-calm-2-props","seconds":60,"load":[6.79,6.54,6.22],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":0.917,"stageMsMeanRange":[0.617,1.683],"maxValues":{"1":3,"2":174,"3":42,"5":8,"6":4,"8":1,"12":4,"13":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":0,"maxTickGap":4}
+{"state":"two-react-2-props","seconds":60,"load":[6.38,6.47,6.21],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":1.24,"stageMsMeanRange":[0.733,2.9],"maxValues":{"2":43,"3":111,"4":38,"5":9,"6":8,"7":9,"8":4,"9":1,"11":4,"16":4,"17":4,"22":5},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":2,"maxTickGap":6,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":81,"stageMsMeanOfThoseCalls":1.239,"stageMsMeanRangeOfThoseCalls":[0.833,2.5],"maxValuesOfThoseCalls":{"2":5,"3":36,"4":18,"5":4,"6":4,"7":2,"8":3,"11":3,"16":1,"17":3,"22":2},"catboy":{"reactions":30,"ended":30,"largestAngle":[19.76,21.13],"listedTicks":{"40":4,"41":21,"42":4,"43":1}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[19.76,21.13],"listedTicks":{"40":4,"41":21,"42":4,"43":1}}}
+# 14 more Dynamic boxes of 0.3 m at rest on the floor behind the characters: 16 props [{"ok":true,"data":{"revision":17}}]
+# probe {"engine":"ready","error":null,"loadMs":335,"props":16,"characterBodies":34,"reacting":[],"steps":2,"stageMs":{"mean":1.2166666666666666,"max":3},"resets":0,"skipped":[]}
+{"state":"two-calm-16-props","seconds":60,"load":[6.27,6.4,6.2],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.287,"stageMsMeanRange":[0.933,2.55],"maxValues":{"2":55,"3":115,"4":38,"5":15,"6":1,"7":4,"9":4,"12":4,"45":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":2,"maxTickGap":6}
+{"state":"two-react-16-props","seconds":60,"load":[6.39,6.45,6.24],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.606,"stageMsMeanRange":[1,3.033],"maxValues":{"2":13,"3":50,"4":89,"5":31,"6":17,"7":12,"8":8,"9":4,"12":2,"13":1,"14":5,"16":4,"30":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":1,"maxTickGap":6,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":80,"stageMsMeanOfThoseCalls":1.622,"stageMsMeanRangeOfThoseCalls":[1.117,2.417],"maxValuesOfThoseCalls":{"2":1,"3":9,"4":36,"5":7,"6":10,"7":6,"8":6,"13":1,"16":3,"30":1},"catboy":{"reactions":30,"ended":30,"largestAngle":[19.76,21.14],"listedTicks":{"40":4,"41":21,"42":4,"44":1}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[19.76,21.14],"listedTicks":{"40":4,"41":21,"42":4,"44":1}}}
+# probe at the end {"engine":"ready","error":null,"loadMs":335,"props":16,"characterBodies":34,"reacting":[],"steps":2,"stageMs":{"mean":1.15,"max":2},"resets":0,"skipped":[]} errors []
+### gate-4-by-launch.txt
+{"state":"two-react-2-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"2":19,"3":9,"4":1,"7":1},"median":2,"meanOfTheMeans":0.933},"windowsWithTheHitFrame":{"maxValues":{"3":12,"4":8,"5":2,"6":2,"7":1,"8":1,"11":1,"16":1,"17":1,"22":1},"median":4,"ninthDecile":16,"launchesWithAMaxOf2OrLess":0,"launchesWithAMaxAbove4":10},"windowWithTheWholeReaction":{"meanOfTheMeans":1.536,"estimatedMeanOfTheReactionFrames":1.816}}
+{"state":"two-react-16-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"2":6,"3":16,"4":7,"6":1},"median":3,"meanOfTheMeans":1.303},"windowsWithTheHitFrame":{"maxValues":{"3":1,"4":12,"5":5,"6":4,"7":3,"8":2,"14":1,"16":1,"30":1},"median":5,"ninthDecile":14,"launchesWithAMaxOf2OrLess":0,"launchesWithAMaxAbove4":17},"windowWithTheWholeReaction":{"meanOfTheMeans":1.926,"estimatedMeanOfTheReactionFrames":2.215}}
+
+## Run r5-new
+### run.txt
+run r5-new bundle new2 sha a51981c3e610768e start 15:04:01 load before { 6.67 6.50 6.26 }
+app answers after 1s
+setup [{'ok': True, 'data': {'revision': 1}}, {'ok': True, 'data': {'revision': 2}}]
+engine ready after 1s: {"ok":true,"data":{"engine":"ready","error":null,"loadMs":363,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.7,"max":3},"resets":0,"skipped":[]}}
+g4 start 15:04:36 load { 6.56 6.50 6.27 }
+g4 exit 0
+g4a exit 0
+g4 end 15:09:32 load { 7.28 6.66 6.38 }
+hash check clean
+### gate-4-stage-time.txt
+# 2 Catboys with the idle animation at x = -0.6 and x = 0.6. One graph launches one ball of 1 kg at the head of each in the same frame, each 2 s. Debug build, session worker of the WebView.
+# probe {"engine":"ready","error":null,"loadMs":363,"props":2,"characterBodies":34,"reacting":[],"steps":0,"stageMs":{"mean":0.8666666666666667,"max":2},"resets":0,"skipped":[]} errors []
+{"state":"two-calm-2-props","seconds":60,"load":[6.4,6.42,6.26],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":0.901,"stageMsMeanRange":[0.65,1.75],"maxValues":{"1":5,"2":149,"3":44,"4":26,"5":4,"7":4,"17":8},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":2,"maxTickGap":7}
+{"state":"two-react-2-props","seconds":60,"load":[6.73,6.48,6.29],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":1.159,"stageMsMeanRange":[0.767,2.533],"maxValues":{"1":1,"2":52,"3":110,"4":52,"5":9,"6":4,"9":4,"13":4,"41":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":1,"maxTickGap":5,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":82,"stageMsMeanOfThoseCalls":1.187,"stageMsMeanRangeOfThoseCalls":[0.817,2.367],"maxValuesOfThoseCalls":{"2":7,"3":38,"4":25,"5":3,"6":2,"9":2,"13":3,"41":2},"catboy":{"reactions":30,"ended":30,"largestAngle":[19.76,21.14],"listedTicks":{"40":4,"41":25,"42":1}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[19.76,21.14],"listedTicks":{"40":4,"41":25,"42":1}}}
+# 14 more Dynamic boxes of 0.3 m at rest on the floor behind the characters: 16 props [{"ok":true,"data":{"revision":17}}]
+# probe {"engine":"ready","error":null,"loadMs":363,"props":16,"characterBodies":34,"reacting":[],"steps":0,"stageMs":{"mean":1.25,"max":2},"resets":0,"skipped":[]}
+{"state":"two-calm-16-props","seconds":60,"load":[6.44,6.48,6.3],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.172,"stageMsMeanRange":[0.967,1.517],"maxValues":{"2":140,"3":71,"4":17,"5":4,"11":4,"13":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":0,"maxTickGap":3}
+{"state":"two-react-16-props","seconds":60,"load":[6.44,6.49,6.32],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.447,"stageMsMeanRange":[0.817,1.933],"maxValues":{"2":25,"3":57,"4":102,"5":14,"6":18,"7":4,"8":4,"14":4,"16":8,"19":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":0,"maxTickGap":4,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":79,"stageMsMeanOfThoseCalls":1.5,"stageMsMeanRangeOfThoseCalls":[1.083,1.933],"maxValuesOfThoseCalls":{"2":1,"3":11,"4":45,"5":5,"6":7,"8":2,"14":2,"16":3,"19":3},"catboy":{"reactions":30,"ended":30,"largestAngle":[19.78,21.15],"listedTicks":{"40":2,"41":20,"42":8}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[19.78,21.15],"listedTicks":{"40":2,"41":20,"42":8}}}
+# probe at the end {"engine":"ready","error":null,"loadMs":363,"props":16,"characterBodies":34,"reacting":[],"steps":0,"stageMs":{"mean":1.0833333333333333,"max":3},"resets":0,"skipped":[]} errors []
+### gate-4-by-launch.txt
+{"state":"two-react-2-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"1":1,"2":20,"3":8,"4":1},"median":2,"meanOfTheMeans":0.888},"windowsWithTheHitFrame":{"maxValues":{"3":14,"4":10,"5":2,"6":1,"9":1,"13":1,"41":1},"median":4,"ninthDecile":9,"launchesWithAMaxOf2OrLess":0,"launchesWithAMaxAbove4":6},"windowWithTheWholeReaction":{"meanOfTheMeans":1.44,"estimatedMeanOfTheReactionFrames":1.696}}
+{"state":"two-react-16-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"2":9,"3":13,"4":5,"16":2,"19":1},"median":3,"meanOfTheMeans":1.189},"windowsWithTheHitFrame":{"maxValues":{"3":3,"4":16,"5":3,"6":3,"8":1,"14":1,"16":2,"19":1},"median":4,"ninthDecile":16,"launchesWithAMaxOf2OrLess":0,"launchesWithAMaxAbove4":11},"windowWithTheWholeReaction":{"meanOfTheMeans":1.701,"estimatedMeanOfTheReactionFrames":1.937}}
+
+## Run r6-first
+### run.txt
+run r6-first bundle first sha 2967edd6e7cbea21 start 15:09:42 load before { 6.70 6.56 6.35 }
+app answers after 1s
+setup [{'ok': True, 'data': {'revision': 1}}, {'ok': True, 'data': {'revision': 2}}]
+engine ready after 1s: {"ok":true,"data":{"engine":"ready","error":null,"loadMs":351,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.7666666666666667,"max":8},"resets":0,"skipped":[]}}
+g4 start 15:10:18 load { 6.63 6.56 6.35 }
+g4 exit 0
+g4a exit 0
+g4 end 15:15:14 load { 6.15 6.41 6.34 }
+hash check clean
+### gate-4-stage-time.txt
+# 2 Catboys with the idle animation at x = -0.6 and x = 0.6. One graph launches one ball of 1 kg at the head of each in the same frame, each 2 s. Debug build, session worker of the WebView.
+# probe {"engine":"ready","error":null,"loadMs":351,"props":2,"characterBodies":34,"reacting":[],"steps":1,"stageMs":{"mean":0.8333333333333334,"max":2},"resets":0,"skipped":[]} errors []
+{"state":"two-calm-2-props","seconds":60,"load":[6.31,6.47,6.34],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":0.92,"stageMsMeanRange":[0.683,1.65],"maxValues":{"1":1,"2":140,"3":56,"4":16,"5":11,"6":4,"9":4,"12":4,"15":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":2,"maxTickGap":6}
+{"state":"two-react-2-props","seconds":60,"load":[6.9,6.6,6.39],"probeCalls":240,"props":[2],"characterBodies":[34],"stageMsMeanOfTheCalls":1.198,"stageMsMeanRange":[0.567,2.533],"maxValues":{"2":44,"3":63,"4":63,"5":20,"6":14,"7":12,"8":3,"9":3,"10":6,"15":4,"19":4,"25":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":1,"maxTickGap":7,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":84,"stageMsMeanOfThoseCalls":1.231,"stageMsMeanRangeOfThoseCalls":[0.767,2.3],"maxValuesOfThoseCalls":{"2":7,"3":14,"4":30,"5":11,"6":7,"7":6,"9":1,"10":3,"19":2,"25":3},"catboy":{"reactions":30,"ended":30,"largestAngle":[19.76,21.15],"listedTicks":{"40":5,"41":17,"42":8}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[19.76,21.15],"listedTicks":{"40":5,"41":17,"42":8}}}
+# 14 more Dynamic boxes of 0.3 m at rest on the floor behind the characters: 16 props [{"ok":true,"data":{"revision":17}}]
+# probe {"engine":"ready","error":null,"loadMs":351,"props":16,"characterBodies":34,"reacting":[],"steps":0,"stageMs":{"mean":1.2333333333333334,"max":3},"resets":0,"skipped":[]}
+{"state":"two-calm-16-props","seconds":60,"load":[6.29,6.5,6.37],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.272,"stageMsMeanRange":[0.967,2.333],"maxValues":{"2":16,"3":125,"4":53,"5":13,"6":13,"8":5,"9":3,"15":4,"40":4,"69":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":2,"maxTickGap":6}
+{"state":"two-react-16-props","seconds":60,"load":[6.15,6.41,6.34],"probeCalls":240,"props":[16],"characterBodies":[34],"stageMsMeanOfTheCalls":1.584,"stageMsMeanRange":[0.617,2.933],"maxValues":{"2":5,"3":62,"4":85,"5":52,"6":8,"7":6,"8":3,"9":1,"15":3,"16":7,"25":4,"61":4},"resets":[0],"engine":["ready"],"framesWithMoreThan4Ticks":1,"maxTickGap":7,"launches":30,"launchesOk":30,"callsWith2CharactersInReacting":78,"stageMsMeanOfThoseCalls":1.681,"stageMsMeanRangeOfThoseCalls":[1.167,2.933],"maxValuesOfThoseCalls":{"3":7,"4":30,"5":27,"6":2,"7":3,"15":2,"16":3,"25":1,"61":3},"catboy":{"reactions":30,"ended":30,"largestAngle":[19.78,21.15],"listedTicks":{"40":4,"41":21,"42":5}},"catboy2":{"reactions":30,"ended":30,"largestAngle":[19.78,21.15],"listedTicks":{"40":4,"41":21,"42":5}}}
+# probe at the end {"engine":"ready","error":null,"loadMs":351,"props":16,"characterBodies":34,"reacting":[],"steps":0,"stageMs":{"mean":1.7,"max":13},"resets":0,"skipped":[]} errors []
+### gate-4-by-launch.txt
+{"state":"two-react-2-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"2":23,"3":3,"4":1,"5":1,"10":1,"15":1},"median":2,"meanOfTheMeans":0.928},"windowsWithTheHitFrame":{"maxValues":{"2":1,"3":4,"4":12,"5":3,"6":3,"7":3,"9":1,"10":1,"19":1,"25":1},"median":4,"ninthDecile":10,"launchesWithAMaxOf2OrLess":1,"launchesWithAMaxAbove4":13},"windowWithTheWholeReaction":{"meanOfTheMeans":1.479,"estimatedMeanOfTheReactionFrames":1.735}}
+{"state":"two-react-16-props","launchesFound":30,"windowWithoutAReaction":{"maxValues":{"2":2,"3":17,"4":6,"5":2,"7":1,"16":1,"25":1},"median":3,"meanOfTheMeans":1.316},"windowsWithTheHitFrame":{"maxValues":{"3":1,"4":12,"5":12,"6":1,"7":1,"16":1,"25":1,"61":1},"median":5,"ninthDecile":16,"launchesWithAMaxOf2OrLess":0,"launchesWithAMaxAbove4":17},"windowWithTheWholeReaction":{"meanOfTheMeans":1.86,"estimatedMeanOfTheReactionFrames":2.112}}
+

@@ -28,7 +28,7 @@ import { TRACKING_NODES } from './tracking';
 import { YOUTUBE_NODES } from './youtube';
 export { MAX_NODE_BONES } from './character';
 export { DEFAULT_OVERLAY_MASK } from './character';
-export { MATERIAL_EASING, MAX_MATERIAL_TRANSITION_SECONDS } from './prop';
+export { LAUNCH_BONES, LAUNCH_SPEED_DEFAULT, LAUNCH_SPEED_MAX, LAUNCH_SPEED_MIN, MATERIAL_EASING, MAX_MATERIAL_TRANSITION_SECONDS, type LaunchBone } from './prop';
 export { PENDULUM_DEFAULT_ARM, PENDULUM_DEFAULT_INPUT, PENDULUM_INPUT_KINDS, TRACKING_LOST_AFTER_SECONDS } from './tracking';
 export { YOUTUBE_NODE_KINDS, YOUTUBE_NODE_OUTPUTS, isYouTubeNodeType, type YouTubeNodeType } from './youtube';
 
@@ -106,7 +106,7 @@ export function pruneInlineInputs<N extends BlueprintNode>(node: N, ports: PortS
  return (kept.length === 0 ? rest : { ...rest, inputs: Object.fromEntries(kept) }) as N;
 }
 
-const SAMPLE: DefaultRefs = { entityId: 'entity', material: 'material', propId: 'prop', propMaterial: 'material', cameraId: 'camera', outputId: 'output', trackingSourceId: 'source', avatarId: 'avatar', expression: 'happy', keystroke: { code: 'KeyH', control: true, alt: true, shift: false, meta: false }, variables: DATA_TYPES.map(type => ({ id: type, type })), graphId: 'graph' };
+const SAMPLE: DefaultRefs = { entityId: 'entity', material: 'material', propId: 'prop', propMaterial: 'material', dynamicPropId: 'prop', cameraId: 'camera', outputId: 'output', trackingSourceId: 'source', avatarId: 'avatar', expression: 'happy', keystroke: { code: 'KeyH', control: true, alt: true, shift: false, meta: false }, variables: DATA_TYPES.map(type => ({ id: type, type })), graphId: 'graph' };
 // Ports are shown for the default settings; `portsDependOnSettings` marks nodes whose port list changes with them.
 export const blueprintNodeCatalog = () => NODE_DEFINITIONS.map(definition => ({
  type: definition.type, label: definition.label, category: definition.category, keywords: [...definition.keywords],

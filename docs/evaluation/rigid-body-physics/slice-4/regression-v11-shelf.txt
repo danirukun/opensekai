@@ -1,0 +1,4 @@
+# one patch raises the shelf 0.09 m (below the limit of 0.1 m) attempt 1 load average [5.72,8.29,8.98] {"ok":true,"data":{"revision":795}}
+{"shelf":{"framesWithAMove":1,"moveInThatFrame":0.09,"ticksInThatFrame":1,"topAfter":0.79},"box":{"atRest":[1.0989,0.7997,0.0006],"atEnd":[1.7363,0.0999,-0.6647],"peakSpeed":5.379,"largestHeightOfTheCentre":2.4057,"largestHeightAboveTheRestOnTheRaisedShelf":1.5157,"movedInTheLast30Frames":0.0},"maxTickGap":1}
+# one patch raises the shelf 0.3 m (above the limit of 0.1 m) attempt 1 load average [5.98,8.27,8.97] {"ok":true,"data":{"revision":799}}
+{"shelf":{"framesWithAMove":1,"moveInThatFrame":0.3,"ticksInThatFrame":1,"topAfter":1.0},"box":{"atRest":[1.0989,0.7997,0.0006],"atEnd":[1.265,0.0999,-0.1682],"peakSpeed":3.426,"largestHeightOfTheCentre":0.7997,"largestHeightAboveTheRestOnTheRaisedShelf":-0.3003,"movedInTheLast30Frames":0.0},"maxTickGap":1}

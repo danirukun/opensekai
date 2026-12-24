@@ -1,0 +1,6 @@
+load average [8.07,9.82,9.07]
+page {"outputId":"output_main","connected":true,"lastFrame":{"outputId":"output_main","sessionId":"a5e0cc51-6247-4207-bd29-2c720d3adda9","sequence":48673,"tick":50270,"revision":56,"cameraId":"camera_main","backend":"webgpu","cpuMs":2.8000001907348633,"gpuMs":3.2768,"warnings":[],"qualityProfile":"production_v1"},"videoDecoder":"supported","gpuTimer":"supported"}
+graph {"ok":true,"data":{"revision":27,"keystrokes":[]}}
+arc-head-8 run {"ok":true,"data":{"revision":60}} run returned ms after burst start 363 shot ms after burst start [75,124,165,215,276,317,366,419,475,524,575,626,667,724,769,817,873,924,972,1017,1064,1117,1166,1225,1265,1318,1368,1418,1474,1527,1570,1614,1675,1716,1775,1816,1875,1917,1970,2015,2065,2119,2166,2224]
+graph {"ok":true,"data":{"revision":29,"keystrokes":[]}}
+straight-head-3 run {"ok":true,"data":{"revision":62}} run returned ms after burst start 366 shot ms after burst start [60,102,160,202,260,303,350,403,460,503,561,610,653,711,751,800,855,899,951,1010,1050,1103,1159,1205,1251,1312,1361,1401,1452,1504,1561,1620,1667,1728,1766,1827,1869,1926,1975,2018,2076,2129,2167,2220]

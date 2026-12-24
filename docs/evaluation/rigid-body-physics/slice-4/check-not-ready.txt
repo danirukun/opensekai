@@ -1,0 +1,21 @@
+# attempt 1: the two calls went out at the same moment. The run arrived before the patch that makes the prop, so the message is that of a prop that is not there.
+load average [10.44140625,8.3779296875,8.091796875]
+probe before {"engine":"off","error":null,"loadMs":null,"props":0,"characterBodies":0,"reacting":[],"steps":0,"stageMs":null,"resets":0,"skipped":[]}
+graph {"ok":true,"data":{"revision":1,"keystrokes":[]}}
+errors before []
+call {"tool":"scene_patch","sentMs":1,"answeredMs":42,"result":{"ok":true,"data":{"revision":1}}}
+call {"tool":"blueprint_run","sentMs":1,"answeredMs":27,"result":{"ok":false,"error":{"code":"INVALID_INPUT","message":"Prop not found","ids":["throw"]}}}
+errors after [{"graphId":"g_ready","kind":"runtime","error":{"code":"INVALID_INPUT","message":"Prop not found","ids":["throw"]}}]
+probe after {"engine":"ready","error":null,"loadMs":189,"props":1,"characterBodies":17,"reacting":[],"steps":2,"stageMs":{"mean":0.25,"max":1},"resets":0,"skipped":[]}
+run when ready {"ok":true,"data":{"revision":1}}
+errors after the run that applied []
+# attempt 2: the run went out when the answer of the patch arrived. The patch gives the ball the Body Dynamic while no other physical prop is in the scene (the stage is off).
+load average [12.9951171875,9.12255859375,8.3662109375]
+take the Body from the ball {"ok":true,"data":{"revision":2}}
+probe with no physical prop {"engine":"off","error":null,"loadMs":189,"props":0,"characterBodies":0,"reacting":[],"steps":0,"stageMs":null,"resets":0,"skipped":[]}
+errors before []
+call {"tool":"scene_patch","sentMs":0,"answeredMs":9,"result":{"ok":true,"data":{"revision":3}}}
+call {"tool":"blueprint_run","sentMs":9,"answeredMs":14,"result":{"ok":false,"error":{"code":"INVALID_INPUT","message":"Physics is not ready","ids":["throw"]}}}
+call {"tool":"physics_probe","sentMs":14,"answeredMs":23,"result":{"ok":true,"data":{"engine":"ready","error":null,"loadMs":189,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":3,"max":3},"resets":0,"skipped":[]}}}
+errors after [{"graphId":"g_ready","kind":"runtime","error":{"code":"INVALID_INPUT","message":"Physics is not ready","ids":["throw"]}}]
+probe after {"engine":"ready","error":null,"loadMs":189,"props":1,"characterBodies":17,"reacting":[],"steps":1,"stageMs":{"mean":0.3333333333333333,"max":2},"resets":0,"skipped":[]}
