@@ -78,22 +78,10 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      # The UI kit is private and this repository is public: a fork pull request can restore
-      # caches of main, so the UI kit clone must never be in a cache.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: artifacts/models
           key: tracking-models-${{ hashFiles('apps/desktop/src/tracking/models.json') }}
-
-      - name: Clone the UI kit
-        env:
-          OSHI_UI_TOKEN: ${{ secrets.OSHI_UI_TOKEN }}
-          GIT_TERMINAL_PROMPT: '0'
-        run: |
-          target="$HOME/.cache/opensekai/oshi-connect-ui"
-          mkdir -p "$(dirname "$target")"
-          git clone --quiet "https://x-access-token:${OSHI_UI_TOKEN}@github.com/oshi-connect/oshi-connect-ui" "$target"
-          git -C "$target" remote set-url origin https://github.com/oshi-connect/oshi-connect-ui
 
       - name: Set up the workspace
         env:
