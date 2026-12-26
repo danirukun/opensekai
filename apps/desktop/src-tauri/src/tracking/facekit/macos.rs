@@ -356,6 +356,8 @@ struct Frames {
     stopped: AtomicBool,
     first_pts: Mutex<Option<f64>>,
     failures: Mutex<ProcessFailures>,
+    /// True when the last FaceKit result had a face; the callback sets it (R24).
+    face_tracked: Arc<AtomicBool>,
 }
 impl Frames {
     fn on_sample(&self, sample: &CMSampleBuffer) {
@@ -384,7 +386,9 @@ impl Frames {
             CVPixelBufferGetWidth(&image) as f64,
             CVPixelBufferGetHeight(&image) as f64,
         );
-        let faces = detected_faces(&image);
+        let faces = faces_for_frame(self.face_tracked.load(Ordering::SeqCst), || {
+            detected_faces(&image)
+        });
         let fx = 400. * width / 640.;
         let intrinsics = matrix([
             [fx, 0., (width - 1.) / 2.],
@@ -403,9 +407,10 @@ impl Frames {
         ]);
         let light = dictionary(&[("LuxLevel", any(&*NSNumber::new_i32(150)))]);
         let meta = dictionary(&[("version", any(&*NSNumber::new_i32(1)))]);
-        let run = self.run.clone();
+        let (run, tracked) = (self.run.clone(), self.face_tracked.clone());
         let started = Instant::now();
-        let callback = RcBlock::new(move |result: *const c_void| on_result(&run, started, result));
+        let callback =
+            RcBlock::new(move |result: *const c_void| on_result(&run, &tracked, started, result));
         // SAFETY: the pixel buffer and the time dictionary are Core Foundation objects, and a heap
         // block is an Objective-C object. The dictionary retains each of them.
         let input = unsafe {
@@ -442,6 +447,19 @@ impl Frames {
                 run.fail(FaceEvent::Unavailable(UNEXPECTED.into()));
             }
         }
+    }
+}
+
+/// The `DetectedFacesArray` for a frame. FaceKit tracks a face that it found before without a
+/// rectangle, so Vision runs only while FaceKit has no face, and no old rectangle is sent (R24).
+fn faces_for_frame(
+    face_tracked: bool,
+    find: impl FnOnce() -> Retained<NSArray<AnyObject>>,
+) -> Retained<NSArray<AnyObject>> {
+    if face_tracked {
+        NSArray::new()
+    } else {
+        find()
     }
 }
 
@@ -493,7 +511,7 @@ fn detected_faces(image: &CVPixelBuffer) -> Retained<NSArray<AnyObject>> {
 }
 
 /// The FaceKit result block, on the FaceKit thread.
-fn on_result(run: &Weak<Run>, started: Instant, result: *const c_void) {
+fn on_result(run: &Weak<Run>, tracked: &AtomicBool, started: Instant, result: *const c_void) {
     let Some(run) = run.upgrade() else { return };
     if run.cancelled() || run.failing.load(Ordering::SeqCst) {
         return;
@@ -503,6 +521,7 @@ fn on_result(run: &Weak<Run>, started: Instant, result: *const c_void) {
     // (Appendix A), and each Core Foundation object is an Objective-C object.
     let result = unsafe { (result as *const AnyObject).as_ref() };
     let face = autoreleasepool(|_| result.map_or(Ok(None), read_face));
+    tracked.store(matches!(face, Ok(Some(_))), Ordering::SeqCst);
     match face {
         Ok(Some(frame)) => run.send(FaceEvent::Face {
             frame,
@@ -710,6 +729,7 @@ fn open_camera(
         stopped: AtomicBool::new(false),
         first_pts: Mutex::new(None),
         failures: Mutex::default(),
+        face_tracked: Arc::new(AtomicBool::new(false)),
     });
     let delegate = FrameOutput::new(frames.clone());
     // SAFETY: a supported pixel format (420f), and a serial queue for the delegate.
@@ -937,6 +957,15 @@ mod tests {
         let faces = dictionary(&[("tracked_faces", any(&*text))]);
         assert_eq!(read_face(any(&*faces)), Err(BadShape));
         assert_eq!(read_face(any(&*text)), Err(BadShape));
+    }
+
+    #[test]
+    fn vision_runs_only_while_facekit_has_no_face() {
+        let entry = NSNumber::new_i32(0);
+        let found = || NSArray::from_slice(&[any(&*entry)]);
+        assert_eq!(faces_for_frame(false, found).count(), 1);
+        let unused = || -> Retained<NSArray<AnyObject>> { panic!("Vision ran for a tracked face") };
+        assert_eq!(faces_for_frame(true, unused).count(), 0);
     }
 
     // Vision runs on a blank buffer; no camera opens.

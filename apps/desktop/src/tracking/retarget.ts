@@ -24,6 +24,9 @@ function fromBasis(x:Vec3,y:Vec3,z:Vec3):Quat {
  const s=Math.sqrt(1+m22-m00-m11)*2;return normalize([(m02+m20)/s,(m12+m21)/s,s/4,(m10-m01)/s]);
 }
 function point(p:Landmark|undefined):Vec3|null{return p&&[p.x,p.y,p.z].every(Number.isFinite)&&(p.visibility??1)>=.5&&(p.presence??1)>=.5?[p.x,-p.y,-p.z]:null;}
+// The hand model gives no visibility score, and tasks-vision fills `visibility` with 0, so a hand landmark needs finite values only (MediaPipe hands R1).
+function handPoint(p:Landmark|undefined):Vec3|null{return p&&[p.x,p.y,p.z].every(Number.isFinite)?[p.x,-p.y,-p.z]:null;}
+const middle=(a:Vec3,b:Vec3):Vec3=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
 // MediaPipe camera space and the converted pose landmarks share one frame (x image right, y up, z to the camera),
 // so the face matrix needs no reflection. `mirror` is the only reflection.
 function faceRotation(m:number[]|undefined):Quat|null {if(!m||m.length!==16||!m.every(Number.isFinite))return null;const x=unit([m[0],m[1],m[2]]);if(!x)return null;const z=unit(cross(x,[m[4],m[5],m[6]]));if(!z)return null;return fromBasis(x,cross(z,x),z);}
@@ -43,8 +46,9 @@ export function createRetargeter(){
     for(const b of observation.face.blendshapes??[])if(b.categoryName!=='_neutral'&&/^[a-zA-Z][a-zA-Z0-9]{0,63}$/.test(b.categoryName)&&Number.isFinite(b.score)&&Object.keys(expressions).length<64)expressions[b.categoryName]=Math.max(0,Math.min(1,b.score));
    }
    if(config.upperBody&&observation.pose){const p=observation.pose.map(point),ls=p[11],rs=p[12],lh=p[23],rh=p[24];
-    if(ls&&rs&&lh&&rh){const x=unit(sub(ls,rs)),up=unit(sub(ls.map((v,i)=>(v+rs[i])/2) as Vec3,lh.map((v,i)=>(v+rh[i])/2) as Vec3));
-     const z=x&&up?unit(cross(x,up)):null;const chest=x&&z?fromBasis(x,cross(z,x),z):null;
+    // Without the hips (at a desk) the camera up axis takes their place: the chest turns and rolls with the shoulders but does not lean (MediaPipe hands R3).
+    if(ls&&rs){const x=unit(sub(ls,rs)),up=(lh&&rh?unit(sub(middle(ls,rs),middle(lh,rh))):null)??[0,1,0] as Vec3;
+     const z=x?unit(cross(x,up)):null;const chest=x&&z?fromBasis(x,cross(z,x),z):null;
      if(chest){set('chest',chest);global.chest=chest;
       for(const [side,s,e,w,sign] of [['left',11,13,15,1],['right',12,14,16,-1]] as const){const shoulder=p[s],elbow=p[e],wrist=p[w];if(!shoulder||!elbow||!wrist)continue;
        // Solve each child in its parent's frame, so forearms do not repeat upper-arm rotation.
@@ -57,8 +61,11 @@ export function createRetargeter(){
    // The renderer composes normalized local deltas through chest/neck/head.
    // Remove the applied torso orientation so a world-space face is not turned twice.
    if(faceWorld)set('head',mul(inverse(global.chest??I),faceWorld));
-   if(config.hands)for(const hand of observation.hands??[]){if(hand.handedness!=='Left'&&hand.handedness!=='Right')continue;const side=hand.handedness==='Left'?'left':'right',sign=side==='left'?1:-1,p=hand.landmarks.map(point),w=p[0],middle=p[9],index=p[5],little=p[17];if(!w||!middle||!index||!little)continue;
-    const x=unit(sub(middle,w).map(v=>v*sign) as Vec3),across=unit(sub(index,little)),z=x&&across?unit(cross(x,across)):null;if(!x||!z)continue;const palm=fromBasis(x,cross(z,x),z);set(side+'Hand',mul(inverse(global[side+'LowerArm']??I),palm));
+   // The palm frame is identity at the VRM 1 rest hand: the fingers along the arm, the palm down, and the thumb side forward (+Z) (MediaPipe hands R2).
+   if(config.hands)for(const hand of observation.hands??[]){if(hand.handedness!=='Left'&&hand.handedness!=='Right')continue;const side=hand.handedness==='Left'?'left':'right',sign=side==='left'?1:-1,p=hand.landmarks.map(handPoint),w=p[0],knuckle=p[9],index=p[5],little=p[17];if(!w||!knuckle||!index||!little)continue;
+    const x=unit(sub(knuckle,w).map(v=>v*sign) as Vec3),across=sub(index,little),z=x?unit(sub(across,x.map(v=>v*dot(across,x)) as Vec3)):null;if(!x||!z)continue;const palm=fromBasis(x,cross(z,x),z);
+    // The hand rotation is local to the lower arm. Without a tracked lower arm only the fingers go out (MediaPipe hands R4).
+    const arm=global[side+'LowerArm'];if(arm)set(side+'Hand',mul(inverse(arm),palm));
     for(const [start,names] of [[1,['ThumbMetacarpal','ThumbProximal','ThumbDistal']],[5,['IndexProximal','IndexIntermediate','IndexDistal']],[9,['MiddleProximal','MiddleIntermediate','MiddleDistal']],[13,['RingProximal','RingIntermediate','RingDistal']],[17,['LittleProximal','LittleIntermediate','LittleDistal']]] as const){let parent=palm;for(let j=0;j<3;j++){const a=p[start+j],b=p[start+j+1];if(!a||!b)break;const q=fromTo([sign,0,0],rotate(inverse(parent),sub(b,a)));if(!q)break;set(side+names[j],q);parent=mul(parent,q);}}
    }
    if(config.mirror){const mirrored:Record<string,TrackingBone>={};for(const [name,b] of Object.entries(bones))mirrored[sideName(name)]={space:'normalized',rotation:[b.rotation[0],-b.rotation[1],-b.rotation[2],b.rotation[3]]};const e:Record<string,number>={};for(const [name,v] of Object.entries(expressions))e[sideName(name)]=v;return {sourceId,generation,receivedAtMs,bones:mirrored,expressions:e,...(headPosition&&{headPosition:[-headPosition[0],headPosition[1],headPosition[2]] as Vec3})};}

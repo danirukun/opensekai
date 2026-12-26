@@ -28,6 +28,10 @@ The design owns the behaviour and the measured facts. This contract gives the re
 12. Start order: `dlopen` by absolute path and `dlsym` of four functions; `CopySemantics` name list equal to the 51 names in order; camera authorization; `Create` with the spike options; camera with the default format, `420f`, late frames discarded. The API version goes to the host log.
 13. A face entry with a pose or blend shapes of an unexpected shape stops the session with `unavailable`. A face entry with no pose and no blend shapes, or no face entry, is a lost face. If `Process` returns a non-zero status for 30 frames in sequence, the session stops with `unavailable` and "Unexpected FaceKit output", and the camera stops. A zero status sets the count to 0.
 
+### Face finding
+
+24. (2026-12-25, [analysis](../analysis/2026-12-25-facekit-face-finding.md)) The adapter runs the Vision face rectangle request for a frame only when no FaceKit result came yet or the last FaceKit result had no face (a lost face of R13). For each other frame, `DetectedFacesArray` is empty. The adapter does not keep or send an earlier rectangle.
+
 ### Output
 
 14. Expressions: the 51 values of `raw_data.animation.blendshapes` with the canonical ARKit names, plus `tongueOut` when `tongue_out` is present. Each value is clamped to 0..1. A value that is not finite makes the callback invalid.
