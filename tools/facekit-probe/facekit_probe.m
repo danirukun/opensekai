@@ -87,6 +87,15 @@ static NSArray<NSArray<NSString *> *> *phases(void) {
 @property NSArray<NSString *> *names;
 @property double focalAt640;
 @property BOOL callbackInCreate, useDetector, script;
+// Spike (2026-12-25): face-finding modes, split timings, and video replay.
+@property NSString *trackMode;      // vision | every | acquire | acquire-empty
+@property long detectEvery;         // N for `every`
+@property BOOL faceTracked;         // the last result had a tracked face
+@property NSArray *lastDetected;    // the last DetectedFacesArray from Vision
+@property NSDictionary *lastRect;   // the last Vision rect (top-left origin, normalized)
+@property long visionCalls;
+@property NSMutableArray<NSNumber *> *visionWall, *visionCpu, *frameTotal;
+@property NSMutableDictionary<NSNumber *, NSDictionary *> *frameInfo; // frame index -> vision info, read by the callback
 @property double phaseSeconds;
 @property NSFileHandle *out;
 @property double firstPts, startWall, lastPrint;
@@ -96,11 +105,12 @@ static NSArray<NSArray<NSString *> *> *phases(void) {
 @property NSString *phase;
 @property void (^createCallback)(CFDictionaryRef);
 @property double pendingStart;
+@property long pendingFrame;
 @end
 
 @implementation Probe
 
-- (void)handle:(CFDictionaryRef)cf start:(double)start {
+- (void)handle:(CFDictionaryRef)cf start:(double)start frame:(long)frameIndex {
   double lat = (now_s() - start) * 1000;
   NSDictionary *o = (__bridge NSDictionary *)cf;
   char tn[64] = {0};
@@ -113,6 +123,11 @@ static NSArray<NSArray<NSString *> *> *phases(void) {
     if (![o isKindOfClass:NSDictionary.class]) { printf("callback got non-dictionary\n"); return; }
     NSArray *faces = o[@"tracked_faces"];
     NSDictionary *face = [faces isKindOfClass:NSArray.class] ? faces.firstObject : nil;
+    // As in the product adapter, an entry without a pose is a lost face.
+    self.faceTracked = [face isKindOfClass:NSDictionary.class] && face[@"raw_data"][@"pose"][@"rotation"] != nil;
+    NSDictionary *info = self.frameInfo[@(frameIndex)];
+    [self.frameInfo removeObjectForKey:@(frameIndex)];
+    if (info[@"t0"]) [self.frameTotal addObject:@((now_s() - [info[@"t0"] doubleValue]) * 1000)];
     if (!face) {
       self.emptyResults++;
       if (self.emptyResults == 1) { printf("\n== first result WITHOUT a tracked face ==\n"); describe(o, 0, 3); }
@@ -125,7 +140,8 @@ static NSArray<NSArray<NSString *> *> *phases(void) {
     NSDictionary *anim = smooth[@"animation"], *pose = smooth[@"pose"];
     NSArray *bs = floats(anim[@"blendshapes"]);
     double t = now_s() - self.startWall;
-    NSMutableDictionary *line = [@{@"t": @(t), @"phase": self.phase ?: @"", @"lat_ms": @(lat), @"face": @(face != nil)} mutableCopy];
+    NSMutableDictionary *line = [@{@"t": @(t), @"frame": @(frameIndex), @"phase": self.phase ?: @"", @"lat_ms": @(lat), @"face": @(face != nil)} mutableCopy];
+    if (info) { line[@"vision"] = info[@"vision"]; line[@"vis_ms"] = info[@"vis_ms"]; line[@"rect"] = info[@"rect"] ?: NSNull.null; line[@"pts"] = info[@"pts"]; }
     if (o[@"data_failure"]) line[@"data_failure"] = [o[@"data_failure"] description];
     if (face) {
       line[@"conf"] = face[@"confidence"] ?: NSNull.null;
@@ -138,6 +154,7 @@ static NSArray<NSArray<NSString *> *> *phases(void) {
       line[@"eyes"] = @[anim[@"left_eye_pitch"] ?: @0, anim[@"left_eye_yaw"] ?: @0, anim[@"right_eye_pitch"] ?: @0, anim[@"right_eye_yaw"] ?: @0];
       line[@"raw_bs"] = floats(raw[@"animation"][@"blendshapes"]);
       line[@"raw_rot"] = raw[@"pose"][@"rotation"] ?: NSNull.null;
+      line[@"raw_trans"] = raw[@"pose"][@"translation"] ?: NSNull.null;
       line[@"raw_tongue"] = raw[@"animation"][@"tongue_out"] ?: NSNull.null;
       line[@"has_identity"] = @(face[@"identity_coefficients"] != nil);
     }
@@ -168,36 +185,81 @@ static NSArray<NSArray<NSString *> *> *phases(void) {
 - (void)captureOutput:(AVCaptureOutput *)output didOutputSampleBuffer:(CMSampleBufferRef)sb fromConnection:(AVCaptureConnection *)c {
   CVPixelBufferRef pb = CMSampleBufferGetImageBuffer(sb);
   if (!pb) return;
-  double pts = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb));
+  [self processPixelBuffer:pb pts:CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb))];
+}
+
+static double thread_cpu_ms(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+  return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6;
+}
+
+// One Vision face-rectangle pass, as the product adapter does it (a new handler and request each call).
+- (NSArray *)visionFaces:(CVPixelBufferRef)pb rect:(NSDictionary **)rectOut {
+  VNDetectFaceRectanglesRequest *req = [VNDetectFaceRectanglesRequest new];
+  VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCVPixelBuffer:pb orientation:kCGImagePropertyOrientationUp options:@{}];
+  [handler performRequests:@[req] error:nil];
+  VNFaceObservation *f = req.results.firstObject;
+  if (!f) return @[];
+  CGRect bb = f.boundingBox;
+  CGRect top = CGRectMake(bb.origin.x, 1.0 - bb.origin.y - bb.size.height, bb.size.width, bb.size.height);
+  NSDictionary *rect = CFBridgingRelease(CGRectCreateDictionaryRepresentation(top));
+  if (rectOut) *rectOut = rect;
+  return @[@{@"Rect": rect, @"AngleInfoRoll": @(f.roll.doubleValue), @"FaceID": @0}];
+}
+
+- (void)processPixelBuffer:(CVPixelBufferRef)pb pts:(double)pts {
+  double t0 = now_s();
   size_t w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb);
   if (self.frames == 0) {
     self.firstPts = pts;
     OSType f = CVPixelBufferGetPixelFormatType(pb);
-    printf("first frame: %zux%zu format=%c%c%c%c\n", w, h, (char)(f >> 24), (char)(f >> 16), (char)(f >> 8), (char)f);
+    printf("first frame: %zux%zu format=%c%c%c%c iosurface=%d\n", w, h, (char)(f >> 24), (char)(f >> 16), (char)(f >> 8), (char)f,
+           CVPixelBufferGetIOSurface(pb) != NULL);
   }
+  long frameIndex = self.frames;
   self.frames++;
 
+  // Which face rectangle goes to FaceKit for this frame.
+  BOOL tracked;
+  @synchronized(self) { tracked = self.faceTracked; }
+  BOOL runVision = NO;
+  NSString *mode = self.trackMode;
+  if (self.useDetector) runVision = NO;
+  else if ([mode isEqualToString:@"every"]) runVision = (frameIndex % MAX(1, self.detectEvery)) == 0 || !self.lastDetected.count;
+  else if ([mode isEqualToString:@"acquire"] || [mode isEqualToString:@"acquire-empty"]) runVision = !tracked || !self.lastDetected.count;
+  else runVision = YES;
+
   NSArray *detected = @[];
-  if (!self.useDetector) {
-    VNDetectFaceRectanglesRequest *req = [VNDetectFaceRectanglesRequest new];
-    VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCVPixelBuffer:pb orientation:kCGImagePropertyOrientationUp options:@{}];
-    [handler performRequests:@[req] error:nil];
-    VNFaceObservation *f = req.results.firstObject;
-    if (f) {
-      CGRect bb = f.boundingBox;
-      CGRect top = CGRectMake(bb.origin.x, 1.0 - bb.origin.y - bb.size.height, bb.size.width, bb.size.height);
-      NSDictionary *rect = CFBridgingRelease(CGRectCreateDictionaryRepresentation(top));
-      detected = @[@{@"Rect": rect, @"AngleInfoRoll": @(f.roll.doubleValue), @"FaceID": @0}];
-    } else {
-      self.noFace++;
+  NSDictionary *rect = nil;
+  double visWall = 0;
+  if (runVision) {
+    double c0 = thread_cpu_ms(), w0 = now_s();
+    detected = [self visionFaces:pb rect:&rect];
+    visWall = (now_s() - w0) * 1000;
+    @synchronized(self) {
+      self.visionCalls++;
+      [self.visionWall addObject:@(visWall)];
+      [self.visionCpu addObject:@(thread_cpu_ms() - c0)];
     }
+    if (!detected.count) self.noFace++;
+    self.lastDetected = detected;
+    self.lastRect = rect;
+  } else if ([mode isEqualToString:@"acquire-empty"]) {
+    detected = @[];
+  } else {
+    detected = self.lastDetected ?: @[];
+    rect = self.lastRect;
+  }
+  @synchronized(self) {
+    self.frameInfo[@(frameIndex)] = @{@"t0": @(t0), @"vision": @(runVision), @"vis_ms": @(visWall), @"rect": rect ?: NSNull.null, @"pts": @(pts - self.firstPts)};
   }
 
   double fx = self.focalAt640 * (double)w / 640.0;
   NSArray *identity = @[@[@1, @0, @0], @[@0, @1, @0], @[@0, @0, @1]];
   double start = now_s();
   __weak Probe *weak = self;
-  void (^cb)(CFDictionaryRef) = ^(CFDictionaryRef result) { [weak handle:result start:start]; };
+  void (^cb)(CFDictionaryRef) = ^(CFDictionaryRef result) { [weak handle:result start:start frame:frameIndex]; };
   NSMutableDictionary *input = [@{
     @"rgb": (__bridge id)pb,
     @"rgb_camera": @{
@@ -209,7 +271,7 @@ static NSArray<NSArray<NSString *> *> *phases(void) {
     @"timestamp": CFBridgingRelease(CMTimeCopyAsDictionary(CMTimeMakeWithSeconds(pts - self.firstPts, 600), NULL)),
     @"DetectedFacesArray": detected,
   } mutableCopy];
-  if (self.callbackInCreate) self.pendingStart = start; else input[@"callback"] = [cb copy];
+  if (self.callbackInCreate) { self.pendingStart = start; self.pendingFrame = frameIndex; } else input[@"callback"] = [cb copy];
 
   int32_t rc = self.process(self.tracker, (__bridge CFDictionaryRef)input);
   double dur = (now_s() - start) * 1000;
@@ -253,8 +315,9 @@ int main(void) {
     if (!create || !process || !semantics) { printf("UNAVAILABLE: missing symbol\n"); return 3; }
     if (version) printf("CVAFaceTrackingGetAPIVersion = %u\n", version());
 
-    AVAuthorizationStatus st = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo];
-    printf("camera authorization status = %ld\n", (long)st);
+    NSString *videoPath = arg(@"--video", nil);
+    AVAuthorizationStatus st = videoPath ? AVAuthorizationStatusAuthorized : [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo];
+    if (!videoPath) printf("camera authorization status = %ld\n", (long)st);
     if (st == AVAuthorizationStatusNotDetermined) {
       dispatch_semaphore_t sem = dispatch_semaphore_create(0);
       [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL ok) { dispatch_semaphore_signal(sem); }];
@@ -273,6 +336,18 @@ int main(void) {
     probe.latencies = [NSMutableArray array];
     probe.processDurations = [NSMutableArray array];
     probe.threads = [NSMutableSet set];
+    probe.visionWall = [NSMutableArray array];
+    probe.visionCpu = [NSMutableArray array];
+    probe.frameTotal = [NSMutableArray array];
+    probe.frameInfo = [NSMutableDictionary dictionary];
+    NSString *track = arg(@"--track", @"vision");
+    if ([track hasPrefix:@"every:"]) { probe.trackMode = @"every"; probe.detectEvery = [[track substringFromIndex:6] intValue]; }
+    else probe.trackMode = track;
+    if (![@[@"vision", @"every", @"acquire", @"acquire-empty"] containsObject:probe.trackMode]) { printf("unknown --track %s\n", track.UTF8String); return 1; }
+    printf("track mode: %s%s\n", probe.trackMode.UTF8String, [probe.trackMode isEqualToString:@"every"] ? [NSString stringWithFormat:@" (N=%ld)", probe.detectEvery].UTF8String : "");
+    int scaleW = 0, scaleH = 0;
+    NSArray *scale = [arg(@"--scale", @"") componentsSeparatedByString:@"x"];
+    if (scale.count == 2) { scaleW = [scale[0] intValue]; scaleH = [scale[1] intValue]; }
     double seconds = probe.script ? probe.phaseSeconds * phases().count : arg(@"--seconds", @"8").doubleValue;
     NSString *outPath = arg(@"--out", nil);
     if (outPath) {
@@ -293,7 +368,7 @@ int main(void) {
     if (probe.useDetector) opts[@"use_face_detector"] = @YES;
     if (probe.callbackInCreate) {
       __weak Probe *weak = probe;
-      probe.createCallback = ^(CFDictionaryRef result) { [weak handle:result start:weak.pendingStart]; };
+      probe.createCallback = ^(CFDictionaryRef result) { [weak handle:result start:weak.pendingStart frame:weak.pendingFrame]; };
       opts[@"callback"] = probe.createCallback;
     }
     printf("create options: %s\n", opts.description.UTF8String);
@@ -312,6 +387,47 @@ int main(void) {
     printf("CVAFaceTrackingCopySemantics rc=%d keys=%s\n", rc, [[semDict.allKeys componentsJoinedByString:@","] UTF8String]);
     printf("blendshape_names[%lu]: %s\n", (unsigned long)probe.names.count, [[probe.names componentsJoinedByString:@" "] UTF8String]);
 
+    AVCaptureSession *session = nil;
+    struct rusage ru0;
+    __block void (^finish)(void) = nil;
+    if (videoPath) {
+      // Replay: frames come from a file at their own times, so each mode sees the same frames.
+      NSError *err = nil;
+      AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:videoPath] options:nil];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+      AVAssetTrack *vt = [asset tracksWithMediaType:AVMediaTypeVideo].firstObject;
+#pragma clang diagnostic pop
+      AVAssetReader *reader = [AVAssetReader assetReaderWithAsset:asset error:&err];
+      if (!vt || !reader) { printf("VIDEO FAILURE: %s\n", err.localizedDescription.UTF8String ?: "no video track"); return 4; }
+      NSMutableDictionary *os = [@{(id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange),
+                                   (id)kCVPixelBufferIOSurfacePropertiesKey: @{}} mutableCopy];
+      if (scaleW && scaleH) { os[(id)kCVPixelBufferWidthKey] = @(scaleW); os[(id)kCVPixelBufferHeightKey] = @(scaleH); }
+      AVAssetReaderTrackOutput *ro = [AVAssetReaderTrackOutput assetReaderTrackOutputWithTrack:vt outputSettings:os];
+      ro.alwaysCopiesSampleData = NO;
+      [reader addOutput:ro];
+      if (![reader startReading]) { printf("VIDEO FAILURE: %s\n", reader.error.localizedDescription.UTF8String); return 4; }
+      printf("video: %s\n", videoPath.lastPathComponent.UTF8String);
+      double limit = arg(@"--seconds", @"0").doubleValue;
+      seconds = 1e9;
+      getrusage(RUSAGE_SELF, &ru0);
+      probe.startWall = now_s();
+      dispatch_async(dispatch_queue_create("probe.video", DISPATCH_QUEUE_SERIAL), ^{
+        double first = NAN;
+        CMSampleBufferRef sb;
+        while ((sb = [ro copyNextSampleBuffer])) {
+          double pts = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb));
+          if (isnan(first)) first = pts;
+          if (limit > 0 && pts - first > limit) { CFRelease(sb); break; }
+          double wait = probe.startWall + (pts - first) - now_s();
+          if (wait > 0) usleep((useconds_t)(wait * 1e6));
+          CVPixelBufferRef pb = CMSampleBufferGetImageBuffer(sb);
+          if (pb) @autoreleasepool { [probe processPixelBuffer:pb pts:pts]; }
+          CFRelease(sb);
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{ finish(); });
+      });
+    } else {
     NSString *want = arg(@"--device", nil);
     AVCaptureDevice *device = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
     for (AVCaptureDevice *d in devices) if (want && [d.localizedName localizedCaseInsensitiveContainsString:want]) device = d;
@@ -320,7 +436,7 @@ int main(void) {
     NSError *err = nil;
     AVCaptureDeviceInput *in = [AVCaptureDeviceInput deviceInputWithDevice:device error:&err];
     if (!in) { printf("CAMERA FAILURE: %s\n", err.localizedDescription.UTF8String); return 4; }
-    AVCaptureSession *session = [AVCaptureSession new];
+    session = [AVCaptureSession new];
     [session addInput:in];
     int wantWidth = arg(@"--width", @"0").intValue;
     if (wantWidth) {
@@ -335,14 +451,17 @@ int main(void) {
       }
     }
     AVCaptureVideoDataOutput *video = [AVCaptureVideoDataOutput new];
-    video.videoSettings = @{(id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)};
+    NSMutableDictionary *vs = [@{(id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)} mutableCopy];
+    if (scaleW && scaleH) { vs[(id)kCVPixelBufferWidthKey] = @(scaleW); vs[(id)kCVPixelBufferHeightKey] = @(scaleH); }
+    video.videoSettings = vs;
     video.alwaysDiscardsLateVideoFrames = YES;
     [video setSampleBufferDelegate:probe queue:dispatch_queue_create("probe.capture", DISPATCH_QUEUE_SERIAL)];
     [session addOutput:video];
 
-    struct rusage ru0; getrusage(RUSAGE_SELF, &ru0);
+    getrusage(RUSAGE_SELF, &ru0);
     probe.startWall = now_s();
     [session startRunning];
+    }
 
     if (probe.script) {
       NSArray *ps = phases();
@@ -358,7 +477,7 @@ int main(void) {
       }
     }
 
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    finish = ^{
       [session stopRunning];
       double wall = now_s() - probe.startWall;
       struct rusage ru1; getrusage(RUSAGE_SELF, &ru1);
@@ -371,13 +490,18 @@ int main(void) {
                wall, probe.frames, probe.frames / wall, probe.noFace, probe.processCalls, probe.processErrors, probe.callbacks, probe.emptyResults);
         printf("callback latency ms: p50=%.1f p95=%.1f max=%.1f\n", pct(probe.latencies, 0.5), pct(probe.latencies, 0.95), pct(probe.latencies, 1.0));
         printf("Process() call duration ms: p50=%.1f p95=%.1f\n", pct(probe.processDurations, 0.5), pct(probe.processDurations, 0.95));
-        printf("process CPU (capture + Vision + FaceKit): %.2fs over %.1fs = %.0f%% of one core\n", cpu, wall, cpu / wall * 100);
+        printf("process CPU (%s + Vision + FaceKit): %.2fs over %.1fs = %.0f%% of one core\n", videoPath ? "decode" : "capture", cpu, wall, cpu / wall * 100);
+        printf("vision calls=%ld (%.0f%% of frames) wall ms: p50=%.2f p95=%.2f  thread CPU ms: p50=%.2f p95=%.2f  total=%.0f ms\n",
+               probe.visionCalls, probe.frames ? 100.0 * probe.visionCalls / probe.frames : 0, pct(probe.visionWall, 0.5), pct(probe.visionWall, 0.95),
+               pct(probe.visionCpu, 0.5), pct(probe.visionCpu, 0.95), [[probe.visionWall valueForKeyPath:@"@sum.self"] doubleValue]);
+        printf("frame arrival to callback ms: p50=%.1f p95=%.1f max=%.1f\n", pct(probe.frameTotal, 0.5), pct(probe.frameTotal, 0.95), pct(probe.frameTotal, 1.0));
         printf("callback threads: %s\n", [[probe.threads.allObjects componentsJoinedByString:@" | "] UTF8String]);
       }
       CFRelease(tracker);
       printf("tracker released\n");
       exit(0);
-    });
+    };
+    if (!videoPath) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), finish);
     dispatch_main();
   }
 }
