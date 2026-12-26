@@ -8,6 +8,7 @@
  import { Radio, PackageOpen, Workflow, FolderOpen, Save, Settings, Users } from '@lucide/svelte';
  import Stats from 'stats.js';
  import {createMediaPipeTracker} from './tracking/mediapipe';
+ import {mediaPipeDebug} from './tracking/mediapipe-debug-store.svelte';
  import {poseTick,receivePose,setRoomOffset} from './editor/pose-link';
  import {fitDevices} from './tracking/hidden-cameras';
  import { bootstrapDesktop } from './bootstrap';
@@ -381,7 +382,7 @@ import { createEditorMemory } from './blueprints/editor-memory';
    if(value.canEdit){void refreshRecent();void invoke<unknown>('show_template_list').then(list=>{templates=ShowTemplateSchema.array().max(16).parse(list);}).catch(()=>{});}
    offLoads=value.onLoadStatus(entries=>{loads=entries;});modelInfo=value.modelInfo;offPlayback=value.onPlayback(next=>{playback=next;});
    model=createEditorModel(value.client.api);sync=createBlueprintSync(value.client.api);debugFeed=createDebugFeed(value.client.api,showDebugToasts);liveTransform=createLiveTransform(model,code=>{transformError=code;},pending=>{livePending=pending;});liveField=createLiveEdit(model,()=>{},pending=>{fieldPending=pending;});
-   tracker=createMediaPipeTracker({now:()=>value.tracking.now()??0,onSample:sample=>{value.tracking.submit({samples:[sample],statuses:[]});},onStatus:status=>value.tracking.submit({samples:[],statuses:[status]}),onDevices:choices=>{devices=fitDevices(choices.map(device=>({deviceId:device.deviceId.slice(0,512),label:device.label.slice(0,128)})));}});
+   tracker=createMediaPipeTracker({now:()=>value.tracking.now()??0,wantsDebug:mediaPipeDebug.wanted,onDebug:(id,debug)=>mediaPipeDebug.publish(id,debug),onSample:sample=>{value.tracking.submit({samples:[sample],statuses:[]});},onStatus:status=>value.tracking.submit({samples:[],statuses:[status]}),onDevices:choices=>{devices=fitDevices(choices.map(device=>({deviceId:device.deviceId.slice(0,512),label:device.label.slice(0,128)})));}});
    offClock=value.tracking.onClock(reconcileTracking);
    // The camera capture and the pose pump run on the session clock, so a covered window keeps their rate (R22).
    offTick=value.tracking.onTick(now=>{

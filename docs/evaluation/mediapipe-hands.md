@@ -26,8 +26,20 @@ The page ran the pose and the hand model on the image and on a mirrored copy. A 
 - R5: the label of each hand agrees with the pose wrist of the same side in both images. The label gives the side of the person, not of the image.
 - R2 and R4: both palms face the camera in the sent pose, and the fingers point up and to the inside, as in the image. The person's right hand tilts about 40° and the left hand about 60°.
 
+## Running editor
+
+Checked 2026-12-26 in the development build from this branch (`OPENSEKAI_EVALUATION=1 pnpm dev:desktop`, scene `scene_smoke`). The check used a MediaPipe source with `enabled: false`, made through MCP `scene_patch`. The source was selected and its Diagnostics section was opened through macOS accessibility (`AXPress`). The row values were read through accessibility. No camera was opened.
+
+| Step | Rows read |
+| --- | --- |
+| Hands on, upper body on, source off | State `stopped`, Packets 0, Invalid packets 0, Packet rate 0.0/s, Inference —, Pose —, Arms —, Hands —, Hand bones — |
+| Hands off through `setTrackingConfig` | Hands `Off`, Hand bones `Off`; the other rows did not change |
+
+- R6: the four rows show in the running Inspector, and they follow a config change at once. With the source off, the section shows no skeleton view, as the component requires.
+- The rows of a running source, the skeleton view, and the hand bones on a character were not checked in the running editor. The tracker starts a camera with WebKit `getUserMedia`. A WebKit camera ID is known only after a first start, and an empty ID opens the default camera. This Mac names OBS Virtual Camera as the default, but the OBS camera has only a 1920×1080, 60 frames each second format, and the tracker asks for at most 30 frames each second. So the first start could open the built-in camera. That needs the owner.
+
 ## Not checked
 
-- A physical camera with a person.
+- A physical camera with a person, and a running source in the editor (see "Running editor").
 - The thumb rest direction (known limit, see the analysis).
 - A body at a desk with the hips out of view, on a physical camera. The unit test covers R3.

@@ -1,6 +1,7 @@
 import type {TrackingConfig,TrackingSample,TrackingStatus} from '@opensekai/contracts';
 import {createLatestQueue,createStartGate} from './lifecycle';
 import type {MediaPipeConfig,WorkerRequest,WorkerReply} from './mediapipe-worker';
+import type {MediaPipeDebug} from './mediapipe-debug';
 export interface MediaPipeSource {id:string;generation:number;config:TrackingConfig}
 export interface CameraDevice {deviceId:string;label:string}
 interface WorkerPort {
@@ -21,6 +22,9 @@ export interface MediaPipeTrackerOptions {
  onStatus:(status:TrackingStatus)=>void;
  onDevices?:(devices:CameraDevice[])=>void;
  onInference?:(sourceId:string,milliseconds:number)=>void;
+ /** Debug data goes out only for a source that `wantsDebug` names (MediaPipe hands R6). */
+ wantsDebug?:(sourceId:string)=>boolean;
+ onDebug?:(sourceId:string,debug:MediaPipeDebug)=>void;
  /** Convert browser time to the native publisher's elapsed clock domain. */
  now:()=>number;
  dependencies?:Partial<TrackerDependencies>;
@@ -54,11 +58,12 @@ export function createMediaPipeTracker(options:MediaPipeTrackerOptions){
    await waitForReply(worker,{kind:'init',config:run.source.config,assetBase:new URL('/tracking/',location.href).href},'ready',30000,run.abort.signal);if(!current())return;
    run.queue=createLatestQueue<ImageBitmap>(async image=>{
     if(!current())return;
-    const reply=await waitForReply(worker,{kind:'frame',image,timestamp:performance.now(),nativeEpochOffsetMs:options.now()-performance.timeOrigin-performance.now(),sourceId:run.source.id,generation:run.source.generation},'sample',15000,run.abort.signal);
+    const reply=await waitForReply(worker,{kind:'frame',image,timestamp:performance.now(),nativeEpochOffsetMs:options.now()-performance.timeOrigin-performance.now(),sourceId:run.source.id,generation:run.source.generation,debug:options.wantsDebug?.(run.source.id)===true},'sample',15000,run.abort.signal);
     if(!current()||reply.kind!=='sample')return;
     if(!Number.isFinite(reply.inferenceMs)||reply.inferenceMs<0||reply.inferenceMs>60000)throw new Error('Invalid MediaPipe inference duration');
     run.status.inferenceMs=reply.inferenceMs;
     options.onInference?.(run.source.id,reply.inferenceMs);
+    if(reply.debug)options.onDebug?.(run.source.id,reply.debug);
     const sample=reply.sample;
     if(Object.keys(sample.bones).length||Object.keys(sample.expressions).length){run.status.packets++;run.status.lastReceivedAtMs=sample.receivedAtMs;options.onSample(sample);status(run,'receiving');}
     else status(run,run.status.lastReceivedAtMs!==null&&options.now()-run.status.lastReceivedAtMs>500?'stale':run.status.state);
